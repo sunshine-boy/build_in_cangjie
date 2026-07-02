@@ -99,12 +99,30 @@ show_step_header() {
 }
 
 get_script_dir() {
-    # 跨平台获取脚本所在目录的上级（项目根目录）
-    if [ -n "$0" ] && [ -f "$0" ] 2>/dev/null; then
-        DIR=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
-        [ -n "$DIR" ] && echo "$DIR" && return
+    # 跨平台获取工作空间根目录
+    # 1. 如果通过 curl | sh 远程执行，$0=sh/undefined → 使用 pwd
+    # 2. 如果在项目目录内本地执行 → 使用项目上级目录作为工作空间
+    # 3. 如果指定了 AGENT_NAME 环境变量 → 优先使用
+    local current_dir
+    current_dir=$(pwd)
+
+    # 检测是否在 build_in_cangjie 项目目录内
+    if [ -f "${current_dir}/cjc-run.py" ] || [ -f "${current_dir}/scripts/setup_wizard.sh" ]; then
+        # 在项目目录内 → 使用上级目录作为工作空间
+        echo "$(cd "$current_dir/.." && pwd)"
+    elif [ -n "$0" ] && [ -f "$0" ] 2>/dev/null; then
+        # 通过路径调用脚本（如 sh path/to/setup_wizard.sh）
+        local script_dir; script_dir=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)
+        if [ -n "$script_dir" ] && [ -f "${script_dir}/cjc-run.py" ]; then
+            # 脚本在项目内，上级是工作空间
+            echo "$(cd "$script_dir/.." && pwd)"
+        else
+            echo "$current_dir"
+        fi
+    else
+        # curl | sh 模式 → 使用当前目录
+        echo "$current_dir"
     fi
-    echo "$(pwd)"
 }
 
 SCRIPT_DIR=$(get_script_dir)
@@ -533,20 +551,30 @@ else
 
     if [ ! -f "${WORK_DIR}/build_in_cangjie/cjc-run.py" ]; then
         cecho "$CYAN" "克隆 build_in_cangjie..."
-        git clone git@atomgit.com:CodexBai/build_in_cangjie.git "${WORK_DIR}/build_in_cangjie" 2>/dev/null || \
-        git clone https://atomgit.com/CodexBai/build_in_cangjie.git "${WORK_DIR}/build_in_cangjie" 2>/dev/null || {
-            cecho "$RED" "克隆失败，请手动下载: https://atomgit.com/CodexBai/build_in_cangjie"
-        }
+        echo "  目标: ${WORK_DIR}/build_in_cangjie"
+        if git clone git@atomgit.com:CodexBai/build_in_cangjie.git "${WORK_DIR}/build_in_cangjie" 2>/dev/null; then
+            cecho "$GREEN" "✓ (SSH) 克隆成功"
+        elif git clone https://atomgit.com/CodexBai/build_in_cangjie.git "${WORK_DIR}/build_in_cangjie"; then
+            cecho "$GREEN" "✓ (HTTPS) 克隆成功"
+        else
+            cecho "$RED" "✗ 克隆失败，请手动下载:"
+            echo "  https://atomgit.com/CodexBai/build_in_cangjie"
+            echo "  → ${WORK_DIR}/build_in_cangjie"
+        fi
     else
-        cecho "$GREEN" "✓ build_in_cangjie 已存在"
+        cecho "$GREEN" "✓ build_in_cangjie 已存在 (${WORK_DIR}/build_in_cangjie)"
     fi
 
     if [ ! -d "${WORK_DIR}/cj-pkgs" ]; then
         cecho "$CYAN" "克隆 cj-pkgs..."
-        git clone git@atomgit.com:CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs" 2>/dev/null || \
-        git clone https://atomgit.com/CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs" 2>/dev/null || {
-            cecho "$YELLOW" "⚠ cj-pkgs 克隆失败 (非阻塞)"
-        }
+        echo "  目标: ${WORK_DIR}/cj-pkgs"
+        if git clone git@atomgit.com:CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs}" 2>/dev/null; then
+            cecho "$GREEN" "✓ (SSH) 克隆成功"
+        elif git clone https://atomgit.com/CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs" 2>/dev/null; then
+            cecho "$GREEN" "✓ (HTTPS) 克隆成功"
+        else
+            cecho "$YELLOW" "⚠ cj-pkgs 克隆失败 (非阻塞，可后续手动克隆)"
+        fi
     else
         cecho "$GREEN" "✓ cj-pkgs 已存在"
     fi
