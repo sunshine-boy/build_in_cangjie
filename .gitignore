@@ -30,10 +30,10 @@ Desktop.ini
 *.sublime-project
 *.sublime-workspace
 
-# ── 构建产物 (由 10 步管线生成) ──
-archives/*/*/packaging/
-archives/*/*/patches/
-archives/*/*/reports/
+# ── 构建产物 (由 10 步管线生成, archives/{first_letter}/{lib}/{version}/) ──
+archives/*/*/*/packaging/
+archives/*/*/*/patches/
+archives/*/*/*/reports/
 *.tar.gz
 *.tgz
 
@@ -55,3 +55,6 @@ coverage.xml
 
 # ── 预编译包本地缓存 ──
 prebuilt_cache/
+
+# ── 知识图谱草稿 ──
+knowledge/graph/draft/

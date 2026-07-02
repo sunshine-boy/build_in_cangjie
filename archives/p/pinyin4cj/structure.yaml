@@ -1,0 +1,64 @@
+# pinyin4cj TPC 库目录结构 (参考模板)
+
+# 以下为 Cangjie-TPC 官方仓库标准结构 (参考 https://atomgit.com/Cangjie-TPC/pinyin4cj)
+# 本文件用于描述 TPC 三方库的源代码仓库标准布局
+
+repo_structure:
+  root:
+    - .gitignore          # Git 忽略规则
+    - .atomgit/           # Issue 模板 (可选)
+    - build.cj            # 构建脚本 (可选)
+    - cjpm.toml           # 仓颉包管理器配置 (必须)
+    - CHANGELOG.md        # 版本变更记录 (必须)
+    - LICENSE             # 开源许可证, 推荐 Apache-2.0 (必须)
+    - README.md           # 项目说明 (必须, 含 release/cjc/cjcov/state/domain)
+    - README.OpenSource   # OpenSource 声明 JSON (必须)
+
+  src/:
+    description: '库源码目录 (必须)'
+    convention: '仓颉源文件使用 .cj 扩展名'
+    files:
+      - chinese_helper.cj       # 繁简体转换核心
+      - chinese_dict.cj         # 中文词典
+      - get_file_path.cj        # 文件路径工具
+      - import.cj               # 统一导出
+      - mutil_pinyin.dict.cj    # 多音字词典
+      - pinyin_format.cj        # 拼音格式定义
+      - pinyin_helper.cj        # 拼音转换核心
+      - pinyin_resource.cj      # 拼音资源加载
+      - tongyong_pinyin_dict.cj # 通用拼音词典
+
+  test/:
+    description: '测试目录 (必须)'
+    subdirs:
+      - HLT/   # High-Level Tests (集成测试)
+      - LLT/   # Low-Level Tests (自测)
+      - UT/    # Unit Tests (单元测试)
+
+  doc/:
+    description: '文档目录 (推荐)'
+    files:
+      - feature_api.md  # API 特性文档
+
+  resource/:
+    description: '资源文件目录 (可选, 视库需求)'
+    files:
+      - pinyin.dict.txt  # 拼音字典数据
+
+# 构建命令
+build_commands:
+  clean: 'cjpm clean'
+  build: 'cjpm build'
+  test:  'cjpm test'
+
+# 依赖 (读取自 cjpm.toml)
+dependencies: []
+stdx_version: '>=0.1.0'
+
+# TPC 规范字段
+tpc:
+  release: 'v0.1.0'
+  cjc: '0.50.3'
+  cjcov: pending
+  state: 孵化
+  domain: HOS

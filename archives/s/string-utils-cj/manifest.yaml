@@ -1,0 +1,11 @@
+build_status: registered
+cangjie_version: '0.50.3'
+created_at: '2026-07-01 18:17:28'
+description: '仓颉字符串工具库 — TPC 三方库示例'
+id: s/string-utils-cj
+license: Apache-2.0
+name: string-utils-cj
+platforms: [macos, linux, windows]
+repo_url: 'https://atomgit.com/CodexBai/build_in_cangjie'
+tags: [工具类, 字符串]
+category: 工具类
