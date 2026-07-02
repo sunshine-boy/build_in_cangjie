@@ -1,0 +1,12 @@
+[package]
+name = "cj-runner"
+version = "1.0.0"
+description = "build_in_cangjie 仓颉原生编译任务执行器 — 替代原有 Python 构建管线"
+
+[dependencies]
+# stdx 扩展库
+stdx = { version = "0.1.0" }
+
+[[bin]]
+name = "cj-runner"
+main = "src/main.cj"

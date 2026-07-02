@@ -266,10 +266,11 @@ quality_gates:
 | lottie4cj | 动画类 |
 | lyric-view-cj | UI类 |
 
-### m/ — 10 个
+### m/ — 11 个
 | 库名 | 分类 |
 |------|------|
 | markdown4cj | 开发者类 |
+| **markwon4cj** | 开发者类 ✅ |
 | matrix4cj | 科学计算 |
 | md2_cj | 安全类 |
 | md5-cj | 安全类 |

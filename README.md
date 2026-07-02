@@ -173,7 +173,18 @@ build_in_cangjie/
 │       ├── finish.py          # 构建收尾 + 报告
 │       ├── summary.py         # 报告汇总
 │       ├── runner.py          # 构建执行器
-│       ├── config.py          # 全局配置
+│       │
+│       └── cj-runner/         # ★ 仓颉原生构建执行器 (替代 Python 管线)
+│           ├── cjpm.toml      #    Cangjie 包配置
+│           └── src/
+│               ├── main.cj    #    CLI 入口 (build/init/status/test/lint/cov)
+│               ├── builder.cj #    10 步构建管线引擎
+│               ├── config.cj  #    配置常量
+│               ├── registry.cj#    项目注册与状态管理
+│               ├── types.cj   #    共享类型定义
+│               └── utils.cj   #    工具函数
+│
+├── config.py          # 全局配置
 │       ├── knowledge.py       # 知识图谱读写
 │       └── utils.py           # 公共工具
 │

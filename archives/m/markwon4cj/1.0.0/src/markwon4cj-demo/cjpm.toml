@@ -1,0 +1,11 @@
+[package]
+name = "markwon4cj-demo"
+version = "1.0.0"
+description = "markwon4cj 验证程序 — 展示 Markdown 解析与 AST 输出能力"
+
+[dependencies]
+markwon4cj-parser = { version = "1.0.0", path = "../markwon4cj-parser" }
+
+[[bin]]
+name = "markwon4cj-demo"
+main = "src/demo.cj"

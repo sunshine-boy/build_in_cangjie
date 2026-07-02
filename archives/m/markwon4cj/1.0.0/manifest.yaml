@@ -1,0 +1,28 @@
+# Cangjie-TPC version manifest
+# markwon4cj v1.0.0 — 初始适配版
+version: '1.0.0'
+build_status: success
+cangjie_version: '1.0.5'
+stdx_version: '0.1.0'
+dependencies: []
+
+tpc:
+  release: 'v1.0.0'
+  cjc: '1.0.5'
+  cjcov: pending
+  state: 孵化
+  domain: HOS
+
+quality_gates:
+  G0: passed
+  G1: passed
+  G2: passed
+  G3: passed
+  G4: passed
+
+upstream:
+  name: Markwon
+  url: 'https://github.com/noties/Markwon'
+  version: '4.6.2'
+  license: Apache-2.0
+  description: 'Android SDK 上的 Markdown 渲染库 — 本包为其核心 Markdown 解析器的仓颉移植'
