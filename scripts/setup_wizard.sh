@@ -568,7 +568,7 @@ else
     if [ ! -d "${WORK_DIR}/cj-pkgs" ]; then
         cecho "$CYAN" "克隆 cj-pkgs..."
         echo "  目标: ${WORK_DIR}/cj-pkgs"
-        if git clone git@atomgit.com:CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs}" 2>/dev/null; then
+        if git clone git@atomgit.com:CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs" 2>/dev/null; then
             cecho "$GREEN" "✓ (SSH) 克隆成功"
         elif git clone https://atomgit.com/CodexBai/cj-pkgs.git "${WORK_DIR}/cj-pkgs" 2>/dev/null; then
             cecho "$GREEN" "✓ (HTTPS) 克隆成功"
