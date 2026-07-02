@@ -23,7 +23,7 @@
 
 ## 灵感来源
 
-本项目设计和架构大量借鉴了 [build_in_harmonyos](https://gitcode.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟理念：
+本项目设计和架构大量借鉴了 [build_in_harmonyos](https://atomgit.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟理念：
 - 知识图谱 + 错误引擎
 - 多步编译管线 + HANDOFF 恢复
 - 质量门禁 + 档案管理

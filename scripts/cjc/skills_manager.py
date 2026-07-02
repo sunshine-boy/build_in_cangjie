@@ -1,7 +1,7 @@
 """
 cjc/skills_manager.py — CangjieSkills 技能管理模块
 ====================================================
-对接 CangjieSkills (https://gitcode.com/Cangjie-SIG/CangjieSkills)
+对接 CangjieSkills (https://atomgit.com/Cangjie-SIG/CangjieSkills)
 将其中的开发技能注入到构建管线中。
 
 CangjieSkills 目录结构:
@@ -30,7 +30,7 @@ from .utils import print_status, format_step, timestamp, run_cmd, load_text, sav
 
 
 # === 常量 ===
-SKILLS_GIT_URL = "https://gitcode.com/Cangjie-SIG/CangjieSkills.git"
+SKILLS_GIT_URL = "https://atomgit.com/Cangjie-SIG/CangjieSkills.git"
 SKILLS_DIR = os.path.join(PROJECT_ROOT, "references", "cangjie-skills")
 SKILLS_INDEX_FILE = "skills_index.json"
 

@@ -1,7 +1,7 @@
 """
 cjc/corpus_rag.py - CangjieCorpus RAG 知识查询模块
 ====================================================
-对接 CangjieCorpus (https://gitcode.com/Cangjie/CangjieCorpus)
+对接 CangjieCorpus (https://atomgit.com/Cangjie/CangjieCorpus)
 作为 engine 匹配失败时的 RAG 兜底知识源。
 
 能力:
@@ -30,7 +30,7 @@ from .utils import print_status, format_step, timestamp, run_cmd, load_text, sav
 
 
 # === 常量 ===
-CORPUS_GIT_URL = "https://gitcode.com/Cangjie/CangjieCorpus.git"
+CORPUS_GIT_URL = "https://atomgit.com/Cangjie/CangjieCorpus.git"
 CORPUS_DIR = os.path.join(PROJECT_ROOT, "references", "cangjie-corpus")
 CORPUS_INDEX_FILE = "corpus_index.json"
 
