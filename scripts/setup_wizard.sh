@@ -111,6 +111,176 @@ SCRIPT_DIR=$(get_script_dir)
 AGENT_NAME="${AGENT_NAME:-}"
 WORK_DIR="${SCRIPT_DIR}/${AGENT_NAME}"
 
+# ── 环境预检函数 ──
+# 集中管理所有工具/资源的检测逻辑，供 Step 0 和最终报告调用
+ENV_CHECKS=""    # 格式: "tool_name:status:detail " 追加
+
+check_tool() {
+    local tool="$1" min_version="$2"
+    local found=false version=""
+    if command -v "$tool" > /dev/null 2>&1; then
+        found=true
+        version=$("$tool" --version 2>/dev/null | head -1 || echo "installed")
+    fi
+    echo "$found|$version"
+}
+
+check_env_preflight() {
+    echo ""
+    echo "============================================================"
+    printf "${CYAN}  系统环境预检${RESET}\n"
+    echo "============================================================"
+
+    # ── 1. OS / 内核 ──
+    printf "  %-20s" "OS:"
+    printf "${GREEN}%s${RESET}\n" "$PLATFORM_LABEL"
+
+    # ── 2. CPU 核心数 ──
+    printf "  %-20s" "CPU 核心:"
+    if $IS_MACOS; then
+        cores=$(sysctl -n hw.logicalcpu 2>/dev/null || echo "?")
+    elif $IS_WINDOWS; then
+        cores=$(env | grep 'NUMBER_OF_PROCESSORS' | cut -d= -f2 2>/dev/null || echo "?")
+    else
+        cores=$(nproc 2>/dev/null || echo "?")
+    fi
+    printf "${GREEN}%s${RESET}\n" "$cores"
+
+    # ── 3. 内存 ──
+    printf "  %-20s" "内存:"
+    if $IS_MACOS; then
+        mem=$(vm_stat 2>/dev/null | grep 'free' | head -1 | awk '{print $3}' | sed 's/\.//' && echo " pages" || echo "?")
+        mem_hr=$(sysctl -n hw.memsize 2>/dev/null | awk '{printf "%.0f GB", $1/1073741824}' || echo "?")
+        printf "${GREEN}%s${RESET}\n" "$mem_hr"
+    elif $IS_WINDOWS; then
+        mem=$(wmic OS get TotalVisibleMemorySize 2>/dev/null | tail -1 | tr -d '\r' || echo "?")
+        [ "$mem" != "?" ] && mem_hr=$(echo "scale=1; $mem/1048576" | bc 2>/dev/null || echo "${mem}KB")
+        printf "${GREEN}%s${RESET}\n" "${mem_hr:-?}"
+    elif [ -f /proc/meminfo ]; then
+        mem=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{printf "%.0f GB", $2/1048576}' || echo "?")
+        printf "${GREEN}%s${RESET}\n" "$mem"
+    else
+        printf "${YELLOW}?${RESET}\n"
+    fi
+
+    # ── 4. 磁盘剩余空间（项目目录所在分区） ──
+    printf "  %-20s" "磁盘剩余:"
+    if $IS_WINDOWS; then
+        df_output=$(df -k "$(pwd)" 2>/dev/null | tail -1 | awk '{print $4}' 2>/dev/null || echo "?")
+    else
+        df_output=$(df -k "$(pwd)" 2>/dev/null | tail -1 | awk '{print $4}' || echo "?")
+    fi
+    if [ "$df_output" != "?" ] && [ -n "$df_output" ]; then
+        df_hr=$(echo "scale=1; $df_output/1048576" | bc 2>/dev/null || echo "${df_output}KB")
+        printf "${GREEN}%s GB${RESET}\n" "$df_hr"
+        [ "$(echo "$df_output < 2097152" | bc 2>/dev/null)" = "1" ] && \
+            printf "  ${YELLOW}⚠  剩余空间不足 2GB，建议清理磁盘${RESET}\n"
+    else
+        printf "${YELLOW}?${RESET}\n"
+    fi
+
+    # ── 5. SHELL ──
+    printf "  %-20s" "Shell:"
+    printf "${GREEN}%s${RESET}\n" "$(basename "$SHELL" 2>/dev/null || echo '?')"
+
+    # ── 6. Shell RC ──
+    printf "  %-20s" "Shell RC:"
+    printf "${GREEN}%s${RESET}\n" "$SHELL_RC"
+
+    # ── 7. 网络连通性 ──
+    printf "  %-20s" "外网连通:"
+    if command -v curl > /dev/null 2>&1; then
+        if curl -s --max-time 5 https://atomgit.com > /dev/null 2>&1; then
+            printf "${GREEN}✓${RESET}\n"
+        else
+            printf "${YELLOW}⚠  (AtomGit 不可达)${RESET}\n"
+        fi
+    elif command -v wget > /dev/null 2>&1; then
+        if wget -q --timeout=5 https://atomgit.com -O /dev/null 2>&1; then
+            printf "${GREEN}✓${RESET}\n"
+        else
+            printf "${YELLOW}⚠  (AtomGit 不可达)${RESET}\n"
+        fi
+    else
+        printf "${YELLOW}? (无 curl/wget)${RESET}\n"
+    fi
+
+    # ── 8. Python 版本 ──
+    printf "  %-20s" "Python:"
+    result=$(check_tool python3)
+    py_found=$(echo "$result" | cut -d'|' -f1)
+    py_ver=$(echo "$result" | cut -d'|' -f2)
+    if [ "$py_found" = "true" ]; then
+        printf "${GREEN}%s${RESET}\n" "$py_ver"
+        # 版本检查 >= 3.7
+        py_major=$(echo "$py_ver" | grep -oE '[0-9]+\.[0-9]+' | head -1 | cut -d. -f1)
+        py_minor=$(echo "$py_ver" | grep -oE '[0-9]+\.[0-9]+' | head -1 | cut -d. -f2)
+        if [ -n "$py_major" ] && [ "$py_major" -lt 3 ] || { [ "$py_major" -eq 3 ] && [ "${py_minor:-0}" -lt 7 ]; }; then
+            printf "  ${YELLOW}⚠  Python >= 3.7 推荐，当前: %s${RESET}\n" "$py_ver"
+        fi
+    elif $IS_WINDOWS; then
+        result_win=$(check_tool python)
+        pyw_found=$(echo "$result_win" | cut -d'|' -f1)
+        if [ "$pyw_found" = "true" ]; then
+            pyw_ver=$(echo "$result_win" | cut -d'|' -f2)
+            printf "${GREEN}%s (Windows python)${RESET}\n" "$pyw_ver"
+        else
+            printf "${RED}✗ 未安装${RESET}\n"
+        fi
+    else
+        printf "${RED}✗ 未安装${RESET}\n"
+    fi
+
+    # ── 9. cjc 编译器 ──
+    printf "  %-20s" "cjc (编译器):"
+    result=$(check_tool cjc)
+    cjc_found=$(echo "$result" | cut -d'|' -f1)
+    cjc_ver=$(echo "$result" | cut -d'|' -f2)
+    if [ "$cjc_found" = "true" ]; then
+        printf "${GREEN}%s${RESET}\n" "$cjc_ver"
+    else
+        printf "${RED}✗ 未安装${RESET}\n"
+    fi
+
+    # ── 10. cjpm 项目管理 ──
+    printf "  %-20s" "cjpm (包管理):"
+    result=$(check_tool cjpm)
+    cjpm_found=$(echo "$result" | cut -d'|' -f1)
+    cjpm_ver=$(echo "$result" | cut -d'|' -f2)
+    if [ "$cjpm_found" = "true" ]; then
+        printf "${GREEN}%s${RESET}\n" "$cjpm_ver"
+    else
+        printf "${RED}✗ 未安装${RESET}\n"
+    fi
+
+    # ── 11. Git ──
+    printf "  %-20s" "Git:"
+    result=$(check_tool git)
+    git_found=$(echo "$result" | cut -d'|' -f1)
+    git_ver=$(echo "$result" | cut -d'|' -f2)
+    if [ "$git_found" = "true" ]; then
+        printf "${GREEN}%s${RESET}\n" "$git_ver"
+    else
+        printf "${RED}✗ 未安装${RESET}\n"
+    fi
+
+    # ── 12. SSH 密钥 ──
+    printf "  %-20s" "SSH Key:"
+    SSH_DIR="$HOME/.ssh"
+    if [ -f "${SSH_DIR}/id_ed25519.pub" ]; then
+        printf "${GREEN}✓ (ed25519)${RESET}\n"
+    elif [ -f "${SSH_DIR}/id_rsa.pub" ]; then
+        printf "${GREEN}✓ (rsa)${RESET}\n"
+    else
+        printf "${YELLOW}⚠ 未生成${RESET}\n"
+    fi
+
+    echo ""
+    printf "${CYAN}  预检完成。缺失项将在后续步骤中处理。${RESET}\n"
+    echo "============================================================"
+    echo ""
+}
+
 # ── Banner ──
 clear 2>/dev/null || true
 echo ""
@@ -124,6 +294,13 @@ echo "  ║  RC:   ${SHELL_RC}            ║"
 echo "  ╚════════════════════════════════════════════════════════════╝"
 echo ""
 
+cprintf "$YELLOW" "按 Enter 开始环境预检..."
+read -r dummy
+
+# ── 步骤 0: 系统环境预检 ──
+check_env_preflight
+
+echo ""
 cprintf "$YELLOW" "按 Enter 开始配置..."
 read -r dummy
 
@@ -696,4 +873,52 @@ echo "  ✓ 12. 添加 Skill 到 AtomCode"
 echo "  ✓ 13. 启动 AtomCode"
 echo ""
 
+# ── 最终环境状态报告 ──
+echo ""
+echo "============================================================"
+printf "${CYAN}  最终环境状态${RESET}\n"
+echo "============================================================"
+
+check_and_print() {
+    local label="$1" tool="$2"
+    printf "  %-20s" "${label}:"
+    if command -v "$tool" > /dev/null 2>&1; then
+        printf "${GREEN}✓${RESET}\n"
+    else
+        printf "${RED}✗${RESET}\n"
+    fi
+}
+
+check_and_print "cjc (编译器)" cjc
+check_and_print "cjpm (包管理)" cjpm
+check_and_print "Git" git
+check_and_print "Python3" python3
+
+printf "  %-20s" "AtomCode:"
+if PATH="${HOME}/.local/bin:$PATH" command -v atomcode > /dev/null 2>&1; then
+    printf "${GREEN}✓${RESET}\n"
+else
+    printf "${YELLOW}⚠ 未安装 (可选)${RESET}\n"
+fi
+
+printf "  %-20s" "SSH Key:"
+if [ -f "$HOME/.ssh/id_ed25519.pub" ] || [ -f "$HOME/.ssh/id_rsa.pub" ]; then
+    printf "${GREEN}✓${RESET}\n"
+else
+    printf "${YELLOW}⚠ 未生成${RESET}\n"
+fi
+
+printf "  %-20s" "AtomGit 连通:"
+if command -v curl > /dev/null 2>&1 && curl -s --max-time 5 https://atomgit.com > /dev/null 2>&1; then
+    printf "${GREEN}✓${RESET}\n"
+elif command -v wget > /dev/null 2>&1 && wget -q --timeout=5 https://atomgit.com -O /dev/null 2>&1; then
+    printf "${GREEN}✓${RESET}\n"
+else
+    printf "${YELLOW}⚠ 不可达 (需网络)${RESET}\n"
+fi
+
+printf "  %-20s" "Shell RC 可写:"; [ -w "$SHELL_RC" ] && printf "${GREEN}✓${RESET}\n" || printf "${YELLOW}⚠${RESET}\n"
+
+total_ok=$( (check_and_print "_dummy" cjc && echo 1) 2>/dev/null || echo 0)
+echo ""
 cecho "$CYAN" "祝您开发顺利！"
