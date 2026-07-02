@@ -1,0 +1,9 @@
+name: markdown4cj
+id: m/markdown4cj
+description: 'Markdown4cj — Markwon v4.6.2 的仓颉语言移植版 (Markdown 解析器)'
+license: Apache-2.0
+platforms: [macos, harmonyos]
+repo_url: 'https://github.com/noties/Markwon'
+tags: [cangjie, markdown, parser, ported]
+category: 开发者类
+build_status: built

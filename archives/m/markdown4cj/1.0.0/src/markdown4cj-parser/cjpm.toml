@@ -1,0 +1,14 @@
+[package]
+name = "markdown4cj_parser"
+version = "0.1.0"
+description = "Markdown4cj: Markdown AST parser module"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+
+[dependencies]
+
+[package.build-options]
+compile-option = ""
+link-option = ""

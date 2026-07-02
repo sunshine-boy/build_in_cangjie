@@ -1,0 +1,15 @@
+[package]
+name = "markdown4cj_demo"
+version = "0.1.0"
+description = "Markdown4cj: Demo application"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "executable"
+
+[dependencies]
+markdown4cj_parser = { path = "../markdown4cj-parser" }
+
+[package.build-options]
+compile-option = ""
+link-option = ""

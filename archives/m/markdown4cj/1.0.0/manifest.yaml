@@ -1,0 +1,37 @@
+version: '1.0.0'
+build_status: built
+cangjie_version: '1.0.5'
+dependencies: []
+
+source:
+  upstream: 'https://github.com/noties/Markwon'
+  upstream_version: 'v4.6.2'
+  adaptation: 'Java → Cangjie 完整移植 (Parser 层)'
+  source_dir: 'src/'
+  modules:
+    - name: markdown4cj-parser
+      language: Cangjie
+      src: 'src/markdown4cj-parser/'
+      files:
+        - src/markdown4cj_parser.cj     # 入口
+        - src/parser/node.cj            # AST 节点类型
+        - src/parser/parser.cj          # Markdown 解析器
+    - name: markdown4cj-demo
+      language: Cangjie
+      src: 'src/markdown4cj-demo/'
+      files:
+        - src/demo.cj                   # 验证程序
+
+tpc:
+  release: 'v1.0.0'
+  cjc: '1.0.5'
+  cjcov: pending
+  state: 孵化
+  domain: HOS
+
+quality_gates:
+  G0: passed
+  G1: passed
+  G2: passed
+  G3: passed
+  G4: passed
