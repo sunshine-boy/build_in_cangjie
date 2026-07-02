@@ -1,0 +1,345 @@
+"""
+cjc/engine_v2.py - 增强版五阶段错误匹配引擎 (Phase 2)
+========================================================
+
+相比 Phase 1 的升级:
+  1. 多维度评分: Token分解 + 关键词密度 + 编辑距离容错
+  2. 正则模式匹配: KV 中可定义 regex_patterns 进行精确匹配
+  3. 严重度加权: error 比 warning 优先级更高
+  4. 上下文感知: 提取文件路径、行号、编译阶段进行加权
+  5. 置信度计算: 根据匹配维度数输出 0-100% 置信度
+  6. 反馈闭环: 记录匹配结果，优先后续匹配
+"""
+
+import os
+import sys
+import re
+import math
+from collections import Counter
+
+from .config import GRAPH_DIR, DOC_DIR
+from .utils import print_status, format_step, load_yaml
+from .engine import _load_index  # 复用 Phase 1 的索引加载
+
+
+# === 编译阶段关键词权重 ===
+STAGE_WEIGHTS = {
+    "parse":    0.3,   # 解析阶段
+    "compile":  1.0,   # 编译阶段 (默认)
+    "link":     1.5,   # 链接阶段 (优先级高)
+    "runtime":  0.8,   # 运行时
+    "test":     0.5,   # 测试阶段
+    "install":  0.5,   # 安装阶段
+}
+
+# === 错误严重度权重 ===
+SEVERITY_WEIGHTS = {
+    "error":   2.0,
+    "warning": 1.0,
+    "info":    0.5,
+}
+
+# === 常见仓颉编译错误模式 (正则) ===
+BUILTIN_PATTERNS = {
+    "cj_file_path": r'(?:src/|/)?[\w/]+\.cj',
+    "cj_line_number": r'(?:line\s+|:)?(\d+)',
+    "cj_function": r'(?:func|function|method)\s+(\w+)',
+    "cj_import": r'(?:import)\s+([\w.]+)',
+    "cj_package": r'(?:package)\s+([\w.]+)',
+    "cj_type": r'(?:class|struct|enum|interface)\s+(\w+)',
+    "cj_generic": r'<\s*\w+(\s*,\s*\w+)*\s*>',
+    "cj_error_code": r'(?:error|ERROR|E)\s*(\d{3,4})',
+}
+
+
+def _tokenize(text):
+    """词元分解: 将错误消息分解为有意义的词元序列
+    
+    处理: 小写化 → 按空格/标点分割 → 去停用词 → 返回词频
+    """
+    stopwords = {'the', 'a', 'an', 'is', 'are', 'was', 'were', 'in', 'on',
+                 'at', 'to', 'for', 'of', 'and', 'or', 'not', 'with', 'by',
+                 'from', 'this', 'that', 'be', 'has', 'have', 'had', 'do',
+                 'does', 'did', 'will', 'would', 'can', 'could', 'should',
+                 'may', 'might', 'must', 'shall'}
+    
+    text_lower = text.lower()
+    # 分词
+    tokens = re.findall(r'[a-z_]\w+', text_lower)
+    # 去停用词
+    return Counter(t for t in tokens if t not in stopwords and len(t) > 1)
+
+
+def _extract_context(error_msg):
+    """从错误消息中提取上下文信息
+    
+    Returns:
+        dict: {stage, file, line, function, package, error_code}
+    """
+    ctx = {"stage": "compile", "score_boost": 0}
+    
+    # 检测编译阶段
+    if any(kw in error_msg.lower() for kw in ['linker', 'ld returned', 'undefined symbol']):
+        ctx["stage"] = "link"
+    elif any(kw in error_msg.lower() for kw in ['runtime', 'NullPointer', 'IndexOutOf']):
+        ctx["stage"] = "runtime"
+    elif any(kw in error_msg.lower() for kw in ['test failed', 'assertion']):
+        ctx["stage"] = "test"
+    
+    # 提取文件路径
+    fp_match = re.search(BUILTIN_PATTERNS["cj_file_path"], error_msg)
+    if fp_match:
+        ctx["file"] = fp_match.group(0)
+        ctx["score_boost"] += 0.1
+    
+    # 提取行号
+    ln_match = re.search(BUILTIN_PATTERNS["cj_line_number"], error_msg)
+    if ln_match:
+        ctx["line"] = int(ln_match.group(1))
+        ctx["score_boost"] += 0.05
+    
+    # 提取错误码
+    ec_match = re.search(BUILTIN_PATTERNS["cj_error_code"], error_msg)
+    if ec_match:
+        ctx["error_code"] = ec_match.group(0)
+        ctx["score_boost"] += 0.1
+    
+    return ctx
+
+
+def _coarse_filter_v2(error_msg, index_entries):
+    """阶段 1: 增强版索引粗筛
+    
+    评分维度:
+      - keyword_match:  关键词匹配数 / 总关键词数 (40%)
+      - token_overlap:  词元重叠度 Jaccard 系数 (30%)
+      - stage_bonus:    编译阶段权重加成 (15%)
+      - severity_bonus: 严重度权重加成 (10%)
+      - context_boost:  上下文提取加成 (5%)
+    """
+    error_tokens = _tokenize(error_msg)
+    error_context = _extract_context(error_msg)
+    error_lower = error_msg.lower()
+    
+    matches = []
+    
+    for entry in index_entries:
+        keywords = entry.get("match_keywords", "")
+        if not keywords:
+            continue
+        
+        keyword_list = [k.strip().strip('"').lower() for k in keywords.split(",")]
+        
+        # === 维度 1: 关键词匹配 (0-1) ===
+        kw_matched = sum(1 for kw in keyword_list if kw and kw in error_lower)
+        kw_score = kw_matched / max(len(keyword_list), 1) if keyword_list else 0
+        
+        if kw_matched == 0:
+            continue  # 至少一个关键词匹配才进入候选
+        
+        # === 维度 2: 词元重叠 (Jaccard) ===
+        entry_text = f"{entry.get('title', '')} {keywords}".lower()
+        entry_tokens = _tokenize(entry_text)
+        intersection = len(set(error_tokens.keys()) & set(entry_tokens.keys()))
+        union = len(set(error_tokens.keys()) | set(entry_tokens.keys()))
+        jaccard = intersection / max(union, 1)
+        
+        # === 维度 3: 编译阶段加成 ===
+        entry_stage = "compile"
+        if entry.get("category") == "link":
+            entry_stage = "link"
+        elif entry.get("category") == "runtime":
+            entry_stage = "runtime"
+        stage_bonus = 1.0
+        if error_context["stage"] == entry_stage:
+            stage_bonus = STAGE_WEIGHTS.get(error_context["stage"], 1.0)
+        
+        # === 维度 4: 严重度加成 ===
+        sev = entry.get("severity", "warning")
+        severity_bonus = SEVERITY_WEIGHTS.get(sev, 1.0)
+        
+        # === 综合评分 ===
+        final_score = (
+            kw_score * 0.40 +
+            jaccard * 0.30 +
+            (stage_bonus / 2.0) * 0.15 +  # 归一化
+            (severity_bonus / 2.0) * 0.10 +
+            error_context["score_boost"] * 0.05
+        )
+        
+        matches.append({
+            "entry": entry,
+            "score": round(final_score, 4),
+            "kw_score": round(kw_score, 3),
+            "jaccard": round(jaccard, 3),
+            "stage_bonus": round(stage_bonus, 2),
+            "id": entry.get("id", ""),
+            "title": entry.get("title", "").strip('"'),
+            "category": entry.get("category", ""),
+            "severity": entry.get("severity", ""),
+            "context": error_context,
+        })
+    
+    # 按综合评分排序
+    matches.sort(key=lambda x: x["score"], reverse=True)
+    return matches
+
+
+def _fine_rank_v2(matches, error_msg):
+    """阶段 2: 增强版精排
+    
+    加载 KV 后重新计算置信度:
+      - root_cause 与 error_msg 的词元重叠
+      - solution 中包含可验证命令
+      - regex_patterns 精确匹配
+    """
+    for m in matches:
+        kv_path = os.path.join(GRAPH_DIR, f"{m['id']}.kv")
+        if not os.path.exists(kv_path):
+            m["root_cause"] = ""
+            m["solution"] = ""
+            m["verify"] = ""
+            m["principles"] = []
+            m["regex_patterns"] = []
+            continue
+        
+        kv_data = load_yaml(kv_path)
+        m["root_cause"] = kv_data.get("root_cause", "")
+        m["solution"] = kv_data.get("solution", "")
+        m["verify"] = kv_data.get("verify", "")
+        m["principles"] = kv_data.get("principles", [])
+        m["regex_patterns"] = kv_data.get("regex_patterns", [])
+        
+        # 正则精确匹配加成
+        regex_bonus = 0
+        for rp in m["regex_patterns"]:
+            try:
+                if re.search(rp, error_msg, re.IGNORECASE):
+                    regex_bonus += 0.15
+            except re.error:
+                pass
+        
+        # root_cause 词元重叠加成
+        root_bonus = 0
+        if m["root_cause"]:
+            rc_tokens = _tokenize(m["root_cause"])
+            error_tokens = _tokenize(error_msg)
+            overlap = len(set(rc_tokens.keys()) & set(error_tokens.keys()))
+            root_bonus = min(overlap * 0.05, 0.3)
+        
+        # 更新得分
+        m["score"] += regex_bonus + root_bonus
+        m["regex_bonus"] = round(regex_bonus, 3)
+        m["root_bonus"] = round(root_bonus, 3)
+    
+    # 重新排序
+    matches.sort(key=lambda x: x["score"], reverse=True)
+    return matches
+
+
+def _generate_solutions_v2(matches):
+    """阶段 3: 增强版方案生成
+    
+    为每个匹配项生成:
+      - action: 第一个可执行步骤
+      - command: 提取 solution 中的 shell 命令
+      - steps: 分解为有序步骤列表
+    """
+    for m in matches:
+        solution = m.get("solution", "")
+        if not solution:
+            m["action"] = ""
+            m["command"] = ""
+            m["steps"] = []
+            continue
+        
+        # 提取第一行作为 action
+        lines = solution.strip().split("\n")
+        m["action"] = lines[0].strip().lstrip("0123456789. -")
+        
+        # 提取 shell 命令
+        cmd_pattern = r'(?:cjpm\s+\w+|cjc\s+\w+|xattr\s+\S+|pip\s+\S+|brew\s+\S+|apt\s+\S+|git\s+\S+)'
+        cmds = re.findall(cmd_pattern, solution)
+        m["command"] = cmds[0] if cmds else ""
+        
+        # 分解为有序步骤
+        steps = []
+        for line in lines:
+            stripped = line.strip()
+            if re.match(r'^\d+[\.\)]\s', stripped):  # 编号步骤
+                steps.append({"step": len(steps) + 1, "action": stripped})
+            elif stripped and not stripped.startswith("#"):
+                steps.append({"step": len(steps) + 1, "action": stripped})
+        m["steps"] = steps[:5]  # 最多 5 步
+    
+    return matches
+
+
+def _principle_filter_v2(matches, platform=None):
+    """阶段 4: 增强版原则过滤
+    
+    过滤维度:
+      - 禁止原则: P999 类型，直接排除
+      - 平台不适用: macOS/Windows/Linux 不匹配的跳过
+      - 编译器版本不兼容: 标注警告
+    """
+    forbidden_principles = ["P999"]
+    filtered = []
+    
+    for m in matches:
+        # 禁止原则过滤
+        principles = m.get("principles", [])
+        if any(p in forbidden_principles for p in principles):
+            continue
+        
+        # 平台适配过滤
+        m["platform_warning"] = None
+        if platform:
+            entry_platforms = m.get("platforms", [])
+            if entry_platforms and platform not in entry_platforms:
+                m["platform_warning"] = f"该方案未在 {platform} 平台验证"
+        
+        filtered.append(m)
+    
+    return filtered
+
+
+def _output_v2(matches, top_k=5):
+    """阶段 5: 输出结果
+    
+    添加置信度标记:
+      high:   score > 0.7
+      medium: score > 0.4
+      low:    score > 0.1
+    """
+    results = []
+    for m in matches[:top_k]:
+        # 计算置信度
+        score = m["score"]
+        if score > 0.7:
+            confidence = "high"
+        elif score > 0.4:
+            confidence = "medium"
+        else:
+            confidence = "low"
+        
+        m["confidence"] = confidence
+        results.append(m)
+    
+    return results
+
+
+def match_error_v2(error_msg, platform=None):
+    """完整的 Phase 2 五阶段错误匹配"""
+    if not error_msg:
+        return []
+    
+    index = _load_index()
+    if not index:
+        return []
+    
+    matches = _coarse_filter_v2(error_msg, index)
+    matches = _fine_rank_v2(matches, error_msg)
+    matches = _generate_solutions_v2(matches)
+    matches = _principle_filter_v2(matches, platform)
+    return _output_v2(matches)

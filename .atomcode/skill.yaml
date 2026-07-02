@@ -1,0 +1,96 @@
+# AtomCode Skill 注册清单
+# build_in_cangjie — 仓颉语言 AI 智能化编译与移植框架
+# 
+# 将本仓库注册为 AtomCode 可调用的 Skill，使 AI Agent
+# 能够通过 cjc-run.py 命令行自主完成仓颉项目构建。
+
+name: build_in_cangjie
+version: "1.0.0"
+description: "仓颉语言 AI 智能化编译与移植框架。10步构建管线 + 150条错误知识图谱 + 五阶段错误引擎 + 多平台编译适配。"
+author: "Cangjie-SIG"
+license: "MIT"
+
+# Skill 入口文件
+entry:
+  skill_md: "SKILL.md"    # Agent 契约文档，包含铁律、决策树、HANDOFF 协议
+
+# 可用工具 (AtomCode Agent 可调用的命令)
+tools:
+  - name: build
+    command: "python3 cjc-run.py build"
+    description: "完整 10 步仓颉构建管线"
+    args: "<project_id> [version] [--resume-from=StepN]"
+    
+  - name: init
+    command: "python3 cjc-run.py init"
+    description: "注册新仓颉项目"
+    args: "<project_id> <version>"
+    
+  - name: status
+    command: "python3 cjc-run.py status"
+    description: "查看构建状态"
+    args: "<project_id>"
+    
+  - name: engine
+    command: "python3 cjc-run.py engine"
+    description: "五阶段错误匹配引擎"
+    args: '"<error message>" [--platform=<name>]'
+    
+  - name: pre_scan
+    command: "python3 cjc-run.py pre-scan"
+    description: "预构建风险扫描"
+    args: "<project_id>"
+    
+  - name: verify
+    command: "python3 cjc-run.py verify-build"
+    description: "G0-G4 质量门禁验证"
+    args: "<project_id> [version]"
+    
+  - name: finish
+    command: "python3 cjc-run.py finish"
+    description: "收尾归档"
+    args: "<project_id> [version] [status]"
+    
+  - name: package
+    command: "python3 cjc-run.py package"
+    description: "打包构建产物"
+    args: "<project_id> [version]"
+    
+  - name: platform
+    command: "python3 cjc-run.py platform"
+    description: "多平台检测与配置"
+    args: "[detect|env|compat|all]"
+    
+  - name: topology
+    command: "python3 cjc-run.py topology"
+    description: "依赖拓扑排序分析"
+    args: "<project_dir>"
+    
+  - name: dispatch
+    command: "python3 cjc-run.py dispatch"
+    description: "批量并行构建调度"
+    args: "plan|run|status <proj1> [proj2...] [--parallel N]"
+
+# 知识图谱 (AtomCode 上下文增强)
+knowledge:
+  graph_count: 150
+  categories:
+    - compile (54)
+    - link (15)
+    - platform (21)
+    - dependency (16)
+    - toolchain (16)
+    - runtime (28)
+
+# 环境要求
+requirements:
+  python: ">=3.12"
+  cangjie: ">=1.0.0"
+  dependencies:
+    - "pyyaml"
+
+# 工作目录
+workspace:
+  data_dir: ".magic-cli/"
+  archives: "archives/"
+  knowledge: "knowledge/graph/"

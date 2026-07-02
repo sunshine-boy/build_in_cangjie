@@ -1,0 +1,22 @@
+id: C300
+title: "依赖版本冲突"
+category: dependency
+severity: error
+match_keywords: "dependency version conflict, version mismatch, incompatible, requires, but"
+root_cause: |
+  cjpm.toml 中声明的依赖版本与实际解析的版本不兼容。
+  可能原因：
+  1. 多个包依赖同一个库的不同版本
+  2. git tag/branch 指向的版本不兼容
+  3. stdx 版本与编译器版本不匹配
+solution: |
+  1. 运行 cjpm tree 查看完整依赖树
+  2. 运行 cjpm update 尝试更新到兼容版本
+  3. 在 cjpm.toml 中显式指定兼容版本:
+     [dependencies]
+     magic = { git = "...", tag = "v1.0.0" }
+  4. 清理 cjpm.lock 并重新解析
+verify: "cjpm check && cjpm tree"
+principles:
+  - P008
+doc_file: "doc/C300.md"

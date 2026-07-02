@@ -1,0 +1,22 @@
+id: C100
+title: "FFI 外部符号未定义"
+category: link
+severity: error
+match_keywords: "undefined symbol, ld returned, undefined reference, linker error, cannot find"
+root_cause: |
+  仓颉程序通过 foreign 声明调用 C 函数，但链接时找不到对应符号。
+  可能原因：
+  1. C 库未安装或路径未配置
+  2. cjpm.toml 中 [ffi.c] 路径不正确
+  3. 函数名在 C 侧与 foreign 声明不一致
+solution: |
+  1. 确认 C 库已安装: pkg-config --libs <library>
+  2. 在 cjpm.toml 中配置 [ffi.c]:
+     [ffi.c]
+     <libname> = { path = "./libs/" }
+  3. 确保动态库文件 (.so/.dylib/.dll) 在 libs 目录中
+  4. 检查 foreign 声明的函数名与 C 头文件一致
+verify: "cjpm build --clean && nm -D target/release/<binary> | grep <symbol>"
+principles:
+  - P003
+doc_file: "doc/C100.md"

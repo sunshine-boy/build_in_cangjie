@@ -1,0 +1,77 @@
+# pre-scan-rules.yaml
+# 预构建风险扫描规则
+# build_in_cangjie — 仓颉语言 AI 智能化编译与移植框架
+
+rules:
+  - id: cj-version-check
+    name: "仓颉版本检查"
+    category: version
+    severity: error
+    check: check_cj_version
+    message: "仓颉编译器版本不满足项目要求"
+    suggestion: "请安装仓颉 v1.0.0+ 编译器"
+    
+  - id: cjpm-deps-check
+    name: "cjpm 依赖检查"
+    category: dependency
+    severity: error
+    check: check_cjpm_deps
+    message: "cjpm.toml 依赖无法解析"
+    suggestion: "运行 cjpm update 或检查 [dependencies] 配置"
+    
+  - id: ffi-lib-check
+    name: "FFI 库检查"
+    category: ffi
+    severity: error
+    check: check_ffi_libs
+    message: "FFI 依赖的 C 库未安装"
+    suggestion: "安装所需的 C 库开发包（libxxx-dev）"
+    
+  - id: stdx-version-check
+    name: "stdx 版本检查"
+    category: version
+    severity: warning
+    check: check_stdx_version
+    message: "stdx 版本可能不兼容"
+    suggestion: "下载与仓颉编译器匹配的 stdx 版本"
+    
+  - id: cross-compile-check
+    name: "交叉编译检查"
+    category: platform
+    severity: warning
+    check: check_cross_compile
+    message: "交叉编译目标平台配置不完整"
+    suggestion: "配置 [target.{platform}] 的 compile-option 和 bin-dependencies"
+    
+  - id: macos-dylib-check
+    name: "macOS dylib 检查"
+    category: platform
+    severity: warning
+    check: check_macos_dylib
+    message: "macOS 上 stdx dylib 需要 quarantine 属性清理"
+    suggestion: "sudo xattr -rd com.apple.quarantine /path/to/stdx/dylib"
+    
+  - id: windows-path-check
+    name: "Windows 路径检查"
+    category: platform
+    severity: warning
+    check: check_windows_path
+    message: "Windows 路径可能过长或含特殊字符"
+    suggestion: "使用短路径，避免 Unicode 字符"
+    
+  - id: harmonyos-check
+    name: "鸿蒙平台检查"
+    category: platform
+    severity: warning
+    check: check_harmonyos
+    message: "鸿蒙平台的特定 API 或限制可能影响编译"
+    suggestion: "查阅鸿蒙开发文档确认 API 兼容性"
+
+# 新增规则模板
+# - id: ""
+#   name: ""
+#   category: ""
+#   severity: ""
+#   check: ""
+#   message: ""
+#   suggestion: ""

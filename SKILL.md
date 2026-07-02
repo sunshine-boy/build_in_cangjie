@@ -1,0 +1,171 @@
+# build_in_cangjie SKILL.md
+
+> **角色**: 仓颉语言 AI 编译 Agent 契约文档  
+> **版本**: v1.0  
+> **最后更新**: 2026-07-01
+
+---
+
+## §0 先决条件
+
+### 0.1 环境要求
+- 仓颉编译器 v1.0.0+
+- Python 3.12+
+- cjpm 命令可用
+- （可选）clang/gcc 用于 FFI 项目
+
+### 0.2 工作流规程 (W1-W4)
+
+| 规程 | 内容 |
+|------|------|
+| **W1** | 每次构建前确保源码是最新版本 (`git pull`) |
+| **W2** | 一个项目一个版本 = 一次完整构建 |
+| **W3** | 本地验证通过后再提交 PR |
+| **W4** | 构建完成必须检查知识图谱完整性 (KV+MD 配套) |
+
+---
+
+## §1 铁律（不可违背）
+
+| 编号 | 铁律 |
+|------|------|
+| **R1** | 构建必须通过 `cjc-run.py build` 执行，禁止手动 `cjpm build` |
+| **R2** | 编译失败时先匹配知识图谱，匹配不到再调试 |
+| **R3** | 每踩一个坑必须记录到 `notes.md` |
+| **R4** | 每次发现新错误模式必须添加到知识图谱 |
+| **R5** | Step 2.5 预扫描发现问题必须先解决再继续 |
+| **R6** | 依赖缺失先查预编译包，不要立即从头编译 |
+| **R7** | `cjpm build --clean` 是干净的构建验证方式 |
+| **R8** | 所有对外发布的产物必须通过 G0-G4 质量门禁 |
+| **R9** | 禁止手动 `tar czf` 打包，必须使用 `cjc-run.py package` |
+| **R10** | 构建中断后必须使用 `--resume-from=StepN` 恢复，不要重新开始 |
+
+---
+
+## §2 10 步构建决策树
+
+```
+开始
+  │
+  ├─ Step 1: 注册与源码获取
+  │    ├─ 项目已注册? → 跳过注册
+  │    ├─ 有 repo_url? → git clone
+  │    └─ 无 repo_url? → 手动指定源码目录
+  │
+  ├─ Step 2: 依赖解析
+  │    ├─ 有 cjpm.toml? → cjpm check → cjpm update
+  │    └─ 无 cjpm.toml? → 跳过
+  │
+  ├─ Step 2.5: 预构建风险扫描
+  │    ├─ 发现 error? → HANDOFF → 修复后恢复
+  │    └─ 仅 warning? → 记录后继续
+  │
+  ├─ Step 3: 环境配置
+  │    ├─ macOS? → 检查 dylib quarantine
+  │    ├─ Windows? → 检查路径长度
+  │    └─ Linux? → 默认配置
+  │
+  ├─ Step 4: cjpm build
+  │    ├─ 成功? → 继续
+  │    └─ 失败? → 匹配知识图谱 → 修复 → 否则 HANDOFF
+  │
+  ├─ Step 5: cjpm test
+  │    ├─ 有测试? → 运行测试
+  │    └─ 无测试? → 记录跳过
+  │
+  ├─ Step 6: cjfmt + cjlint
+  │
+  ├─ Step 7: cjcov 覆盖率
+  │
+  ├─ Step 8: 打包
+  │    └─ cjc-run.py package
+  │
+  ├─ Step 9: 部署验证
+  │
+  └─ Step 10: 收尾归档
+       └─ G0-G4 质量门禁
+```
+
+---
+
+## §3 HANDOFF 协议
+
+当任何步骤失败且无法自动修复时，输出以下结构化中断块：
+
+```
+================================================================
+  HANDOFF — 构建中断
+================================================================
+  PROJECT:        <project_id>
+  VERSION:        <version>
+  CURRENT_STEP:   <StepN>
+  EXIT_REASON:    <错误描述>
+  MISSING_DEPS:   <缺失依赖列表>
+  RESUME_CMD:     cjc-run.py build <project> --resume-from=<StepN>
+  TIMESTAMP:      <时间戳>
+================================================================
+```
+
+---
+
+## §4 质量门禁检查清单
+
+| 门禁 | 检查项 | 通过条件 |
+|------|--------|----------|
+| G0 | 干净构建 | `cjpm build --clean` 一次通过 |
+| G1 | 产物完整性 | target 目录有有效构建产物 |
+| G2 | 功能可用 | `cjpm run` 正常执行 |
+| G3 | 可移植性 | 至少 2 个平台编译通过 |
+| G4 | 档案完整性 | manifest 字段完整 + notes.md 已关闭 |
+
+---
+
+## §5 知识图谱使用规范
+
+### 5.1 匹配流程
+1. 获取错误消息（stdout + stderr）
+2. 运行 `cjc-run.py engine "<error>"`
+3. 逐一验证匹配方案
+4. 如果匹配成功，应用方案并验证
+5. 如果匹配失败，创建新的知识条目
+
+### 5.2 添加新条目
+```bash
+cjc-run.py graph add --draft
+# 输入 ID、标题、类别、关键词、根因、方案
+# 草稿进入 knowledge/graph/draft/
+# 验证通过后提交 PR
+```
+
+### 5.3 KV 格式规范
+```yaml
+id: C###           # 唯一编号
+title: "..."         # 简短标题
+category: compile    # 类别
+severity: error      # error/warning
+match_keywords: "..." # 逗号分隔关键词
+root_cause: |        # 根因分析
+solution: |          # 解决方案
+verify: "..."        # 验证命令
+principles: [...]    # 相关原则编号
+```
+
+---
+
+## §6 最佳实践
+
+1. **先查档案再动手** — 可能已有其他人完成同样项目的构建
+2. **缺依赖先查预编译包** — 避免编译链过长
+3. **每改一个源码文件立即记录** — 构建完成后容易遗忘
+4. **遇到新错误沉淀到知识库** — 下次相同错误直接匹配
+5. **cjpm test 失败不阻塞发布** — 记录原因即可
+6. **macOS 上首次运行前检查 dylib** — 执行 quarantine 清理
+
+---
+
+## §7 相关文档
+
+- [KNOW_YOUR_WHY.md](./KNOW_YOUR_WHY.md) — 项目哲学
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — 贡献指南
+- [knowledge/operations/](./knowledge/operations/) — 运维知识
+- [references/](./references/) — 参考资料

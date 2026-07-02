@@ -1,0 +1,21 @@
+id: C001
+title: "unresolved reference 未解析引用"
+category: compile
+severity: error
+match_keywords: "unresolved reference, not found in scope, undefined"
+root_cause: |
+  变量、函数或类型在当前作用域中未定义，可能原因：
+  1. 缺少 import 语句
+  2. cjpm.toml 未配置依赖
+  3. 函数/变量名拼写错误
+  4. 包名与实际路径不匹配
+solution: |
+  1. 检查 import 语句是否正确导入所需包
+  2. 检查 cjpm.toml [dependencies] 中是否包含所需包
+  3. 运行 cjpm update 更新依赖
+  4. 确认包名与 src/ 目录结构匹配
+verify: "cjpm build --clean"
+principles:
+  - P001
+  - P005
+doc_file: "doc/C001.md"

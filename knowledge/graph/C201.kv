@@ -1,0 +1,19 @@
+id: C201
+title: "macOS dylib 系统策略限制"
+category: platform
+severity: error
+match_keywords: "library not valid, quarantine, code signature, disallowed by system policy, dylib"
+root_cause: |
+  macOS 的 Gatekeeper 机制对从网络下载的 dylib 文件施加了 quarantine 属性。
+  仓颉 stdx 的 dylib 从网络下载后，系统策略禁止加载。
+solution: |
+  执行以下命令移除 quarantine 属性：
+  
+  sudo xattr -rd com.apple.quarantine /path/to/stdx/dylib
+  
+  或移除所有仓颉相关 dylib 的 quarantine:
+  find ~/.cangjie -name "*.dylib" -exec sudo xattr -rd com.apple.quarantine {} \;
+verify: "ls -l@ /path/to/dylib | grep quarantine"
+principles:
+  - P007
+doc_file: "doc/C201.md"

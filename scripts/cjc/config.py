@@ -1,0 +1,73 @@
+"""
+cjc/config.py - 全局配置常量
+"""
+
+import os
+
+# === 项目路径 ===
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+KNOWLEDGE_DIR = os.path.join(PROJECT_ROOT, "knowledge")
+GRAPH_DIR = os.path.join(KNOWLEDGE_DIR, "graph")
+DOC_DIR = os.path.join(KNOWLEDGE_DIR, "doc")
+ARCHIVES_DIR = os.path.join(PROJECT_ROOT, "archives")
+TEMPLATES_DIR = os.path.join(PROJECT_ROOT, "templates")
+
+# === 构建相关 ===
+DEFAULT_PREFIX = os.path.expanduser("~/.cangjie/local")
+TEST_PREFIX = os.path.join(PROJECT_ROOT, ".staging")
+BUILD_CONTEXT_DIR = os.path.join(PROJECT_ROOT, ".build-contexts")
+
+# === 仓颉工具链 ===
+CJPM_CMD = "cjpm"
+CJC_CMD = "cjc"
+CJFMT_CMD = "cjfmt"
+CJLINT_CMD = "cjlint"
+CJCOV_CMD = "cjcov"
+
+# === 构建步骤定义 ===
+BUILD_STEPS = {
+    "Step1":  "项目注册与源码获取",
+    "Step2":  "依赖解析与安装",
+    "Step2.5": "预构建风险扫描",
+    "Step3":  "环境配置",
+    "Step4":  "cjpm build 编译",
+    "Step5":  "cjpm test 测试",
+    "Step6":  "cjfmt + cjlint 检查",
+    "Step7":  "cjcov 覆盖率",
+    "Step8":  "打包归档",
+    "Step9":  "部署验证",
+    "Step10": "收尾与质量门禁",
+}
+
+# === 质量门禁 ===
+QUALITY_GATES = {
+    "G0": "干净构建验证",
+    "G1": "产物完整性",
+    "G2": "功能可用性",
+    "G3": "可移植性",
+    "G4": "档案完整性",
+}
+
+# === 知识图谱分类 ===
+ERROR_CATEGORIES = {
+    "compile":    ("C001", "C099", "编译错误"),
+    "link":       ("C100", "C199", "链接错误"),
+    "platform":   ("C200", "C299", "平台兼容"),
+    "dependency": ("C300", "C399", "依赖问题"),
+    "toolchain":  ("C400", "C499", "工具链问题"),
+    "runtime":    ("C500", "C599", "运行时错误"),
+}
+
+# === 预扫描规则严重度 ===
+SEVERITY_ERROR = "error"
+SEVERITY_WARNING = "warning"
+
+# === 构建状态 ===
+BUILD_STATUS = {
+    "registered": "已注册",
+    "building":   "构建中",
+    "success":    "构建成功",
+    "partial":    "部分通过",
+    "built":      "已构建（未全量验证）",
+    "failed":     "构建失败",
+}

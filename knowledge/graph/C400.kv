@@ -1,0 +1,17 @@
+id: C400
+title: "cjpm build 编译失败"
+category: toolchain
+severity: error
+match_keywords: "cjpm build failed, build error, compilation failed"
+root_cause: |
+  cjpm build 失败，需要具体分析错误消息。
+  常见原因：语法错误、依赖缺失、环境配置问题
+solution: |
+  1. 仔细阅读错误输出，定位具体文件和行号
+  2. 使用 cjc-run.py engine "<error>" 匹配知识图谱
+  3. 运行 cjpm build --clean 清理缓存后重试
+  4. 检查仓颉编译器版本是否匹配
+verify: "cjpm build --clean"
+principles:
+  - P001
+doc_file: "doc/C400.md"

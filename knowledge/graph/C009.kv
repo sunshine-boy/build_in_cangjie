@@ -1,0 +1,19 @@
+id: C009
+title: "缺少 import 语句导致符号未找到"
+category: compile
+severity: error
+match_keywords: "missing import, not found in current scope, add import"
+root_cause: |
+  使用了标准库或第三方库的 API，但没有在文件头部添加对应的 import 语句。
+  仓颉编译器不会自动导入任何包。
+solution: |
+  在文件头部添加 import 语句：
+  
+  import std.collection.*     // 导入标准库集合包
+  import magic.dsl.*          // 导入 Cangjie Magic DSL
+  import myproject.utils.*    // 导入项目内部子包
+verify: "cjpm build --clean && grep 'import' src/main.cj"
+principles:
+  - P001
+  - P005
+doc_file: "doc/C009.md"

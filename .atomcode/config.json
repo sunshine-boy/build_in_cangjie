@@ -1,0 +1,28 @@
+{
+  "name": "build_in_cangjie",
+  "version": "1.0.0",
+  "model": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "temperature": 0.5
+  },
+  "skills": [
+    {
+      "path": "SKILL.md",
+      "name": "build_in_cangjie",
+      "description": "仓颉语言 AI 智能化编译与移植框架"
+    }
+  ],
+  "context": {
+    "max_tokens": 32000,
+    "include": [
+      "SKILL.md",
+      "knowledge/graph/index.tsv"
+    ]
+  },
+  "execution": {
+    "default_timeout": 3600,
+    "retry": 2,
+    "shell": "/bin/bash"
+  }
+}
