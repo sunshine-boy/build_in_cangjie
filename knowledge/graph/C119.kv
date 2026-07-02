@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnexpectedFloatLiteralTypeSuffix
+extracted_from: src/Lex/LexerDiag.cpp
+id: C119
+match_keywords: unexpected, float, literal, type, suffix
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: unexpected float literal type suffix'
+severity: error
+solution: 分析编译器诊断输出，定位到 unexpected float literal type suffix 相关问题并修复。
+title: unexpected float literal type suffix
+verify: cjpm build --clean

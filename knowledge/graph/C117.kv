@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnrecognizedEscape
+extracted_from: src/Lex/LexerDiag.cpp
+id: C117
+match_keywords: unrecognized, escape
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: unrecognized escape'
+severity: error
+solution: 分析编译器诊断输出，定位到 unrecognized escape 相关问题并修复。
+title: unrecognized escape
+verify: cjpm build --clean

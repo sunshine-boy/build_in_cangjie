@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::sema_redefinition
+extracted_from: src/Sema/Diags.cpp
+id: C299
+match_keywords: redefinition
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: sema: redefinition'
+severity: error
+solution: '分析编译器诊断输出，定位到 sema: redefinition 相关问题并修复。'
+title: 'sema: redefinition'
+verify: cjpm build --clean

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagNeedNamedArgument
+extracted_from: src/Sema/Diags.cpp
+id: C334
+match_keywords: need, named, argument
+principles:
+- P001
+root_cause: 函数需要具名参数调用。
+severity: error
+solution: 分析编译器诊断输出，定位到 need named argument 相关问题并修复。
+title: need named argument
+verify: cjpm build --clean

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnexpectedDollarIdentifier
+extracted_from: src/Lex/LexerDiag.cpp
+id: C090
+match_keywords: unexpected, dollar, identifier
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: unexpected dollar identifier'
+severity: error
+solution: 分析编译器诊断输出，定位到 unexpected dollar identifier 相关问题并修复。
+title: unexpected dollar identifier
+verify: cjpm build --clean

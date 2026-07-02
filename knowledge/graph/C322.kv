@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::sema_accessibility
+extracted_from: src/Sema/Diags.cpp
+id: C322
+match_keywords: accessibility
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: sema: accessibility'
+severity: error
+solution: '分析编译器诊断输出，定位到 sema: accessibility 相关问题并修复。'
+title: 'sema: accessibility'
+verify: cjpm build --clean

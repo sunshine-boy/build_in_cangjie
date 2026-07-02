@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagDuplicatedItem
+extracted_from: src/Parse/ParserDiag.cpp
+id: C193
+match_keywords: duplicated, item
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: duplicated item'
+severity: error
+solution: 分析编译器诊断输出，定位到 duplicated item 相关问题并修复。
+title: duplicated item
+verify: cjpm build --clean

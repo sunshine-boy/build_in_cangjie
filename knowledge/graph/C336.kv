@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::feature_already_seen_name
+extracted_from: src/Modules/ModulesDiag.cpp
+id: C336
+match_keywords: already, seen, name
+principles:
+- P001
+root_cause: '编译器 src/Modules/ModulesDiag.cpp 模块诊断报告了错误: feature: already seen name'
+severity: error
+solution: '分析编译器诊断输出，定位到 feature: already seen name 相关问题并修复。'
+title: 'feature: already seen name'
+verify: cjpm build --clean

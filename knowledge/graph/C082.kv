@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnterminatedInterpolation
+extracted_from: src/Lex/LexerDiag.cpp
+id: C082
+match_keywords: unterminated, interpolation
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: unterminated interpolation'
+severity: error
+solution: 分析编译器诊断输出，定位到 unterminated interpolation 相关问题并修复。
+title: unterminated interpolation
+verify: cjpm build --clean

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::sema_need_named_argument
+extracted_from: src/Sema/Diags.cpp
+id: C326
+match_keywords: need, named, argument
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: sema: need named argument'
+severity: error
+solution: '分析编译器诊断输出，定位到 sema: need named argument 相关问题并修复。'
+title: 'sema: need named argument'
+verify: cjpm build --clean

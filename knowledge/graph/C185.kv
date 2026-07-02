@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedIdentifierWithNode
+extracted_from: src/Parse/ParserDiag.cpp
+id: C185
+match_keywords: expected, identifier, with, node
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected identifier with node'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected identifier with node 相关问题并修复。
+title: expected identifier with node
+verify: cjpm build --clean

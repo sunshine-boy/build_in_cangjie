@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedIdentifierRefType
+extracted_from: src/Parse/ParserDiag.cpp
+id: C247
+match_keywords: expected, identifier, ref, type
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected identifier ref type'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected identifier ref type 相关问题并修复。
+title: expected identifier ref type
+verify: cjpm build --clean

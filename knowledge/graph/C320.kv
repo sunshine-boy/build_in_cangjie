@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::sema_unqualified_left_value_assigned
+extracted_from: src/Sema/Diags.cpp
+id: C320
+match_keywords: unqualified, left, value, assigned
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: sema: unqualified left value assigned'
+severity: error
+solution: '分析编译器诊断输出，定位到 sema: unqualified left value assigned 相关问题并修复。'
+title: 'sema: unqualified left value assigned'
+verify: cjpm build --clean

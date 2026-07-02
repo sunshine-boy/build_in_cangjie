@@ -14,9 +14,12 @@ def cmd_graph(args):
     用法:
       cjc-run.py graph list                列出所有知识条目
       cjc-run.py graph add --draft         添加草稿条目
+      cjc-run.py graph validate            校验所有条目完整性
+      cjc-run.py graph metrics             知识图谱质量度量
+      cjc-run.py graph promote <draft> [id] 草稿升级为正式条目
     """
     if not args:
-        print("用法: cjc-run.py graph list|add")
+        print("用法: cjc-run.py graph list|add|validate|metrics|promote")
         sys.exit(1)
     
     subcmd = args[0]
@@ -25,6 +28,15 @@ def cmd_graph(args):
         _cmd_graph_list()
     elif subcmd == "add":
         _cmd_graph_add(args[1:])
+    elif subcmd == "validate":
+        from cjc.kb_quality import cmd_graph_validate
+        cmd_graph_validate(args[1:])
+    elif subcmd == "metrics":
+        from cjc.kb_quality import cmd_graph_metrics
+        cmd_graph_metrics(args[1:])
+    elif subcmd == "promote":
+        from cjc.kb_quality import cmd_graph_promote
+        cmd_graph_promote(args[1:])
     else:
         print(f"未知子命令: {subcmd}")
 

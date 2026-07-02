@@ -23,6 +23,12 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py dispatch plan <proj1> [proj2...]     依赖拓扑排序
   cjc-run.py verify-build <project>              运行 G0-G4 质量门禁
   cjc-run.py install <package> [version]          安装预编译包
+  cjc-run.py refresh-patch <project> [version]    补丁管线（--auto/--list/--apply/--check）
+  cjc-run.py corpus sync|search|status             CangjieCorpus RAG 知识源管理
+  cjc-run.py skills sync|list|use|inject           CangjieSkills 技能管理
+  cjc-run.py track <work_dir> [snapshot|scan]      源码编辑追踪
+  cjc-run.py workflow-check [project]              W1-W4 工作流合规检查
+  cjc-run.py summary                               自动生成 SUMMARY.md
 """
 
 import sys
@@ -107,6 +113,24 @@ def main():
         elif cmd == "install":
             from cjc.installer import cmd_install
             cmd_install(args)
+        elif cmd == "refresh-patch":
+            from cjc.patch_pipeline import cmd_refresh_patch
+            cmd_refresh_patch(args)
+        elif cmd == "corpus":
+            from cjc.corpus_rag import cmd_corpus
+            cmd_corpus(args)
+        elif cmd == "skills":
+            from cjc.skills_manager import cmd_skills
+            cmd_skills(args)
+        elif cmd == "track":
+            from cjc.edit_tracker import cmd_track
+            cmd_track(args)
+        elif cmd == "workflow-check":
+            from cjc.workflow_checks import cmd_workflow_check
+            cmd_workflow_check(args)
+        elif cmd == "summary":
+            from cjc.summary import cmd_summary
+            cmd_summary(args)
         elif cmd in ("--help", "-h", "help"):
             print_usage()
         else:

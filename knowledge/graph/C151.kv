@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::parse_expected_character
+extracted_from: src/Parse/ParserDiag.cpp
+id: C151
+match_keywords: expected, character
+principles:
+- P001
+root_cause: 编译器语法分析阶段检测到代码结构不符合仓颉语法规则。
+severity: error
+solution: 检查语法结构是否正确，参考仓颉语言开发指南中对应语法章节。
+title: 'parse: expected character'
+verify: cjpm build --clean

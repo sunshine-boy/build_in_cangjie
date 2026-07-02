@@ -1,0 +1,13 @@
+category: compile
+compiler_source: DiagAndSuggestKeywordForExpectedDeclaration
+extracted_from: src/Parse/ParserDiag.cpp
+id: C275
+match_keywords: and, suggest, keyword, for, expected
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: and suggest keyword for expected
+  declaration'
+severity: error
+solution: 分析编译器诊断输出，定位到 and suggest keyword for expected declaration 相关问题并修复。
+title: and suggest keyword for expected declaration
+verify: cjpm build --clean

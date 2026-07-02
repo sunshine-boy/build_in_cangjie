@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedName
+extracted_from: src/Parse/ParserDiag.cpp
+id: C271
+match_keywords: expected, name
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected name'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected name 相关问题并修复。
+title: expected name
+verify: cjpm build --clean

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::lex_unterminated_raw_string
+extracted_from: src/Lex/LexerDiag.cpp
+id: C066
+match_keywords: unterminated, raw, string
+principles:
+- P001
+root_cause: 编译器词法分析阶段遇到无法识别的字符序列或非法的字面量格式。
+severity: error
+solution: 检查代码中的字面量格式是否正确，确保字符串、数字、标识符符合仓颉语法规范。
+title: 'lex: unterminated raw string'
+verify: cjpm build --clean

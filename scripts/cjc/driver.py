@@ -134,11 +134,30 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
                 if result["success"]:
                     print_status("源码获取完成", "OK")
                     manifest["build_config"]["src_dir"] = clone_dir
+                    # 更新 src_dir 引用
+                    src_dir = clone_dir
                 else:
                     print_status(f"克隆失败: {result['stderr']}", "WARN")
             else:
                 print_status("源码目录已存在，执行 git pull", "INFO")
                 run_cmd(f"git -C {clone_dir} pull")
+        
+        # 备份源码（供后续补丁管线使用）
+        if src_dir and os.path.isdir(src_dir):
+            print_status("备份源码（补丁管线准备）...", "INFO")
+            try:
+                from .patch_pipeline import backup_source
+                backup_source(src_dir, project_path, version)
+                print_status("源码备份完成", "OK")
+            except Exception as e:
+                print_status(f"源码备份失败: {e} (非阻塞)", "WARN")
+        
+        # 注入 CangjieSkills 上下文（如已同步）
+        try:
+            from .skills_manager import inject_skills_to_project
+            inject_skills_to_project(project_id, version, step_name="Step1")
+        except ImportError:
+            pass
         
         print_status("项目注册信息确认完成", "OK")
     
@@ -229,6 +248,13 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         build_dir = src_dir or ver_path
         print_status(f"执行 cjpm build... (目录: {build_dir})", "STEP")
         
+        # 注入对应步骤的 CangjieSkills
+        try:
+            from .skills_manager import inject_skills_to_project
+            inject_skills_to_project(project_id, version, step_name="Step4")
+        except ImportError:
+            pass
+        
         result = run_cmd(f"{CJPM_CMD} build --clean", cwd=build_dir, timeout=300)
         
         if result["success"]:
@@ -237,14 +263,23 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             error_msg = result["stderr"] or result["stdout"]
             print_status("编译失败", "ERROR")
             
-            # 尝试错误引擎匹配
-            from .engine import match_error
-            matches = match_error(error_msg)
+            # 使用增强版引擎 v2（含 RAG CangjieCorpus 兜底）
+            try:
+                from .engine_v2 import match_error_v2
+                matches = match_error_v2(error_msg, enable_rag=True)
+            except ImportError:
+                from .engine import match_error
+                matches = match_error(error_msg)
+            
             if matches:
                 print(f"\n  📚 知识图谱匹配结果:")
                 for m in matches[:3]:
-                    print(f"     {m['id']} — {m['title']}")
-                    print(f"     → {m['solution'][:100]}")
+                    confidence_icon = {"high": "🟢", "medium": "🟡", "low": "⚪"}.get(m.get("confidence", ""), "⚪")
+                    rag_tag = " [RAG]" if m.get("rag_source") else ""
+                    print(f"     {confidence_icon} {m['id']} — {m['title']}{rag_tag}")
+                    print(f"     → {m.get('solution', m.get('root_cause', ''))[:150]}")
+            else:
+                print_status("知识图谱未匹配到结果，可尝试 cjc-run.py corpus search 搜索官方文档", "INFO")
             
             print_handoff(project_id, version, step_num, 
                          f"编译失败: {error_msg[:200]}")

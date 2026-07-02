@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectPublicBeforeMacroCall
+extracted_from: src/Parse/ParserDiag.cpp
+id: C277
+match_keywords: expect, public, before, macro, call
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expect public before macro call'
+severity: error
+solution: 分析编译器诊断输出，定位到 expect public before macro call 相关问题并修复。
+title: expect public before macro call
+verify: cjpm build --clean

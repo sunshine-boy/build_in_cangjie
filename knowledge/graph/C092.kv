@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnexpectedDigit
+extracted_from: src/Lex/LexerDiag.cpp
+id: C092
+match_keywords: unexpected, digit
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: unexpected digit'
+severity: error
+solution: 分析编译器诊断输出，定位到 unexpected digit 相关问题并修复。
+title: unexpected digit
+verify: cjpm build --clean

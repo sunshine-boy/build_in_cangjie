@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagInvalidAssign
+extracted_from: src/Sema/Diags.cpp
+id: C332
+match_keywords: invalid, assign
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: invalid assign'
+severity: error
+solution: 分析编译器诊断输出，定位到 invalid assign 相关问题并修复。
+title: invalid assign
+verify: cjpm build --clean

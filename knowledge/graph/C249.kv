@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedIdentifierStructDecl
+extracted_from: src/Parse/ParserDiag.cpp
+id: C249
+match_keywords: expected, identifier, struct, decl
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected identifier struct decl'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected identifier struct decl 相关问题并修复。
+title: expected identifier struct decl
+verify: cjpm build --clean

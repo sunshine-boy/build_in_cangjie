@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagNoneAssociativeOp
+extracted_from: src/Parse/ParserDiag.cpp
+id: C261
+match_keywords: none, associative, op
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: none associative op'
+severity: error
+solution: 分析编译器诊断输出，定位到 none associative op 相关问题并修复。
+title: none associative op
+verify: cjpm build --clean

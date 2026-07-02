@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::parse_fail_expected_annotation
+extracted_from: src/Modules/ModulesDiag.cpp
+id: C338
+match_keywords: fail, expected, annotation
+principles:
+- P001
+root_cause: 编译器语法分析阶段检测到代码结构不符合仓颉语法规则。
+severity: error
+solution: 检查语法结构是否正确，参考仓颉语言开发指南中对应语法章节。
+title: 'parse: fail expected annotation'
+verify: cjpm build --clean

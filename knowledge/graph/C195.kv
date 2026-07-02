@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedIdentifierFuncBody
+extracted_from: src/Parse/ParserDiag.cpp
+id: C195
+match_keywords: expected, identifier, func, body
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected identifier func body'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected identifier func body 相关问题并修复。
+title: expected identifier func body
+verify: cjpm build --clean

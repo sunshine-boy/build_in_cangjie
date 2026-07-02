@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagOverloadConflict
+extracted_from: src/Sema/Diags.cpp
+id: C330
+match_keywords: overload, conflict
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: overload conflict'
+severity: error
+solution: 分析编译器诊断输出，定位到 overload conflict 相关问题并修复。
+title: overload conflict
+verify: cjpm build --clean

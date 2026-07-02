@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagUnrecognizedNodeAfterMacro
+extracted_from: src/Parse/ParserDiag.cpp
+id: C179
+match_keywords: unrecognized, node, after, macro
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: unrecognized node after macro'
+severity: error
+solution: 分析编译器诊断输出，定位到 unrecognized node after macro 相关问题并修复。
+title: unrecognized node after macro
+verify: cjpm build --clean

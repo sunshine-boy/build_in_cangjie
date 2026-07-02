@@ -1,18 +1,17 @@
-# SUMMARY.md — build_in_cangjie v1.0
+# SUMMARY.md — build_in_cangjie
 
-**统计日期**: 2026-07-01
+**自动生成时间**: 2026-07-02 13:37:55
 
 ## 项目概览
 
 | 指标 | 数据 |
 |------|------|
-| 版本 | v1.0 (Phase 1) |
-| 核心模块 | 10 个 Python 模块 |
-| CLI 命令 | 15 个 |
-| 知识图谱条目 | 53 条（编译/链接/平台/依赖/工具链/运行时） |
-| 预扫描规则 | 8 条 |
+| 版本 | v1.0 (补丁管线/CI/RAG/Skills/Agent 完整增强) |
+| 核心模块 | 21 个 |
+| 已收录项目 | 3 个 / 3 个版本 |
+| 知识图谱条目 | 267 条 |
 | 质量门禁 | G0-G4 |
-| 构建步骤 | 10 步管线 |
+| 构建步骤 | 10 步管线 + 6 步收尾 |
 | 外部依赖 | 零 |
 
 ## 模块清单
@@ -25,28 +24,41 @@
 | 注册 | `scripts/cjc/registry.py` | 项目注册与状态管理 |
 | 驱动 | `scripts/cjc/driver.py` | 10 步构建管线引擎 |
 | 预扫描 | `scripts/cjc/pre_scan.py` | 构建前风险扫描 |
-| 引擎 | `scripts/cjc/engine.py` | 五阶段错误匹配引擎 |
+| 引擎 | `scripts/cjc/engine.py` | 五阶段错误匹配引擎 (Phase 1) |
+| 引擎 v2 | `scripts/cjc/engine_v2.py` | 增强版引擎 + RAG 兜底 (Phase 2) |
 | 打包 | `scripts/cjc/package_builder.py` | 打包归档 |
-| 收尾 | `scripts/cjc/finish.py` | 收尾归档 |
+| 收尾 | `scripts/cjc/finish.py` | 6 步收尾（含补丁管线） |
 | 验证 | `scripts/cjc/verify.py` | G0-G4 质量门禁 |
+| 补丁管线 | `scripts/cjc/patch_pipeline.py` | 自动生成/管理/应用补丁 |
+| Corpus RAG | `scripts/cjc/corpus_rag.py` | CangjieCorpus 全文检索+engine集成 |
+| Skills 管理 | `scripts/cjc/skills_manager.py` | CangjieSkills 技能注入 |
+| Agent 执行 | `scripts/cjc/agent_runner.py` | CangjieMagic DSL + 技能注入 |
+| 编辑追踪 | `scripts/cjc/edit_tracker.py` | 源码变更追踪 |
+| 工作流检查 | `scripts/cjc/workflow_checks.py` | W1-W4 工作流合规 |
+| 知识质量 | `scripts/cjc/kb_quality.py` | 知识图谱校验/升级/度量 |
+| CI 环境初始化 | `ci/cangjie/setup.sh` | 环境初始化 |
+| CI 构建验证 | `ci/cangjie/build_and_test.sh` | 构建与验证 |
+| CI 产物上传 | `ci/cangjie/upload.sh` | 产物上传 |
 
 ## 知识图谱分类统计
 
-| 类别 | 编号范围 | 条目数 |
-|------|----------|--------|
-| compile 编译错误 | C001-C024 | 24 |
-| link 链接错误 | C100-C104 | 5 |
-| platform 平台兼容 | C200-C205 | 6 |
-| dependency 依赖问题 | C300-C305 | 6 |
-| toolchain 工具链 | C400-C405 | 6 |
-| runtime 运行时 | C500-C506 | 6 |
-| **总计** | | **53** |
+| 类别 | 条目数 |
+|------|--------|
+| compile | 171 |
+| runtime | 28 |
+| platform | 21 |
+| dependency | 16 |
+| toolchain | 16 |
+| link | 15 |
+| **总计** | **267** |
 
-## 下一步 (Phase 2)
+## 项目构建一览
 
-- [ ] 知识图谱扩展至 150+ 条
-- [ ] 实现完整五阶段错误引擎（精排算法优化）
-- [ ] 多平台编译支持 (macOS/Linux/Windows/HarmonyOS)
-- [ ] 预扫描规则扩展至 15+ 条
-- [ ] 集成 Cangjie Magic Agent
-- [ ] 集成 Magic-CLI 自然语言触发
+| 项目 | 版本 | 状态 |
+|------|------|------|
+| example/hello-cangjie | 1.0.0 | ⬜ registered |
+| example/string-utils | 1.0.0 | ⬜ registered |
+| ohos/native-module | 1.0.0 | ⬜ registered |
+
+---
+*自动生成 by cjc-run.py summary*

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagDuplicatedModifier
+extracted_from: src/Parse/ParserDiag.cpp
+id: C245
+match_keywords: duplicated, modifier
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: duplicated modifier'
+severity: error
+solution: 分析编译器诊断输出，定位到 duplicated modifier 相关问题并修复。
+title: duplicated modifier
+verify: cjpm build --clean

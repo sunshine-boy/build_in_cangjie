@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedLeftParenAfter
+extracted_from: src/Parse/ParserDiag.cpp
+id: C257
+match_keywords: expected, left, paren, after
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expected left paren after'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected left paren after 相关问题并修复。
+title: expected left paren after
+verify: cjpm build --clean

@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagStaticAndNonStaticOverload
+extracted_from: src/Sema/Diags.cpp
+id: C328
+match_keywords: static, and, non, static, overload
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: static and non static overload'
+severity: error
+solution: 分析编译器诊断输出，定位到 static and non static overload 相关问题并修复。
+title: static and non static overload
+verify: cjpm build --clean

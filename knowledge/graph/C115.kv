@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectedDigit
+extracted_from: src/Lex/LexerDiag.cpp
+id: C115
+match_keywords: expected, digit
+principles:
+- P001
+root_cause: '编译器 src/Lex/LexerDiag.cpp 模块诊断报告了错误: expected digit'
+severity: error
+solution: 分析编译器诊断输出，定位到 expected digit 相关问题并修复。
+title: expected digit
+verify: cjpm build --clean

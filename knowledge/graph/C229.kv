@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagAnnotationMoreThanOneArgs
+extracted_from: src/Parse/ParserDiag.cpp
+id: C229
+match_keywords: annotation, more, than, one, args
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: annotation more than one args'
+severity: error
+solution: 分析编译器诊断输出，定位到 annotation more than one args 相关问题并修复。
+title: annotation more than one args
+verify: cjpm build --clean

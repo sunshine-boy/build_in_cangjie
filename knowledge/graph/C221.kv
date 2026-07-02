@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagInvalidUnicodeScalar
+extracted_from: src/Parse/ParserDiag.cpp
+id: C221
+match_keywords: invalid, unicode, scalar
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: invalid unicode scalar'
+severity: error
+solution: 分析编译器诊断输出，定位到 invalid unicode scalar 相关问题并修复。
+title: invalid unicode scalar
+verify: cjpm build --clean

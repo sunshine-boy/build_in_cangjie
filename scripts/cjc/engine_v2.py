@@ -329,17 +329,132 @@ def _output_v2(matches, top_k=5):
     return results
 
 
-def match_error_v2(error_msg, platform=None):
-    """完整的 Phase 2 五阶段错误匹配"""
+def _rag_fallback(error_msg, top_k=3):
+    """阶段 5.5: RAG 兜底 — 当知识图谱匹配不足时查询 CangjieCorpus
+    
+    当 Phase 4 产出的匹配结果置信度均低于 medium 时，
+    自动降级到 CangjieCorpus 进行全文检索。
+    """
+    try:
+        from .corpus_rag import rag_lookup, _extract_search_terms
+        rag_results = rag_lookup(error_msg)
+        
+        if not rag_results:
+            return []
+        
+        fallback_matches = []
+        for r in rag_results[:top_k]:
+            fallback_matches.append({
+                "id": "RAG-" + r["section"].upper(),
+                "title": r["title"],
+                "score": r["score"] / 10.0,  # 归一化到 0-1
+                "confidence": "medium",
+                "rag_source": r["path"],
+                "rag_snippet": r.get("snippet", "")[:300],
+                "root_cause": "请查阅 CangjieCorpus 文档了解详情",
+                "solution": f"参考文档: {r['path']}",
+                "category": r["section"],
+            })
+        
+        return fallback_matches
+    except ImportError:
+        return []
+    except Exception as e:
+        from .utils import print_status
+        print_status(f"RAG 查询失败: {e}", "WARN")
+        return []
+
+
+def match_error_v2(error_msg, platform=None, enable_rag=True):
+    """完整的 Phase 2 五阶段错误匹配 + RAG 兜底"""
     if not error_msg:
         return []
     
     index = _load_index()
     if not index:
+        # 索引不存在时直接走 RAG
+        if enable_rag:
+            return _rag_fallback(error_msg)
         return []
     
     matches = _coarse_filter_v2(error_msg, index)
     matches = _fine_rank_v2(matches, error_msg)
     matches = _generate_solutions_v2(matches)
     matches = _principle_filter_v2(matches, platform)
-    return _output_v2(matches)
+    results = _output_v2(matches)
+    
+    # 当结果置信度不足时，启用 RAG 兜底
+    if enable_rag and results:
+        high_conf = sum(1 for r in results if r.get("confidence") == "high")
+        medium_conf = sum(1 for r in results if r.get("confidence") == "medium")
+        
+        if high_conf < 1 and medium_conf < 2:
+            rag_results = _rag_fallback(error_msg)
+            if rag_results:
+                from .utils import print_status
+                print_status(f"知识图谱匹配度不足，启用 CangjieCorpus RAG 兜底 ({len(rag_results)} 条)", "INFO")
+                results.extend(rag_results)
+    
+    return results
+
+
+def cmd_engine_v2(args):
+    """CLI 入口: cjc-run.py engine "<error message>"
+    
+    用法:
+      cjc-run.py engine "<error message>"          五阶段匹配 + RAG 兜底
+      cjc-run.py engine "<error message>" --no-rag  禁用 RAG 兜底
+    """
+    if not args:
+        print("用法: cjc-run.py engine \"<error message>\"")
+        sys.exit(1)
+    
+    enable_rag = True
+    error_parts = []
+    
+    for a in args:
+        if a == "--no-rag":
+            enable_rag = False
+        else:
+            error_parts.append(a)
+    
+    error_msg = " ".join(error_parts)
+    
+    if not error_msg:
+        print("请提供错误消息")
+        sys.exit(1)
+    
+    print(format_step(f"🔍 错误匹配引擎 v2 (RAG={'开' if enable_rag else '关'})"))
+    print(f"  错误消息: {error_msg[:200]}...")
+    
+    results = match_error_v2(error_msg, enable_rag=enable_rag)
+    
+    if not results:
+        print_status("未找到匹配项", "WARN")
+        print_status("提示: 运行 cjc-run.py corpus sync 同步 CangjieCorpus 后可获得 RAG 匹配", "INFO")
+        return
+    
+    print(f"\n  找到 {len(results)} 个匹配项:\n")
+    
+    for i, m in enumerate(results, 1):
+        print(f"  [{i}] {m['id']} — {m.get('title', '')}")
+        print(f"      匹配度: {m.get('score', 0):.3f}  (置信度: {m.get('confidence', 'unknown')})")
+        
+        if m.get("rag_source"):
+            print(f"      📖 来源: CangjieCorpus → {m.get('rag_source', '')}")
+        
+        if m.get("root_cause"):
+            root = m["root_cause"][:200]
+            print(f"      根因: {root}")
+        
+        if m.get("solution"):
+            sol = m["solution"][:200]
+            print(f"      方案: {sol}")
+        
+        if m.get("command"):
+            print(f"      命令: {m['command']}")
+        
+        if m.get("rag_snippet"):
+            print(f"      文档片段: {m['rag_snippet'][:200]}")
+        
+        print()

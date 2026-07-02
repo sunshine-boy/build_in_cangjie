@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagKindRefactor::sema_static_function_overload_conflicts
+extracted_from: src/Sema/Diags.cpp
+id: C318
+match_keywords: static, function, overload, conflicts
+principles:
+- P001
+root_cause: '编译器 src/Sema/Diags.cpp 模块诊断报告了错误: sema: static function overload conflicts'
+severity: error
+solution: '分析编译器诊断输出，定位到 sema: static function overload conflicts 相关问题并修复。'
+title: 'sema: static function overload conflicts'
+verify: cjpm build --clean

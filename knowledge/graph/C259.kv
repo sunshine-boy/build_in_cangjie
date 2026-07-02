@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagExpectCharacter
+extracted_from: src/Parse/ParserDiag.cpp
+id: C259
+match_keywords: expect, character
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: expect character'
+severity: error
+solution: 分析编译器诊断输出，定位到 expect character 相关问题并修复。
+title: expect character
+verify: cjpm build --clean

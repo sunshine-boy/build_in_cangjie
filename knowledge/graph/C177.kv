@@ -1,0 +1,12 @@
+category: compile
+compiler_source: DiagRedefinedResourceName
+extracted_from: src/Parse/ParserDiag.cpp
+id: C177
+match_keywords: redefined, resource, name
+principles:
+- P001
+root_cause: '编译器 src/Parse/ParserDiag.cpp 模块诊断报告了错误: redefined resource name'
+severity: error
+solution: 分析编译器诊断输出，定位到 redefined resource name 相关问题并修复。
+title: redefined resource name
+verify: cjpm build --clean
