@@ -303,12 +303,12 @@ check_env_preflight() {
 clear 2>/dev/null || true
 echo ""
 echo "  ╔════════════════════════════════════════════════════════════╗"
-echo "  ║           build_in_cangjie 安装向导 v1.0                  ║"
-echo "  ║      仓颉 编译智能工作站 — AtomCode 版                    ║"
+echo "  ║            build_in_cangjie 安装向导 v1.0                   ║"
+echo "  ║            仓颉 编译智能工作站 — AtomCode 版                  ║"
 echo "  ╠════════════════════════════════════════════════════════════╣"
-echo "  ║  平台: ${PLATFORM_LABEL}                                    ║"
-echo "  ║  Shell: $(basename "$SHELL" 2>/dev/null || echo '?')                                      ║"
-echo "  ║  RC:   ${SHELL_RC}            ║"
+echo "  ║  平台: ${PLATFORM_LABEL}                                   ║"
+echo "  ║  Shell: $(basename "$SHELL" 2>/dev/null || echo '?')       ║"
+echo "  ║  RC:   ${SHELL_RC}                                         ║"
 echo "  ╚════════════════════════════════════════════════════════════╝"
 echo ""
 
