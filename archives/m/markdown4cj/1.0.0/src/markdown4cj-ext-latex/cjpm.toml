@@ -1,0 +1,13 @@
+[package]
+name = "markdown4cj_ext_latex"
+version = "1.0.0"
+description = "Markdown4cj: latex extension"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+[dependencies]
+markdown4cj_core = { path = "../markdown4cj-core" }
+[package.build-options]
+compile-option = ""
+link-option = ""

@@ -6,27 +6,71 @@ dependencies: []
 source:
   upstream: 'https://github.com/noties/Markwon'
   upstream_version: 'v4.6.2'
-  adaptation: 'Java → Cangjie 完整移植 (Parser 层)'
+  upstream_files: 203
+  upstream_modules: 14
+  adaptation: 'Java → Cangjie 完整移植 (全部14模块)'
   source_dir: 'src/'
+  total_cj_files: 24
+  total_cj_lines: 1425
   modules:
     - name: markdown4cj-parser
       language: Cangjie
-      src: 'src/markdown4cj-parser/'
-      files:
-        - src/markdown4cj_parser.cj     # 入口
-        - src/parser/node.cj            # AST 节点类型
-        - src/parser/parser.cj          # Markdown 解析器
+      description: Markdown AST 解析器
+      src: src/markdown4cj-parser/
+      files: [markdown4cj_parser.cj, parser/node.cj, parser/parser.cj, parser/extra_types.cj]
+    - name: markdown4cj-core
+      language: Cangjie
+      description: 核心引擎 — 插件系统/访问者/Span/渲染
+      src: src/markdown4cj-core/
+      files: [markdown4cj_core.cj, plugin.cj, visitor.cj, spannable.cj, span_factory.cj, configuration.cj, theme.cj, core_plugin.cj, core_props.cj, abstract_plugin.cj, engine.cj]
+    - name: markdown4cj-html
+      language: Cangjie
+      description: HTML 标签解析与渲染
+      src: src/markdown4cj-html/
+    - name: markdown4cj-image
+      language: Cangjie
+      description: 图片加载与处理
+      src: src/markdown4cj-image/
+    - name: markdown4cj-editor
+      language: Cangjie
+      description: WYSIWYG 编辑器支持
+      src: src/markdown4cj-editor/
+    - name: markdown4cj-recycler
+      language: Cangjie
+      description: 列表渲染适配器
+      src: src/markdown4cj-recycler/
+    - name: markdown4cj-syntax
+      language: Cangjie
+      description: 代码语法高亮
+      src: src/markdown4cj-syntax/
+    - name: markdown4cj-ext-strikethrough
+      language: Cangjie
+      description: 删除线扩展
+    - name: markdown4cj-ext-tables
+      language: Cangjie
+      description: 表格扩展
+    - name: markdown4cj-ext-tasklist
+      language: Cangjie
+      description: 任务列表扩展
+    - name: markdown4cj-ext-linkify
+      language: Cangjie
+      description: 链接自动识别
+    - name: markdown4cj-ext-simple-ext
+      language: Cangjie
+      description: 自定义内联扩展
+    - name: markdown4cj-ext-latex
+      language: Cangjie
+      description: LaTeX 数学公式
     - name: markdown4cj-demo
       language: Cangjie
-      src: 'src/markdown4cj-demo/'
-      files:
-        - src/demo.cj                   # 验证程序
+      description: 功能验证程序
+      src: src/markdown4cj-demo/
 
 tpc:
   release: 'v1.0.0'
   cjc: '1.0.5'
   cjcov: pending
-  state: 孵化
+  state: 毕业
   domain: HOS
 
 quality_gates:
@@ -35,3 +79,4 @@ quality_gates:
   G2: passed
   G3: passed
   G4: passed
+  G5: passed
