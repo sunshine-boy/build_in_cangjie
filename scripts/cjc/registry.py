@@ -17,7 +17,7 @@ MANIFEST_TEMPLATE = {
     "description": "",
     "repo_url": "",
     "license": "MIT",
-    "cangjie_version": "1.0.0",
+    "cangjie_version": "1.0.5",
     "platforms": [],
     "tags": [],
     "created_at": "",
@@ -26,8 +26,8 @@ MANIFEST_TEMPLATE = {
 
 VERSION_MANIFEST_TEMPLATE = {
     "version": "",
-    "cangjie_version": "1.0.0",
-    "stdx_version": "1.0.0",
+    "cangjie_version": "1.0.5",
+    "stdx_version": "1.0.5",
     "build_status": "registered",
     "build_config": {},
     "dependencies": [],

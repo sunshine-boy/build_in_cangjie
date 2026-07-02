@@ -9,7 +9,7 @@ rules:
     severity: error
     check: check_cj_version
     message: "仓颉编译器版本不满足项目要求"
-    suggestion: "请安装仓颉 v1.0.0+ 编译器"
+    suggestion: "请安装仓颉 v1.0.5 LTS+ 编译器"
     
   - id: cjpm-deps-check
     name: "cjpm 依赖检查"

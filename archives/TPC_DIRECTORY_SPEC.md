@@ -92,7 +92,7 @@ name: hello4cj                    # TPC 库名称
 id: h/hello4cj                    # 分类路径 ({letter}/{name})
 description: '仓颉语言示例项目'     # 功能描述
 license: Apache-2.0               # 推荐 Apache 2.0
-cangjie_version: '0.50.3'         # 支持的仓颉版本
+cangjie_version: '1.0.5'         # 支持的仓颉版本
 platforms: [macos, linux, windows, harmonyos]  # 支持平台
 repo_url: 'https://atomgit.com/...'
 tags: [示例]                       # 标签
@@ -107,14 +107,14 @@ build_status: registered          # registered | building | built | failed
 ```yaml
 version: '0.1.0'
 build_status: registered
-cangjie_version: '0.50.3'
+cangjie_version: '1.0.5'
 stdx_version: '0.1.0'
 dependencies: []
 
 # TPC 规范字段 (必填)
 tpc:
   release: 'v0.1.0'              # 发布版本号
-  cjc: '0.50.3'                  # 仓颉编译器版本
+  cjc: '1.0.5'                  # 仓颉编译器版本
   cjcov: pending                 # 单元测试覆盖率 (pending | 百分比)
   state: 孵化                    # 项目状态 (孵化 | 毕业)
   domain: HOS                    # 适用领域 (HOS | Cloud | AI | ...)

@@ -3,7 +3,7 @@ build_config:
   cmake_args: ''
   configure_args: ''
 build_status: registered
-cangjie_version: '0.50.3'
+cangjie_version: '1.0.5'
 dependencies: []
 notes: >
   TPC 三方库 pinyin4cj — 汉字拼音转换工具。
@@ -22,7 +22,7 @@ version: '0.1.0'
 # TPC 规范字段 (必须)
 tpc:
   release: 'v0.1.0'
-  cjc: '0.50.3'
+  cjc: '1.0.5'
   cjcov: pending    # 单元测试覆盖率 (pending | 百分比)
   state: 孵化       # 项目状态 (孵化 | 毕业)
   domain: HOS       # 适用领域 (HOS | Cloud | AI | ...)

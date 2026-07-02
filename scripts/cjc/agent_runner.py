@@ -68,7 +68,7 @@ def generate_agent_prompt(project_id, version, task_type="build"):
         f"- 项目: {project_id}",
         f"- 版本: {version}",
         f"- 平台: {current_platform}",
-        f"- 仓颉版本: {manifest.get('cangjie_version', 'v1.0.0')}",
+        f"- 仓颉版本: {manifest.get('cangjie_version', 'v1.0.5')}",
         f"- 构建状态: {manifest.get('build_status', 'registered')}",
         f"- 时间: {timestamp()}",
         "",

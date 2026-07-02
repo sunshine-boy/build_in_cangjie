@@ -58,7 +58,7 @@ stdx_version: '>=0.1.0'
 # TPC 规范字段
 tpc:
   release: 'v0.1.0'
-  cjc: '0.50.3'
+  cjc: '1.0.5'
   cjcov: pending
   state: 孵化
   domain: HOS

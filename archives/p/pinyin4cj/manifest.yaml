@@ -2,7 +2,7 @@
 # 遵循 Cangjie-TPC 项目相关规范 (v1.0)
 # 参考: https://atomgit.com/Cangjie-TPC/pinyin4cj
 build_status: registered
-cangjie_version: '0.50.3'
+cangjie_version: '1.0.5'
 created_at: '2026-07-02'
 description: '汉字拼音转换与繁简互转工具，支持自定义格式与字典'
 id: p/pinyin4cj

@@ -1,5 +1,5 @@
 build_status: registered
-cangjie_version: '0.50.3'
+cangjie_version: '1.0.5'
 created_at: '2026-07-01 18:17:28'
 description: '仓颉原生模块示例 — HarmonyOS FFI 集成'
 id: n/native-module-cj
