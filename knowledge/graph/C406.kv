@@ -2,11 +2,19 @@ id: C406
 title: "cjpm.toml 语法错误"
 category: toolchain
 severity: error
-match_keywords: "cjpm.toml syntax error, YAML parse error, invalid TOML"
+match_keywords: "cjpm.toml syntax error, YAML parse error, invalid TOML, ParseException, TomlException"
 root_cause: |
-  （待补充）
+  cjpm.toml 配置文件不符合 TOML 规范。常见原因：
+  1. 键名重复定义（duplicate key）——同一个 key 在文件内出现了两次
+  2. 非法 TOML 字面量——整数格式错误（前导零、下划线位置）、浮点数格式错误
+  3. 表/表数组定义错误——表名缺失、分隔符不正确、未闭合的方括号
+  4. UTF-8 编码问题——文件包含 NULL 字节或控制字符
+  5. 键名分隔符错误——误用 '.' 起始的键名、空白键名
 solution: |
-  （待补充）
-verify: "cjpm build --clean"
-principles: []
-doc_file: "doc/C406.md"
+  1. 检查 cjpm.toml 中使用 `cjpm check` 进行语法验证
+  2. 确认 TOML 键名唯一，删除重复的 [package]、[dependencies] 等段
+  3. 检查整数/浮点数格式：整数无前导零、下划线仅位于数字之间
+  4. 确认文件编码为 UTF-8，无 BOM 或控制字符
+  5. 检查表定义语法：`[table.name]` 方括号正确闭合、表名非空
+  6. 使用 TOML 在线校验工具或 `cjpm check` 定位问题行
+verify: "cjpm check"

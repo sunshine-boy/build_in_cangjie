@@ -1,0 +1,18 @@
+id: C416
+title: "cjpm.toml TOML 键名/值解析错误"
+category: toolchain
+severity: error
+match_keywords: "TOML key duplicate, already defined, already created, duplicate key, inline table, cannot extend, key context"
+root_cause: |
+  cjpm.toml 文件中存在 TOML 语法冲突：
+  1. 表键重复定义——同一个 table 名在文件内出现了两次
+  2. 键类型冲突——将已定义为 hash/table 的键再次定义为 array
+  3. 内联表扩展冲突——尝试扩展已定义的内联表子键
+  4. 值类型推断失败——TOML 解析器无法推断字面量的原始类型
+solution: |
+  1. 搜索 cjpm.toml 中重复的 `[table]` 段，每个 table 名只能出现一次
+  2. 检查内联表定义：`key = {sub = value}` 后续不能再出现 `[key.sub]`
+  3. 使用 `cjpm check` 定位冲突行号并修复
+  4. 将内联表拆分为标准表定义以消除歧义
+verify: "cjpm check"
+principles: ["P001", "P008"]
