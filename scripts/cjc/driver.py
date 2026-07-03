@@ -52,6 +52,122 @@ _PARALLEL_GROUPS = {
 # 构建缓存配置
 _CACHE_DIR = os.path.join(ARCHIVES_DIR, ".build-cache")
 
+# 增量构建: 步骤级文件hash缓存 (更细粒度)
+_INCREMENTAL_DIR = os.path.join(ARCHIVES_DIR, ".incremental")
+
+
+def _discover_plugins():
+    """自动发现 plugins/ 目录下的外部步骤插件
+    
+    插件文件格式 (plugins/my_plugin.py):
+        from cjc.driver import step
+        
+        @step("Step11")
+        def my_custom_step(ctx):
+            \"""自定义步骤: ... \"""
+            print_status("执行自定义步骤...", "STEP")
+    
+    发现后自动合并到 _STEP_HANDLERS 和 BUILD_STEPS。
+    """
+    plugins_dir = os.path.join(PROJECT_ROOT, "plugins")
+    if not os.path.isdir(plugins_dir):
+        return
+    
+    discovered = 0
+    for fname in sorted(os.listdir(plugins_dir)):
+        if fname.startswith("_") or not fname.endswith(".py"):
+            continue
+        mod_path = os.path.join(plugins_dir, fname)
+        try:
+            # 动态导入插件模块
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(f"plugins.{fname[:-3]}", mod_path)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                # 插件中用了 @step 装饰器的函数已自动注册到 _STEP_HANDLERS
+                # 同时更新 BUILD_STEPS
+                for key in list(_STEP_HANDLERS.keys()):
+                    if key not in BUILD_STEPS:
+                        BUILD_STEPS[key] = f"插件: {fname[:-3]}"
+                        discovered += 1
+                        print_status(f"发现插件: {fname} → {key}", "INFO")
+        except Exception as e:
+            print_status(f"插件加载失败 {fname}: {e}", "WARN")
+    
+    return discovered
+
+
+def _step_incremental_hash(step_key, src_dir, project_id, version):
+    """计算单步骤的增量哈希 (用于判断该步骤是否需要重新执行)
+    
+    返回: (hash_string, cache_path)
+    """
+    inc_path = os.path.join(_INCREMENTAL_DIR, project_id.replace('/', '_'), version)
+    os.makedirs(inc_path, exist_ok=True)
+    cache_file = os.path.join(inc_path, f"{step_key}.hash")
+    
+    # 不同步骤依赖不同的输入
+    hasher = hashlib.sha256()
+    hasher.update(step_key.encode())
+    
+    if src_dir and os.path.isdir(src_dir):
+        # 根据步骤选择不同文件集
+        if step_key in ("Step4", "Step5", "Step6", "Step7"):
+            # 编译相关: hash所有源文件
+            for root, dirs, files in os.walk(src_dir):
+                dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'target']
+                for f in sorted(files):
+                    if f.endswith(('.cj', '.toml', '.cangjie')):
+                        try:
+                            hasher.update(open(os.path.join(root, f), 'rb').read())
+                        except Exception:
+                            pass
+        elif step_key == "Step2":
+            # 依赖: hash cjpm.toml
+            for name in ("cjpm.toml", "cjpm.lock"):
+                fp = os.path.join(src_dir, name)
+                if os.path.exists(fp):
+                    try:
+                        hasher.update(open(fp, 'rb').read())
+                    except Exception:
+                        pass
+        elif step_key in ("Step8", "Step9"):
+            # 打包: hash target/ 产物
+            target = os.path.join(src_dir, "target")
+            if os.path.isdir(target):
+                for root, dirs, files in os.walk(target):
+                    for f in sorted(files):
+                        if not f.endswith(('.o', '.d', '.tmp')):
+                            try:
+                                hasher.update(open(os.path.join(root, f), 'rb').read())
+                            except Exception:
+                                pass
+    
+    return hasher.hexdigest(), cache_file
+
+
+def _check_step_incremental(step_key, src_dir, project_id, version):
+    """检查步骤是否可以跳过 (增量构建)"""
+    current_hash, cache_file = _step_incremental_hash(step_key, src_dir, project_id, version)
+    if os.path.exists(cache_file):
+        try:
+            cached_hash = load_text(cache_file).strip()
+            if cached_hash == current_hash:
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _save_step_incremental(step_key, src_dir, project_id, version):
+    """保存步骤哈希 (标记已完成)"""
+    current_hash, cache_file = _step_incremental_hash(step_key, src_dir, project_id, version)
+    try:
+        save_text(cache_file, current_hash)
+    except Exception:
+        pass
+
 
 def _compute_src_hash(src_dir):
     """计算源码目录的快速哈希 (仅 .cj/.toml 文件)"""
@@ -209,6 +325,10 @@ def cmd_build(args):
     # 步骤列表
     step_keys = list(BUILD_STEPS.keys())
     
+    # 自动发现外部插件
+    _discover_plugins()
+    step_keys = list(BUILD_STEPS.keys())  # 刷新 (可能新增插件步骤)
+    
     start_idx = 0
     if resume_from:
         for i, k in enumerate(step_keys):
@@ -280,6 +400,15 @@ def cmd_build(args):
         
         # — 单步骤执行 —
         step_name = BUILD_STEPS[step_key]
+        
+        # 增量构建: 跳过未变更的步骤
+        if not resume_from and _check_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"]):
+            print(format_step(f"{step_key}: {step_name} (⏭ 增量跳过)"))
+            log_json("metric", {"metric": "incremental_skip", "step": step_key})
+            save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_STEP_TIME=timestamp())
+            idx += 1
+            continue
+        
         print(format_step(f"{step_key}: {step_name}"))
         log_json("step_start", {"step": step_key, "name": step_name})
         step_start = time.time()
@@ -299,6 +428,9 @@ def cmd_build(args):
         elapsed = time.time() - step_start
         ctx["step_durations"][step_key] = elapsed
         log_json("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000)})
+        
+        # 保存增量构建标记
+        _save_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"])
         save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_STEP_TIME=timestamp())
         ctx["src_dir"] = ctx["manifest"].get("build_config", {}).get("src_dir", ctx["src_dir"])
         idx += 1
