@@ -42,6 +42,8 @@
 | **R11** | **仓颉适配项目必须命名为 `{library_name}4cj`，作为 archives 目录下的文件夹名称** |
 | **R12** | **适配完成后，完整的仓颉源码必须归档在 `archives/{letter}/{library_name}4cj/{version}/src/` 下** |
 | **R13** | **必须完整实现上游仓库的「全部」功能模块，不得遗漏。每个上游 Java/Kotlin 模块必须有对应的 Cangjie 模块** |
+| **R14** | **绝对禁止直接执行 `cjpm build`。只允许通过 `cjc-run.py build <project>` 触发编译** |
+| **R15** | **每次提交前必须通过 `cjc-run.py workflow-check <project>` 检查，确认管线已完整执行** |
 
 ---
 
