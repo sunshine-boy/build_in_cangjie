@@ -1,0 +1,191 @@
+"""
+cjc/ci_generator.py — CI 模板生成器
+=====================================
+cjc-run.py ci-init [--workflow=ci|release|all] [--output=DIR]
+
+自动生成 GitHub Actions 工作流模板:
+  ci.yml      — PR 自动测试 + 语法检查 + 知识图谱完整性
+  release.yml — 多平台构建矩阵 + 产物打包 + Release 发布
+"""
+
+import os
+import sys
+
+from .config import PROJECT_ROOT
+from .utils import print_status, format_step
+
+
+CI_TEMPLATE = """\
+name: CI — Test & Lint
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: ci-${{{{ github.ref }}}}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test — Python ${{{{ matrix.python }}}}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.13']
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{{{ matrix.python }}}}
+          cache: pip
+      - run: pip install pytest pyyaml
+      - run: pytest tests/ -v --tb=short
+        env:
+          PYTHONPATH: scripts
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pyyaml
+      - name: Syntax check
+        run: |
+          find scripts tests -name '*.py' | xargs -n1 python -m py_compile
+
+  knowledge-check:
+    name: Knowledge Graph Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pytest pyyaml
+      - run: pytest tests/test_knowledge.py tests/test_regression.py -v
+        env:
+          PYTHONPATH: scripts
+"""
+
+
+RELEASE_TEMPLATE = """\
+name: Release — Build & Package
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: 'Project name'
+        required: true
+        type: string
+        default: 'hello4cj'
+      version:
+        description: 'Version'
+        required: true
+        type: string
+        default: '1.0.0'
+  release:
+    types: [published]
+
+jobs:
+  build:
+    name: Build — ${{{{ matrix.os }}}}
+    runs-on: ${{{{ matrix.os }}}}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pytest pyyaml
+      - run: pytest tests/ -q
+        env: {{ PYTHONPATH: scripts }}
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{{{ matrix.os }}}}
+          path: '*.tar.gz'
+          retention-days: 7
+
+  publish:
+    name: Publish Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+      - name: Generate checksums
+        run: cd dist && sha256sum * > checksums.txt
+      - uses: softprops/action-gh-release@v1
+        with:
+          files: dist/*
+"""
+
+
+# Template descriptions for non-f-string Python { } escaping
+# The actual templates above use {{{{ }}}} for GitHub Actions variables
+# and {{ }} for Python f-string escape in the Write call.
+# When read as plain text, they work directly as YAML.
+
+
+def cmd_ci_init(args):
+    """CLI 入口: cjc-run.py ci-init [--workflow=ci|release|all]
+
+    生成 GitHub Actions 工作流模板到 .github/workflows/
+    """
+    workflow = "all"
+    output_dir = os.path.join(PROJECT_ROOT, ".github", "workflows")
+
+    for arg in args:
+        if arg.startswith("--workflow="):
+            workflow = arg.split("=", 1)[1]
+        elif arg.startswith("--output="):
+            output_dir = arg.split("=", 1)[1]
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    print(format_step("CI 模板生成器"))
+    print(f"  目标目录: {output_dir}")
+    print()
+
+    generated = []
+
+    if workflow in ("ci", "all"):
+        ci_path = os.path.join(output_dir, "ci.yml")
+        with open(ci_path, "w") as f:
+            f.write(CI_TEMPLATE)
+        generated.append("ci.yml")
+        print(f"  ✅ ci.yml — PR 测试 + Lint + 知识图谱完整性")
+
+    if workflow in ("release", "all"):
+        release_path = os.path.join(output_dir, "release.yml")
+        with open(release_path, "w") as f:
+            f.write(RELEASE_TEMPLATE)
+        generated.append("release.yml")
+        print(f"  ✅ release.yml — 多平台构建 + Release 发布")
+
+    print()
+    print(f"  已生成 {len(generated)} 个模板: {', '.join(generated)}")
+    print()
+    print("  下一步:")
+    print(f"    1. 检查 {output_dir}/ 下的 YAML 文件")
+    print(f"    2. git add .github/ && git commit -m 'ci: add GitHub Actions'")
+    print(f"    3. git push 后即可在 Actions 页面查看运行状态")

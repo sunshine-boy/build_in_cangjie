@@ -1,0 +1,61 @@
+name: CI — Test & Lint
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: ci-${{{{ github.ref }}}}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test — Python ${{{{ matrix.python }}}}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.13']
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{{{ matrix.python }}}}
+          cache: pip
+      - run: pip install pytest pyyaml
+      - run: pytest tests/ -v --tb=short
+        env:
+          PYTHONPATH: scripts
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pyyaml
+      - name: Syntax check
+        run: |
+          find scripts tests -name '*.py' | xargs -n1 python -m py_compile
+
+  knowledge-check:
+    name: Knowledge Graph Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pytest pyyaml
+      - run: pytest tests/test_knowledge.py tests/test_regression.py -v
+        env:
+          PYTHONPATH: scripts
