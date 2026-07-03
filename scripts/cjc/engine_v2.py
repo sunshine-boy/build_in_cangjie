@@ -359,6 +359,8 @@ def _output_v2(matches, top_k=5):
 def _rag_fallback(error_msg, top_k=3):
     """阶段 5.5: RAG 兜底 — 当知识图谱匹配不足时查询 CangjieCorpus
     
+    对齐 cangjie_runtime release/1.0 (30 std 模块)
+    
     当 Phase 4 产出的匹配结果置信度均低于 medium 时，
     自动降级到 CangjieCorpus 进行全文检索。
     """

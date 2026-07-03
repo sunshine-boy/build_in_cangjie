@@ -25,18 +25,20 @@ CJLINT_CMD = "cjlint"
 CJCOV_CMD = "cjcov"
 
 # === 构建步骤定义 ===
+# 步骤键名即为管线中的显示名，共11步（含Step2.5）
+# Step1: 项目注册 + 源码获取 + 备份 + 自动应用历史补丁 + Skills注入
 BUILD_STEPS = {
-    "Step1":  "项目注册与源码获取",
-    "Step2":  "依赖解析与安装",
+    "Step1":   "项目注册与源码获取 + 补丁应用",
+    "Step2":   "依赖解析与安装",
     "Step2.5": "预构建风险扫描",
-    "Step3":  "环境配置",
-    "Step4":  "cjpm build 编译",
-    "Step5":  "cjpm test 测试",
-    "Step6":  "cjfmt + cjlint 检查",
-    "Step7":  "cjcov 覆盖率",
-    "Step8":  "打包归档",
-    "Step9":  "部署验证",
-    "Step10": "收尾与质量门禁",
+    "Step3":   "环境配置",
+    "Step4":   "cjpm build 编译",
+    "Step5":   "cjpm test 测试",
+    "Step6":   "cjfmt + cjlint 检查",
+    "Step7":   "cjcov 覆盖率",
+    "Step8":   "打包归档",
+    "Step9":   "部署验证",
+    "Step10":  "收尾与质量门禁",
 }
 
 # === 质量门禁 ===

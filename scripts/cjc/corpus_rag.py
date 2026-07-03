@@ -2,20 +2,27 @@
 cjc/corpus_rag.py - CangjieCorpus RAG 知识查询模块
 ====================================================
 对接 CangjieCorpus (https://atomgit.com/Cangjie/CangjieCorpus)
+和 cangjie_runtime release/1.0 (https://gitcode.com/Cangjie/cangjie_runtime)
 作为 engine 匹配失败时的 RAG 兜底知识源。
 
 能力:
   1. corpus sync     下载/同步 CangjieCorpus 到本地 references/
-  2. corpus search   关键词搜索 CangjieCorpus 文档
+  2. corpus search   关键词搜索 CangjieCorpus / runtime API 文档
   3. corpus status   查看 Corpus 状态
   4. 集成到 engine_v2 作为 Phase 5 兜底
 
 CangjieCorpus 目录结构:
   extra/       扩展功能库文档
-  libs/        std/stdx API 文档
+  libs/        std/stdx API 文档 (对齐 cangjie_runtime release/1.0)
   manual/      用户开发指南
   ohos/        OpenHarmony 开发者文档
   tools/       工具指南
+
+cangjie_runtime release/1.0 std 模块 (30个):
+  argopt, ast, binary, collection, console, convert, core, crypto,
+  database, deriving, env, fs, io, math, net, objectpool, overflow,
+  posix, process, random, ref, reflect, regex, runtime, sort, sync,
+  time, unicode, unittest
 """
 
 import os
@@ -33,12 +40,59 @@ from .utils import print_status, format_step, timestamp, run_cmd, load_text, sav
 CORPUS_GIT_URL = "https://atomgit.com/Cangjie/CangjieCorpus.git"
 CORPUS_DIR = os.path.join(PROJECT_ROOT, "references", "cangjie-corpus")
 CORPUS_INDEX_FILE = "corpus_index.json"
+RUNTIME_REPO_URL = "https://gitcode.com/Cangjie/cangjie_runtime"
+RUNTIME_BRANCH = "release/1.0"
+
+# 仓颉标准库模块列表 (对齐 cangjie_runtime release/1.0 stdlib/libs/std/)
+STD_MODULES = [
+    "argopt",      # 命令行参数字符串解析
+    "ast",         # 语法解析器
+    "binary",      # 基础数据类型与字节序转换
+    "collection",  # 数据结构 (Array/List/HashMap/Set 等)
+    "console",     # 标准输入/输出/错误交互
+    "convert",     # 字符串类型转换与格式化
+    "core",        # 标准库核心包
+    "crypto",      # 对称加解密与摘要算法
+    "database",    # 数据库访问
+    "deriving",    # 宏自动生成接口实现
+    "env",         # 进程信息与环境变量
+    "fs",          # 文件系统操作
+    "io",          # 输入/输出流
+    "math",        # 数学运算
+    "net",         # 网络通信 (TCP/UDP/HTTP)
+    "objectpool",  # 对象缓存
+    "overflow",    # 溢出处理
+    "posix",       # POSIX 系统调用跨平台适配
+    "process",     # 进程管理
+    "random",      # 伪随机数生成
+    "ref",         # 弱引用
+    "reflect",     # 反射
+    "regex",       # 正则表达式 (基于 PCRE2)
+    "runtime",     # 运行时交互
+    "sort",        # 排序算法
+    "sync",        # 并发编程原语
+    "time",        # 时间与日期
+    "unicode",     # Unicode 字符处理
+    "unittest",    # 单元测试框架
+]
+
+# std 库搜索优先级 (高频库优先)
+STD_MODULE_PRIORITY = {
+    "collection": 0.95, "io": 0.95, "convert": 0.95, "fs": 0.95,
+    "core": 0.9, "sync": 0.9, "time": 0.9, "regex": 0.9,
+    "math": 0.85, "net": 0.85, "console": 0.85, "env": 0.8,
+    "crypto": 0.8, "random": 0.8, "sort": 0.75, "process": 0.75,
+    "posix": 0.7, "unicode": 0.7, "binary": 0.7, "runtime": 0.7,
+    "ast": 0.65, "reflect": 0.65, "unittest": 0.65, "argopt": 0.6,
+    "deriving": 0.55, "database": 0.55, "objectpool": 0.5,
+    "overflow": 0.5, "ref": 0.5,
+}
 
 # 搜索权重
 SECTION_WEIGHTS = {
     "manual": 1.0,     # 用户手册最相关
     "tools": 0.9,      # 工具指南
-    "libs": 0.8,       # 标准库文档
+    "libs": 0.85,      # 标准库文档 (对齐 runtime release/1.0)
     "ohos": 0.7,       # OHOS 开发指南
     "extra": 0.5,      # 扩展知识
 }
@@ -202,6 +256,12 @@ def _cmd_corpus_status():
     print(f"  文件数: {index.get('total_files', 0)}")
     print(f"  总字符: {index.get('total_chars', 0)}")
     print(f"  索引时间: {index.get('built_at', 'unknown')}")
+    print()
+    print(f"  API 对齐: cangjie_runtime {RUNTIME_BRANCH}")
+    print(f"  std 模块: {len(STD_MODULES)} 个")
+    print(f"    高频: io, collection, convert, fs, core, sync, time, regex, math, net")
+    print(f"    标准: console, env, crypto, random, sort, process, unicode, binary, runtime")
+    print(f"    专项: ast, reflect, unittest, argopt, deriving, database, objectpool, overflow, ref, posix")
     print()
     
     sections = index.get("sections", {})

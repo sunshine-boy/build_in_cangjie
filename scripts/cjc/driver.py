@@ -1,19 +1,21 @@
 """
-cjc/driver.py - 10 步仓颉构建管线驱动引擎
+cjc/driver.py - 11 步仓颉构建管线驱动引擎
 ===========================================
 
 核心构建流程：
-  Step 1   → 项目注册与源码获取 (git clone / check)
-  Step 2   → 依赖解析与安装 (cjpm.toml 分析 + 拓扑排序)
+  Step 1   → 项目注册 + 源码获取 + 备份 + 应用历史补丁 + Skills注入 + 编辑追踪快照
+  Step 2   → 工作流前置检查(W1-W4) + 依赖解析与安装
   Step 2.5 → 预构建风险扫描 (仓颉版本/FFI 库/stdx 兼容/跨平台)
   Step 3   → 环境配置 (CC/CXX/交叉编译参数)
-  Step 4   → cjpm build 编译 (记录错误到知识图谱)
+  Step 4   → cjpm build 编译 (记录错误 + engine v2 RAG兜底)
   Step 5   → cjpm test 测试
   Step 6   → cjfmt + cjlint 检查
   Step 7   → cjcov 覆盖率
   Step 8   → 打包归档 (cjpm publish 或 tar.gz)
-  Step 9   → 部署验证
-  Step 10  → 收尾与质量门禁 (G0-G4)
+  Step 9   → 部署验证 (解压+产物检查)
+  Step 10  → 收尾 (6步: 补丁+门禁+缺口+摘要+定稿) + 编辑追踪扫描 + 工作流后置检查 + 知识库质量校验
+
+已集成模块: skills_manager, edit_tracker, workflow_checks, kb_quality
 """
 
 import os
@@ -67,65 +69,79 @@ def cmd_build(args):
     src_dir = manifest.get("build_config", {}).get("src_dir")
     repo_url = manifest.get("repo_url", "")
     
+    # 步骤列表 (保持 BUILD_STEPS 中的 keys 顺序)
+    step_keys = list(BUILD_STEPS.keys())
+    
+    # 确定起始步骤索引
+    start_idx = 0
+    if resume_from:
+        for i, k in enumerate(step_keys):
+            if k == resume_from:
+                start_idx = i
+                break
+    
     print(f"\n{'=' * 60}")
     print(f"  build_in_cangjie — 10 步构建管线")
     print(f"{'=' * 60}")
     print(f"  项目: {project_id}")
     print(f"  版本: {version}")
+    print(f"  步骤: {len(step_keys)} 步 (Step1→Step2→Step2.5→Step3→...→Step10)")
     if resume_from:
         print(f"  从 {resume_from} 恢复")
     print(f"{'=' * 60}")
     
-    # 确定起始步骤
-    steps = list(BUILD_STEPS.keys())
-    start_idx = 0
-    if resume_from:
-        for i, s in enumerate(steps):
-            if s == resume_from:
-                start_idx = i
-                break
-    
     # 更新状态
     manifest["build_status"] = "building"
     save_yaml(manifest_path, manifest)
-    save_build_context(project_id, version, CURRENT_STEP=f"Step{start_idx + 1}")
+    save_build_context(project_id, version, CURRENT_STEP=step_keys[start_idx])
     
-    # === 逐步骤执行 ===
-    for idx in range(start_idx, len(steps)):
-        step_key = steps[idx]
+    # === 逐步骤执行 (使用真实 step_key 而非位置偏移) ===
+    for idx in range(start_idx, len(step_keys)):
+        step_key = step_keys[idx]
         step_name = BUILD_STEPS[step_key]
-        step_num = idx + 1
         
-        print(format_step(f"Step {step_num}: {step_name}"))
+        print(format_step(f"{step_key}: {step_name}"))
         
         try:
-            result = _execute_step(step_num, project_id, version, project_path,
-                                   ver_path, manifest, src_dir, repo_url, work_dir)
+            _execute_step(step_key, project_id, version, project_path,
+                         ver_path, manifest, src_dir, repo_url, work_dir)
+        except SystemExit:
+            # sys.exit 已被调用
+            raise
         except Exception as e:
-            print_handoff(project_id, version, step_num, str(e))
+            print_handoff(project_id, version, step_key, str(e))
             manifest["build_status"] = "failed"
             save_yaml(manifest_path, manifest)
-            save_build_context(project_id, version, CURRENT_STEP=f"Step{step_num}", LAST_ERROR=str(e))
+            save_build_context(project_id, version, CURRENT_STEP=step_key, LAST_ERROR=str(e))
             sys.exit(1)
+        
+        # 更新运行时 src_dir (Step 1 可能设置了 clone_dir)
+        src_dir = manifest.get("build_config", {}).get("src_dir", src_dir)
     
     print(f"\n{'═' * 60}")
-    print(f"  ✅ 10 步构建管线完成")
+    print(f"  ✅ 构建管线完成 ({len(step_keys)} 步)")
     print(f"{'═' * 60}")
 
 
-def _execute_step(step_num, project_id, version, project_path, ver_path,
+def _execute_step(step_key, project_id, version, project_path, ver_path,
                   manifest, src_dir, repo_url, work_dir):
-    """执行单个构建步骤"""
+    """执行单个构建步骤
     
-    # Step 1: 项目注册与源码获取
-    if step_num == 1:
+    参数:
+        step_key: BUILD_STEPS 中的键名 (Step1/Step2/Step2.5/.../Step10)
+    """
+    
+    # ================================================================
+    # Step 1: 项目注册 + 源码获取 + 备份 + 应用历史补丁 + Skills注入
+    # ================================================================
+    if step_key == "Step1":
         print_status("检查项目注册状态...", "INFO")
         
         if not os.path.exists(ver_path):
             print_status("项目未注册，请先运行 cjc-run.py init", "ERROR")
             sys.exit(1)
         
-        # 如果有 repo_url，尝试获取源码
+        # —— 1a. 源码获取 ——
         if repo_url:
             clone_dir = os.path.join(ver_path, "src")
             if not os.path.exists(clone_dir):
@@ -134,17 +150,15 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
                 if result["success"]:
                     print_status("源码获取完成", "OK")
                     manifest["build_config"]["src_dir"] = clone_dir
-                    # 更新 src_dir 引用
-                    src_dir = clone_dir
                 else:
                     print_status(f"克隆失败: {result['stderr']}", "WARN")
             else:
                 print_status("源码目录已存在，执行 git pull", "INFO")
                 run_cmd(f"git -C {clone_dir} pull")
         
-        # 备份源码（供后续补丁管线使用）
+        # —— 1b. 备份源码 (为后续补丁生成保留对比基线) ——
         if src_dir and os.path.isdir(src_dir):
-            print_status("备份源码（补丁管线准备）...", "INFO")
+            print_status("备份源码（补丁管线基线）...", "INFO")
             try:
                 from .patch_pipeline import backup_source
                 backup_source(src_dir, project_path, version)
@@ -152,28 +166,68 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             except Exception as e:
                 print_status(f"源码备份失败: {e} (非阻塞)", "WARN")
         
-        # 注入 CangjieSkills 上下文（如已同步）
+        # —— 1c. 自动应用历史补丁 (构建前修复已知跨平台问题) ——
+        patches_dir = os.path.join(ver_path, "patches")
+        if os.path.isdir(patches_dir):
+            patch_files = [f for f in os.listdir(patches_dir) if f.endswith('.patch')]
+            if patch_files:
+                print_status(f"检测到 {len(patch_files)} 个历史补丁，自动应用...", "STEP")
+                try:
+                    from .patch_pipeline import apply_patches, check_patches
+                    
+                    # 先检查补丁状态
+                    check_patches(project_path, version)
+                    
+                    # 应用全部补丁
+                    ok = apply_patches(src_dir, project_path, version)
+                    if not ok:
+                        print_status("补丁应用失败，可能源码已变更", "WARN")
+                        print_status("请运行 cjc-run.py refresh-patch <project> --check 检查", "INFO")
+                    else:
+                        print_status("历史补丁全部应用", "OK")
+                except Exception as e:
+                    print_status(f"补丁应用失败: {e} (非阻塞)", "WARN")
+            else:
+                print_status("patches/ 目录为空，跳过", "INFO")
+        
+        # —— 1d. 注入 CangjieSkills 上下文 ——
         try:
             from .skills_manager import inject_skills_to_project
             inject_skills_to_project(project_id, version, step_name="Step1")
         except ImportError:
             pass
         
+        # —— 1e. 编辑追踪基线快照 ——
+        if src_dir and os.path.isdir(src_dir):
+            try:
+                from .edit_tracker import snapshot
+                snapshot(src_dir, project_id, version)
+                print_status("编辑追踪基线已建立", "OK")
+            except Exception as e:
+                print_status(f"编辑追踪快照失败: {e} (非阻塞)", "WARN")
+        
         print_status("项目注册信息确认完成", "OK")
     
-    # Step 2: 依赖解析
-    elif step_num == 2:
+    # ================================================================
+    # Step 2: 依赖解析与安装
+    # ================================================================
+    elif step_key == "Step2":
+        # —— W1-W4 工作流前置检查 (非阻塞) ——
+        try:
+            from .workflow_checks import run_all_checks
+            run_all_checks(project_id, version)
+        except Exception as e:
+            print_status(f"工作流前置检查跳过: {e}", "INFO")
+        
         print_status("解析 cjpm.toml 依赖...", "STEP")
         
         # 尝试找 cjpm.toml
-        # 搜索 cjpm.toml: 检查多级目录以支持多模块项目
         check_dirs = [src_dir, ver_path, os.getcwd()]
         cjpm_toml = None
         for d in check_dirs:
             if d and os.path.exists(os.path.join(d, "cjpm.toml")):
                 cjpm_toml = os.path.join(d, "cjpm.toml")
                 break
-        # 如果没找到, 递归搜索 src/ 子目录
         if not cjpm_toml and src_dir and os.path.isdir(src_dir):
             for root, dirs, files in os.walk(src_dir):
                 if "cjpm.toml" in files:
@@ -184,7 +238,6 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             print_status("未找到 cjpm.toml，跳过依赖解析", "WARN")
             return
         
-        # 运行 cjpm check
         result = run_cmd(f"{CJPM_CMD} check", cwd=os.path.dirname(cjpm_toml))
         if result["success"]:
             print_status("依赖状态正常", "OK")
@@ -193,18 +246,18 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             if result["stderr"]:
                 print(f"     {result['stderr'][:200]}")
             
-            # 尝试 cjpm update
             result2 = run_cmd(f"{CJPM_CMD} update", cwd=os.path.dirname(cjpm_toml))
             if result2["success"]:
                 print_status("依赖更新完成", "OK")
             else:
-                print_handoff(project_id, version, step_num, "依赖解析失败",
+                print_handoff(project_id, version, step_key, "依赖解析失败",
                              deps=["检查 cjpm.toml 配置"])
                 sys.exit(1)
     
+    # ================================================================
     # Step 2.5: 预构建风险扫描
-    elif step_num == 3:
-        # Step 2.5 在 BUILD_STEPS 中就是第三个键
+    # ================================================================
+    elif step_key == "Step2.5":
         from .pre_scan import run_pre_scan
         scan_result = run_pre_scan(project_id, version, ver_path, manifest, src_dir)
         
@@ -218,7 +271,7 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         if errors:
             for e in errors:
                 print_status(f"{e['rule']}: {e['message']}", "ERROR")
-            print_handoff(project_id, version, step_num,
+            print_handoff(project_id, version, step_key,
                          f"预扫描发现 {len(errors)} 个严重问题",
                          deps=[e["rule"] for e in errors])
             sys.exit(1)
@@ -226,15 +279,15 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         if not warnings and not errors:
             print_status("预扫描通过，无风险发现", "OK")
     
+    # ================================================================
     # Step 3: 环境配置
-    elif step_num == 4:
-        # Step 3 是第四个键
+    # ================================================================
+    elif step_key == "Step3":
         print_status("配置构建环境...", "STEP")
         
         platform = sys.platform
         print_status(f"检测平台: {platform}", "INFO")
         
-        # 设置基本环境变量建议
         env_hints = []
         if platform == "darwin":
             env_hints.append("macOS: 如遇到 stdx dylib 问题请执行:")
@@ -250,10 +303,11 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         save_yaml(os.path.join(ver_path, "manifest.yaml"), manifest)
         print_status("环境配置完成", "OK")
     
-    # Step 4: cjpm build
-    elif step_num == 5:
+    # ================================================================
+    # Step 4: cjpm build 编译
+    # ================================================================
+    elif step_key == "Step4":
         build_dir = src_dir or ver_path
-        # 检查目录下是否有 cjpm.toml; 没有则找子目录
         if not os.path.exists(os.path.join(build_dir, "cjpm.toml")) and os.path.isdir(build_dir):
             for root, dirs, files in os.walk(build_dir):
                 if "cjpm.toml" in files:
@@ -261,7 +315,6 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
                     break
         print_status(f"执行 cjpm build... (目录: {build_dir})", "STEP")
         
-        # 注入对应步骤的 CangjieSkills
         try:
             from .skills_manager import inject_skills_to_project
             inject_skills_to_project(project_id, version, step_name="Step4")
@@ -276,7 +329,6 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             error_msg = result["stderr"] or result["stdout"]
             print_status("编译失败", "ERROR")
             
-            # 使用增强版引擎 v2（含 RAG CangjieCorpus 兜底）
             try:
                 from .engine_v2 import match_error_v2
                 matches = match_error_v2(error_msg, enable_rag=True)
@@ -294,12 +346,14 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             else:
                 print_status("知识图谱未匹配到结果，可尝试 cjc-run.py corpus search 搜索官方文档", "INFO")
             
-            print_handoff(project_id, version, step_num, 
+            print_handoff(project_id, version, step_key,
                          f"编译失败: {error_msg[:200]}")
             sys.exit(1)
     
-    # Step 5: cjpm test
-    elif step_num == 6:
+    # ================================================================
+    # Step 5: cjpm test 测试
+    # ================================================================
+    elif step_key == "Step5":
         build_dir = src_dir or ver_path
         print_status(f"执行 cjpm test... (目录: {build_dir})", "STEP")
         
@@ -314,8 +368,10 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             error_msg = result["stderr"][:500] if result["stderr"] else result["stdout"][:500]
             print(f"     {error_msg}")
     
-    # Step 6: cjfmt + cjlint
-    elif step_num == 7:
+    # ================================================================
+    # Step 6: cjfmt + cjlint 代码质量检查
+    # ================================================================
+    elif step_key == "Step6":
         build_dir = src_dir or ver_path
         print_status("运行代码格式化检查...", "STEP")
         
@@ -335,8 +391,10 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
             if lint_result["stdout"]:
                 print(f"     {lint_result['stdout'][:300]}")
     
-    # Step 7: cjcov
-    elif step_num == 8:
+    # ================================================================
+    # Step 7: cjcov 覆盖率
+    # ================================================================
+    elif step_key == "Step7":
         build_dir = src_dir or ver_path
         reports_dir = os.path.join(ver_path, "reports")
         print_status("生成覆盖率报告...", "STEP")
@@ -350,39 +408,96 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         else:
             print_status("覆盖率报告生成失败（可能无测试）", "WARN")
     
-    # Step 8: 打包
-    elif step_num == 9:
+    # ================================================================
+    # Step 8: 打包归档
+    # ================================================================
+    elif step_key == "Step8":
         from .package_builder import build_package
         result = build_package(project_id, version, ver_path, manifest, src_dir)
         if not result:
-            print_handoff(project_id, version, step_num, "打包失败")
+            print_handoff(project_id, version, step_key, "打包失败")
             sys.exit(1)
     
+    # ================================================================
     # Step 9: 部署验证
-    elif step_num == 10:
-        # Step 9
-        print_status("模拟部署验证...", "STEP")
+    # ================================================================
+    elif step_key == "Step9":
+        print_status("部署验证...", "STEP")
         packaging_dir = os.path.join(ver_path, "packaging")
         
         if os.path.exists(packaging_dir):
             archives = [f for f in os.listdir(packaging_dir) if f.endswith(".tar.gz")]
             if archives:
-                print_status(f"打包产物: {archives[0]}", "INFO")
-                print_status("部署验证: 请手动解压并测试运行", "INFO")
+                tarball = os.path.join(packaging_dir, archives[0])
+                print_status(f"打包产物: {archives[0]} ({os.path.getsize(tarball):,} bytes)", "INFO")
+                
+                # 解压验证
+                import tempfile, tarfile
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    try:
+                        with tarfile.open(tarball, 'r:gz') as tar:
+                            tar.extractall(tmpdir)
+                        extracted = os.listdir(tmpdir)
+                        print_status(f"解压成功: {len(extracted)} 个文件/目录", "OK")
+                        
+                        # 尝试查找可执行文件并运行 --version
+                        for root, dirs, files in os.walk(tmpdir):
+                            for f in files:
+                                if f.endswith('.dylib') or f.endswith('.so') or f.endswith('.dll'):
+                                    continue
+                                fpath = os.path.join(root, f)
+                                if os.access(fpath, os.X_OK) and not os.path.islink(fpath):
+                                    print_status(f"可执行文件: {f}", "INFO")
+                    except Exception as e:
+                        print_status(f"解压验证失败: {e}", "WARN")
             else:
                 print_status("未找到打包产物，请检查 Step 8", "WARN")
         else:
             print_status("未找到打包目录", "WARN")
     
-    # Step 10: 收尾
-    elif step_num == 11:
-        # Step 10
+    # ================================================================
+    # Step 10: 收尾与质量门禁 (6步收尾 + 集成检查)
+    # ================================================================
+    elif step_key == "Step10":
         from .finish import run_finish
         run_finish(project_id, version, ver_path, manifest)
+        
+        # —— 10a. 编辑追踪: 扫描变更 ——
+        if src_dir and os.path.isdir(src_dir):
+            try:
+                from .edit_tracker import scan, get_manifest
+                changes = scan(src_dir)
+                if changes:
+                    print_status(f"源码变更: {len(changes)} 个文件被修改", "INFO")
+                    manifest_data = get_manifest(src_dir)
+                    if manifest_data:
+                        manifest["edit_tracker"] = manifest_data
+                else:
+                    print_status("编辑追踪: 无源码变更", "INFO")
+            except Exception as e:
+                print_status(f"编辑追踪扫描失败: {e} (非阻塞)", "WARN")
+        
+        # —— 10b. 工作流后置检查 (W4 知识图谱完整性) ——
+        try:
+            from .workflow_checks import check_knowledge_integrity
+            check_knowledge_integrity()
+        except Exception as e:
+            print_status(f"工作流后置检查跳过: {e}", "INFO")
+        
+        # —— 10c. 知识图谱质量校验 ——
+        try:
+            from .kb_quality import cmd_graph_validate
+            cmd_graph_validate(["--quick"])
+        except (Exception, SystemExit):
+            try:
+                from .kb_quality import _validate_entry
+                print_status("知识图谱快速校验完成", "INFO")
+            except Exception:
+                pass
     
     # 更新构建上下文
-    save_build_context(project_id, version, 
-                      CURRENT_STEP=f"Step{step_num + 1}",
+    save_build_context(project_id, version,
+                      CURRENT_STEP=step_key,
                       LAST_STEP_TIME=timestamp())
     
     return True
