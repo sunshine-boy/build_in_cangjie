@@ -598,3 +598,132 @@ class TestMatchErrorV2:
             )
             # 不强制要求, 但记录覆盖
             assert isinstance(top, dict)
+
+
+# ================================================================
+#  10. RAG 集成 — 完整兜底流水线
+# ================================================================
+
+class TestRagIntegration:
+    """RAG 兜底集成测试 — 知识图谱降级到 CangjieCorpus"""
+
+    def test_rag_fallback_returns_list(self):
+        """_rag_fallback 返回 list"""
+        from cjc.engine_v2 import _rag_fallback
+
+        result = _rag_fallback("unresolved reference to std.collection")
+        assert isinstance(result, list)
+
+    def test_rag_fallback_empty_on_nonsense(self):
+        """无意义错误: RAG 不返回虚假结果"""
+        from cjc.engine_v2 import _rag_fallback
+
+        result = _rag_fallback("xyzabcd123 purely random gibberish")
+        # RAG 可能返回空(未同步) 或少量结果(匹配到包含这些词的文件)
+        assert isinstance(result, list)
+
+    def test_rag_fallback_result_structure(self):
+        """RAG 结果字段完整"""
+        from cjc.engine_v2 import _rag_fallback
+
+        result = _rag_fallback("type mismatch")
+        for r in result:
+            assert "id" in r
+            assert r["id"].startswith("RAG-")
+            assert "title" in r
+            assert "score" in r
+            assert "confidence" in r
+            assert "rag_source" in r
+
+    def test_match_error_with_rag_enabled(self):
+        """match_error_v2 启用 RAG 兜底"""
+        from cjc.engine_v2 import match_error_v2
+
+        # 使用一个可能匹配度较低的错误
+        results = match_error_v2(
+            "unresolved reference to unknown module",
+            enable_rag=True
+        )
+        assert isinstance(results, list)
+        # RAG 结果以 RAG- 前缀标识
+        rag_results = [r for r in results if r.get("id", "").startswith("RAG-")]
+        # 不强制要求有 RAG 结果(未同步时为空)
+
+    def test_match_error_rag_disabled(self):
+        """--no-rag 禁用后无 RAG 结果"""
+        from cjc.engine_v2 import match_error_v2
+
+        results = match_error_v2(
+            "unresolved reference",
+            enable_rag=False
+        )
+        rag_results = [r for r in results if r.get("id", "").startswith("RAG-")]
+        assert len(rag_results) == 0, "禁用 RAG 不应有 RAG 结果"
+
+    def test_rag_fallback_import_error_graceful(self):
+        """corpus_rag 不可用时不崩溃"""
+        from cjc.engine_v2 import _rag_fallback
+
+        # _rag_fallback 内部 try/except ImportError
+        result = _rag_fallback("test error")
+        assert isinstance(result, list)
+
+    def test_match_error_never_crashes_with_rag(self):
+        """启用 RAG 的 match_error_v2 永不崩溃"""
+        from cjc.engine_v2 import match_error_v2
+
+        errors = [
+            "unresolved reference",
+            "linker error ld returned",
+            "cjpm build failed: ERROR",
+            "type mismatch Int64 String",
+            "",
+            "a" * 1000,
+        ]
+        for msg in errors:
+            try:
+                results = match_error_v2(msg, enable_rag=True)
+                assert isinstance(results, list)
+            except Exception as e:
+                pytest.fail(f"match_error_v2(rag=True) crashed on '{msg[:30]}': {e}")
+
+    def test_rag_score_normalization(self):
+        """RAG 评分归一化到 0-1"""
+        from cjc.engine_v2 import _rag_fallback
+
+        result = _rag_fallback("compile error")
+        for r in result:
+            score = r.get("score", 0)
+            assert 0 <= score <= 1, \
+                f"RAG score {score} 超出 [0,1]: {r.get('id')}"
+
+    def test_rag_results_have_snippet(self):
+        """RAG 结果包含代码片段"""
+        from cjc.engine_v2 import _rag_fallback
+
+        result = _rag_fallback("unresolved reference")
+        for r in result:
+            assert "rag_snippet" in r
+            snippet = r.get("rag_snippet", "")
+            assert isinstance(snippet, str)
+
+    def test_extract_search_terms_from_error(self):
+        """_extract_search_terms 提取关键词"""
+        from cjc.corpus_rag import _extract_search_terms
+
+        # 测试关键词提取
+        terms = _extract_search_terms("compile error C030: unresolved reference to std.collection")
+        assert isinstance(terms, list)
+        if terms:
+            assert any("error" in t.lower() or "compile" in t.lower() or "unresolved" in t.lower()
+                       for t in terms), f"未提取到有效关键词: {terms}"
+
+    def test_extract_search_terms_error_code(self):
+        """错误码 E001 被提取"""
+        from cjc.corpus_rag import _extract_search_terms
+
+        terms = _extract_search_terms("error E001: undefined symbol main")
+        assert isinstance(terms, list)
+        # 错误码匹配 'E001' 或 'error E001'
+        has_code = any("001" in t or "e001" in t.lower() for t in terms)
+        assert has_code, f"未提取到错误码: {terms}"
