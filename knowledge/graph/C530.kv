@@ -1,0 +1,32 @@
+id: C530
+title: "多行字符串必须换行开头（triple-quote 格式错误）"
+category: compile
+severity: error
+match_keywords: "multi-line string must start with newline character, triple quote, \"\"\""
+root_cause: |
+  Cangjie 的多行字符串（triple-quote strings）要求内容从开头的 """ 之后立即换行。
+  如果 """ 与内容写在同一行，编译器报错：
+  "multi-line string must start with newline character"
+  
+  错误写法：
+  ```
+  let s = """Hello
+  World"""  // ❌ """ 后直接跟内容
+  ```
+solution: |
+  在 """ 之后立即换行：
+  ```
+  let s = """
+  Hello
+  World"""  // ✅ 正确
+  ```
+  
+  注意：首行换行符会成为字符串的一部分，如需跳过首行空行可这样写：
+  ```
+  let s = """
+  Hello"""  // 字符串内容为 "\nHello"
+  ```
+verify: "cjpm build --clean"
+principles:
+  - P001
+doc_file: "doc/C530.md"

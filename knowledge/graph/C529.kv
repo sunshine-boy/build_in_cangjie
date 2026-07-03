@@ -1,0 +1,40 @@
+id: C529
+title: "super.init() 调用语法错误"
+category: compile
+severity: error
+match_keywords: "super.init, expected a member name here, after '.' in qualified name"
+root_cause: |
+  在 Cangjie 中，子类构造器不能显式调用 super.init()。父类构造器由编译器隐式调用。
+  如果子类构造器中出现 super.init()，编译器报错：
+  "expected a member name here" — 因为 init 是关键字，不能作为成员名通过 '.' 访问。
+solution: |
+  移除所有 super.init() 调用。Cangjie 编译器会自动调用父类的无参构造器。
+  
+  错误写法：
+  ```
+  public class MyPlugin <: AbstractMarkdownPlugin {
+      public init() { super.init() }  // ❌ 编译错误
+  }
+  ```
+  
+  正确写法：
+  ```
+  public class MyPlugin <: AbstractMarkdownPlugin {
+      public init() {}  // ✅ 隐式调用父类构造器
+  }
+  ```
+  
+  如果父类构造器需要参数，必须在子类构造器的参数列表中匹配：
+  ```
+  public class Parent {
+      public init(x: Int64) {}
+  }
+  public class Child <: Parent {
+      public init(x: Int64) {}  // ✅ 编译器自动匹配并调用父类构造器
+  }
+  ```
+verify: "cjpm build --clean"
+principles:
+  - P001
+  - P006
+doc_file: "doc/C529.md"

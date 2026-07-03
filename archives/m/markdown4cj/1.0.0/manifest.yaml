@@ -1,14 +1,14 @@
 build_config:
   platform: darwin
   src_dir: archives/m/markdown4cj/1.0.0/src
-build_status: building
+build_status: built
 cangjie_version: 1.0.5
 dependencies: []
 finished_at: '2026-07-03 09:55:56'
 quality_gates:
-  G0: fail
-  G1: fail
-  G2: fail
+  G0: pass
+  G1: pass
+  G2: pass
   G3: pending
   G4: pass
 source:

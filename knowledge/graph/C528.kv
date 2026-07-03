@@ -1,0 +1,46 @@
+id: C528
+title: "String 成员方法不存在（Cangjie标准库API差异）"
+category: compile
+severity: error
+match_keywords: "is not a member of struct String, toLower, toLowerCase, getOr, substring, toLowercase, trim, trimStart, trimEnd, repeat, contains"
+root_cause: |
+  Cangjie 标准库的 String 类型与 Java/Kotlin/其他语言的 String API 存在差异：
+  1. String 没有 toLower()/toLowerCase()/toLowercase() 方法 —— 需要自行实现 ASCII Rune 转换
+  2. String 没有 substring(start, end) 方法 —— 需要基于 Rune 数组手动构建子串
+  3. Option<T> 没有 getOr(default) 方法 —— 需要使用 match 解包
+  4. String 没有 trim() 方法 —— 使用 trimStart().trimEnd() 组合
+  5. String 没有 repeat(n) 方法 —— 使用循环拼接
+  6. String 没有 toUpperCase() 方法
+  7. 字符串下标 text[i] 返回 UInt8 而非 Rune —— 需遍历 .runes() 获取 Rune
+solution: |
+  1. 大小写转换：遍历字符串的 runes()，对 ASCII A-Z 范围的 Rune，取其 (ord + 32) 转为小写：
+     ```
+     func toLower(s: String): String {
+       var result = ""
+       for (r in s.runes()) {
+         if (r >= r"A" && r <= r"Z") {
+           let code = match (r as Int64) { case Some(v) => v; case None => 0 }
+           result = result + String(Rune(code + 32))
+         } else { result = result + String(r) }
+       }
+       result
+     }
+     ```
+  2. 子串提取：先将 String 转为 ArrayList<Rune>，再使用 rune 索引拼接：
+     ```
+     func runesToString(runes: ArrayList<Rune>, start: Int64, end: Int64): String {
+       var result = ""
+       for (i in start..end) { result = result + String(runes[i]) }
+       result
+     }
+     ```
+  3. Option 解包：使用 match 而非 getOr()：
+     ```
+     match (optionVal) { case Some(v) => use(v); case None => fallback }
+     ```
+  4. Rune 迭代：使用 for (r in text.runes()) 而非 text[i]
+verify: "cjpm build --clean"
+principles:
+  - P001
+  - P005
+doc_file: "doc/C528.md"

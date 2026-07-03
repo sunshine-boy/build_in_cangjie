@@ -30,3 +30,17 @@
 ## 已知问题
 - 自建解析器，功能较基础（缺少 TOC/脚注/emoji/视频等扩展语法）
 - 无 ArkUI 组件封装（需 HarmonyOS 集成层）
+
+## 修复记录 (2026-07-03)
+### 编译错误修复（全部14模块编译通过）
+- recycler: `type` 是 Cangjie 关键字 → 重命名为 `entryType`
+- syntax: 添加缺失的 `ConfigurationBuilder` 导入；替换 `toLower()` 为自定义 ASCII Rune 转换
+- ext-strikethrough/tables/tasklist/linkify/simple-ext/latex: 移除 `super.init()` 调用（Cangjie 隐式调用父构造器）；添加缺失的 `VisitorBuilder`/`SpansFactoryBuilder`/`ParserBuilder` 导入
+- html: 将 `text[i]` 字节下标改为 rune 列表迭代；`tag.toLower()` 改为自定义 `toLower()`；`tag.substring()` 改为 `runesToString()`
+- linkify: 将 `text[i]`/`text.substringFrom()`/`text.substring()` 改为 rune 列表方案
+- demo: 修正多行字符串 `"""` 格式（必须换行开头）；移除命名参数语法；移除不存在的 `usePlugin()` 调用
+
+### 知识图谱新增条目
+- C528: String 成员方法不存在（Cangjie标准库API差异）
+- C529: super.init() 调用语法错误
+- C530: 多行字符串必须换行开头
