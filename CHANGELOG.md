@@ -24,7 +24,17 @@
 - `workflow-check` 从 W1-W4 → **W1-W5**
 - 远程仓库统一为 `atomgit.com`
 
+### 修复 (Code Review P0-P2 清零)
+- `.atomcode/skill.yaml`: version/author/graph_count/python/cangjie 数据刷新到 v10.0
+- `SKILL.md`: "10步"→"11步" / G0-G4→G0-G5
+- `cjc-run.py`: atomcode + engine-v1 补充到 HELP 文档
+- `README.md`: CHANGELOG 链接 + LICENSE badge Apache→MIT
+- `scripts/extract/`: 补 `__init__.py`
+- `utils.py`: shell=True → shlex.split (防命令注入)
+- Code Review 全量审计: 33模块 / 48项发现 → P0-P1 全清
+
 ---
+## v10.0 (2026-07-03) — 平台工程完善
 
 ### 新增
 - **Docker/DevContainer**: Dockerfile + docker-compose + VS Code DevContainer
@@ -33,6 +43,7 @@
 - **macOS 代码签名**: codesign + notarytool 完整流水线
 - **插件市场**: 3 内置插件 (validate_manifest/size_report/auto_changelog) + CLI 管理
 - **RAG 兜底集成测试**: 11 个用例覆盖完整 RAG 流水线
+- **Code Review**: 全量 13 维度审计 (33 模块 / 48 项发现)
 
 ### 变更
 - 测试从 48 → **159 用例** (unit 48 + integration 34 + regression 19 + engine 58)
