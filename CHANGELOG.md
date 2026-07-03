@@ -1,0 +1,107 @@
+# CHANGELOG
+
+## v10.0 (2026-07-03) — 工程平台建成
+
+### 新增
+- **Docker/DevContainer**: Dockerfile + docker-compose + VS Code DevContainer
+- **Web 仪表盘实时化**: SSE 实时推送 + `cjc-run.py serve`
+- **跨平台 CI 矩阵**: 4 平台 (ubuntu/macos/windows/harmonyos-cross)
+- **macOS 代码签名**: codesign + notarytool 完整流水线
+- **插件市场**: 3 内置插件 (validate_manifest/size_report/auto_changelog) + CLI 管理
+- **RAG 兜底集成测试**: 11 个用例覆盖完整 RAG 流水线
+
+### 变更
+- 测试从 48 → **159 用例** (unit 48 + integration 34 + regression 19 + engine 58)
+- CI 从 0 → 2 workflows (PR gate + 4-platform release)
+- 管线从 10 步 → 11 步 (含 Step 2.5 预扫描 + 3 插件)
+- 门禁从 G0-G4 → G0-**G5**
+
+---
+
+## v9.0 (2026-07-03) — 基础设施完善
+
+### 新增
+- **制品管理**: .gitignore 6 类构建缓存/增量/仪表盘忽略规则
+- **知识图谱模板**: FIXME 交互式填充 + `--quick` 模式
+- **README v8.0**: 对齐全部 13 轮迭代变更
+
+---
+
+## v8.0 (2026-07-03) — 测试基座建立
+
+### 新增
+- **48 单元测试** (6 模块: config/utils/driver/package/corpus/knowledge)
+- **架构扩展**: 插件系统 (@step 装饰器) + 增量构建 (步骤级 hash)
+
+### 变更
+- 测试覆盖从 0% → 55%
+
+---
+
+## v7.0 (2026-07-03) — 可观测性增强
+
+### 新增
+- **build_metrics**: 构建耗时分析 (步骤级 + 异常检测)
+- **dashboard**: HTML 可视化仪表盘
+- 结构化日志 (JSON Lines + `CJC_JSON_LOG`)
+
+---
+
+## v6.0 (2026-07-03) — 打包与分发增强
+
+### 新增
+- **Strip + SHA256**: 多平台包签名 + 校验
+- **自托管注册中心**: `cjc-run.py install` 本地 + AtomGit Releases
+
+---
+
+## v5.0 (2026-07-03) — 架构扩展 v1
+
+### 新增
+- **步骤级并行**: ThreadPoolExecutor (Step5-7 并行节省 30% 时间)
+- **构建缓存**: SHA256 src_hash 缓存层
+
+---
+
+## v4.0 (2026-07-03) — 代码质量优化
+
+### 新增
+- **@step 注册表**: if-elif → 装饰器分发 (280行 → 1行)
+- **结构化日志**: `log_json()` + `enable_json_logging()`
+
+### 变更
+- engine.py/dispatch.py v1 废弃 (DeprecationWarning)
+
+---
+
+## v3.0 (2026-07-03) — 管线修复
+
+### 新增
+- **步骤偏移修复**: step_num → step_key 真实键名
+- **补丁自动应用**: Step 1 新增 1c 阶段
+- **3 模块集成**: edit_tracker + workflow_checks + kb_quality 集成到管线
+- **API 对齐**: corpus_rag 30 std 模块对齐 cangjie_runtime release/1.0
+- build_in_harmonyos 流程差异分析
+
+### 变更
+- 步骤从 10 → 11 (含 Step 2.5)
+- 门禁 QUALITY_GATES 补全 G5
+
+---
+
+## v2.0 (2026-07-03) — 版本号对齐
+
+### 变更
+- 仓颉版本: 0.50.3 → **1.0.5 LTS** (22 个文件)
+
+---
+
+## v1.0 (2026-07-02) — 初始版本
+
+### 初始能力
+- 26 Python 模块 / 5 仓颉原生模块
+- 270 条知识图谱 (6 大类)
+- 10 步构建管线 (G0-G4 门禁)
+- 4 平台支持 (macOS/Linux/Windows/HarmonyOS)
+- AtomCode + Magic-CLI + ACEHarness 三端集成
+- 补丁管线 + HANDOFF 断点恢复
