@@ -203,6 +203,7 @@ def cmd_build(args):
         "src_dir": manifest.get("build_config", {}).get("src_dir"),
         "repo_url": manifest.get("repo_url", ""),
         "start_time": time.time(),
+        "step_durations": {},  # {step_key: seconds} 用于构建耗时分析
     }
     
     # 步骤列表
@@ -296,6 +297,7 @@ def cmd_build(args):
             sys.exit(1)
         
         elapsed = time.time() - step_start
+        ctx["step_durations"][step_key] = elapsed
         log_json("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000)})
         save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_STEP_TIME=timestamp())
         ctx["src_dir"] = ctx["manifest"].get("build_config", {}).get("src_dir", ctx["src_dir"])
@@ -312,6 +314,13 @@ def cmd_build(args):
     print(f"  ✅ 构建管线完成 ({len(step_keys)} 步, {total_elapsed:.1f}s)")
     print(f"{'═' * 60}")
     log_json("metric", {"metric": "build_total", "value": total_elapsed, "unit": "seconds"})
+    
+    # 记录构建耗时数据
+    try:
+        from .build_metrics import record_build
+        record_build(ctx["project_id"], ctx["version"], ctx["step_durations"], total_elapsed)
+    except Exception:
+        pass
 
 
 # ================================================================

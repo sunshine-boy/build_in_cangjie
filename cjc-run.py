@@ -29,6 +29,8 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py track <work_dir> [snapshot|scan]      源码编辑追踪
   cjc-run.py workflow-check [project]              W1-W4 工作流合规检查
   cjc-run.py summary                               自动生成 SUMMARY.md
+  cjc-run.py metrics [report|anomalies|history]    构建耗时分析与异常检测
+  cjc-run.py dashboard [output_path]               HTML 构建仪表盘
 """
 
 import sys
@@ -131,6 +133,12 @@ def main():
         elif cmd == "summary":
             from cjc.summary import cmd_summary
             cmd_summary(args)
+        elif cmd == "metrics":
+            from cjc.build_metrics import cmd_metrics
+            cmd_metrics(args)
+        elif cmd == "dashboard":
+            from cjc.dashboard import cmd_dashboard
+            cmd_dashboard(args)
         elif cmd in ("--help", "-h", "help"):
             print_usage()
         else:
