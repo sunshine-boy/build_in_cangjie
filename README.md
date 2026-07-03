@@ -4,7 +4,7 @@
 >
 > AI 驱动的仓颉语言自动化编译与移植框架
 
-[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
 [![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
@@ -545,4 +545,4 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 > Copyright (c) 2026 CodexBai & allincoding
 >
-> [项目仓库](https://atomgit.com/CodexBai/build_in_cangjie) · [使用指南](./build_in_cangjie使用指南.md) · [预编译包](https://atomgit.com/CodexBai/cj-pkgs) · [工作流手册](./knowledge/WORKFLOW.md) · [优化分析](./knowledge/operations/优化与扩展分析.md)
+> [项目仓库](https://atomgit.com/CodexBai/build_in_cangjie) · [使用指南](./build_in_cangjie使用指南.md) · [预编译包](https://atomgit.com/CodexBai/cj-pkgs) · [版本变更](./CHANGELOG.md) · [工作流手册](./knowledge/WORKFLOW.md) · [优化分析](./knowledge/operations/优化与扩展分析.md)
