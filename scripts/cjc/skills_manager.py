@@ -233,7 +233,7 @@ def _cmd_skills_sync():
     os.makedirs(SKILLS_DIR, exist_ok=True)
 
     # 尝试从远程同步
-    repo_url = "https://atomgit.com/CodexBai/CangjieSkills"
+    repo_url = "https://atomgit.com/Cangjie-SIG/CangjieSkills"
     result = run_cmd(f"git clone --depth 1 {repo_url} {SKILLS_DIR}/.tmp_skills", timeout=60)
 
     if result["success"]:
