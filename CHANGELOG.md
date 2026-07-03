@@ -1,6 +1,38 @@
 # CHANGELOG
 
-## v11.0 (2026-07-03) — 子Agent协作框架 + G5 质量门禁自动化
+## v12.0 (2026-07-04) — 路线图执行: 代码拆分/单测补齐/扩展功能 (15项)
+
+### 新增
+- **F1 流水线 Gantt 图**: dashboard 增加 11 步构建步骤耗时水平条形图
+- **F2 构建失败根因分类**: `root-cause <project>` 基于步骤+错误模式+知识图谱自动归因
+- **F3 并行效率报告**: `metrics parallel` 计算 Step5/6/7 并行组加速比和效率
+- **F4 AI 自动修复**: `auto-fix "<error>"` 支持 LLM (OpenAI API) + 规则回退
+- **F5 补丁冲突检测**: `refresh-patch --conflicts` 检测同一文件被多个补丁修改
+- **F6 一键回滚**: `rollback <project>` 从备份恢复源码 + 重置构建状态
+
+### 架构拆分 (G1)
+- `agent_runner.py` (998→906行) → `agent_topology.py` (88行): B1 拓扑视图拆分
+- `skills_manager.py` (854→489行) → `skill_spec.py` (324行): B2 技能市场拆分
+- 新增: `incremental_cache.py` (C4 文件级增量), `remote_cache.py` (C1 远程缓存)
+- 新增: `agent_task.py` (P3-3 任务管理), `root_cause.py` (F2), `rollback.py` (F6), `auto_fix.py` (F4)
+
+### 测试扩充 (G0)
+- 新增 4 个测试文件: `test_dispatch_v2.py` (18)/`test_dashboard.py` (23)/`test_corpus_rag.py` (16)/`test_agent_runner.py` (13)
+- 新增 3 个拆分模块测试: `test_incremental_cache.py`/`test_remote_cache.py`/`test_agent_task.py`
+- 测试从 243 → **367 个** (+51%)
+
+### 技术债清理
+- `dashboard.py` bug 修复 (tuple unpack 崩溃)
+- `skills_manager.py` 安全审查: post_install 白名单 + tar filter='data'
+- 删除 3 个空目录, `.gitignore` 添加 `*.jsonl`/`_batch_reports/`
+- 模块从 44 → 49 个, 代码行从 14,934 → 15,699
+
+### 变更
+- 测试从 243 → **367 个** (0 regression, 1.5s)
+- CLI 命令从 30 → **37 个**
+- 新增 5 个模块: `agent_topology`/`skill_spec`/`root_cause`/`rollback`/`auto_fix`
+
+---
 
 ### 新增
 - **子Agent协作框架 (v2)**: `agent spawn/dispatch/report/collect/status` 五子命令
