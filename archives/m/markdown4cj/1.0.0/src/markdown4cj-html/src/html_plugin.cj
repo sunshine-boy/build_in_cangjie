@@ -10,7 +10,6 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
     
     public init(inlineCss: Bool) {
         this.inlineCss = inlineCss
-        super.`init`()
     }
     
     public override func processMarkdown(text: String): String {
@@ -22,9 +21,9 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
         var result = ""
         var i: Int64 = 0
         while (i < text.size) {
-            if (text[i] == UInt8(r'<') && i + 1 < text.size) {
+            if (text[i] == r'<' && i + 1 < text.size) {
                 var end = i + 1
-                while (end < text.size && text[end] != UInt8(r'>')) { end++ }
+                while (end < text.size && text[end] != r'>') { end++ }
                 if (end < text.size) {
                     let tag = text.substring(i + 1, end)
                     let tagLower = tag.toLowerCase()
@@ -62,11 +61,11 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
                     }
                     i = end + 1
                 } else {
-                    result = result + String(text[i])
+                    result = result + runeToString(text, i)
                     i++
                 }
             } else {
-                result = result + String(text[i])
+                result = result + runeToString(text, i)
                 i++
             }
         }

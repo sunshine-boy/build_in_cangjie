@@ -1,6 +1,6 @@
 package markdown4cj_image
 
-import markdown4cj_core.{MarkdownPlugin, AbstractMarkdownPlugin, MarkdownVisitor, SpannableBuilder, StyleType}
+import markdown4cj_core.{VisitorBuilder, SpansFactoryBuilder, ParserBuilder, MarkdownPlugin, AbstractMarkdownPlugin, MarkdownVisitor, SpannableBuilder, StyleType}
 import markdown4cj_parser.parser.{AstNode, NodeType}
 import std.collection.ArrayList
 
@@ -10,7 +10,6 @@ public class ImagesPlugin <: AbstractMarkdownPlugin {
     
     public init() {
         this.imageLoaders = ArrayList<ImageLoader>()
-        super.`init`()
     }
     
     public func addImageLoader(loader: ImageLoader): Unit {
@@ -47,7 +46,7 @@ public class NetworkImageLoader <: ImageLoader {
     public init() {}
     public func loadImage(url: String): ImageResult {
         // 简化实现: 返回空结果
-        ImageResult(ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
+        ImageResult(ArrayList<UInt8>(), "", 0, 0)
     }
 }
 
@@ -56,7 +55,7 @@ public class FileImageLoader <: ImageLoader {
     public init() {}
     public func loadImage(url: String): ImageResult {
         // 简化实现: 返回空结果
-        ImageResult(ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
+        ImageResult(ArrayList<UInt8>(), "", 0, 0)
     }
 }
 
