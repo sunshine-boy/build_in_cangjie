@@ -220,6 +220,9 @@ def _save_cache(project_id, version, src_dir, ctx):
 
 def _run_parallel_group(step_keys, ctx):
     """并行执行一组独立步骤"""
+    if not step_keys:
+        return {}
+    
     print(f"\n  ⚡ 并行执行: {', '.join(step_keys)} (预计节省 30% 构建时间)")
     print(f"{'─' * 50}")
     
