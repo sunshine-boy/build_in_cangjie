@@ -1,5 +1,5 @@
 """
-cjc/utils.py - 通用工具函数
+cjc/utils.py - 通用工具函数 (含结构化日志)
 """
 
 import os
@@ -7,9 +7,26 @@ import sys
 import json
 import yaml
 import subprocess
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .config import BUILD_CONTEXT_DIR
+
+# === 结构化日志配置 ===
+_JSON_LOG_ENABLED = os.environ.get("CJC_JSON_LOG", "0") == "1"
+_JSON_LOG_FILE = os.environ.get("CJC_JSON_LOG_FILE", None)
+
+
+def enable_json_logging(filepath=None):
+    """启用 JSON Lines 结构化日志
+    
+    用法:
+      enable_json_logging("build_output.jsonl")
+    """
+    global _JSON_LOG_ENABLED, _JSON_LOG_FILE
+    _JSON_LOG_ENABLED = True
+    if filepath:
+        _JSON_LOG_FILE = filepath
+        os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
 
 
 def load_yaml(path):
@@ -101,10 +118,36 @@ def format_step(step_name):
 
 
 def print_status(msg, level="INFO"):
-    """格式化状态输出"""
+    """格式化状态输出（同时可选输出 JSON Lines）"""
     prefix = {"INFO": "  ℹ ", "OK": "  ✅", "WARN": "  ⚠ ", "ERROR": "  ❌", "STEP": "  ▶ "}
     p = prefix.get(level, "  · ")
     print(f"{p} {msg}")
+    if _JSON_LOG_ENABLED:
+        log_json("status", {"message": msg, "level": level})
+
+
+def log_json(event, data=None):
+    """输出 JSON Lines 结构化日志 (用于仪表盘/监控消费)
+    
+    事件类型:
+      status     — 状态输出
+      step_start — 步骤开始
+      step_end   — 步骤结束
+      error      — 错误/异常
+      metric     — 性能指标
+    """
+    entry = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event": event,
+    }
+    if data:
+        entry.update(data)
+    line = json.dumps(entry, ensure_ascii=False)
+    if _JSON_LOG_FILE:
+        with open(_JSON_LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    else:
+        print(f"  [json] {line}")
 
 
 def print_handoff(project, version, step, error, deps=None):
