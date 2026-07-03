@@ -6,6 +6,7 @@ import os
 import sys
 import shlex
 import json
+import shutil
 import yaml
 import subprocess
 from datetime import datetime, timezone
@@ -102,9 +103,14 @@ def run_cmd(cmd, cwd=None, timeout=None, capture=True):
 
 
 def check_tool(tool_name):
-    """检查工具是否可用"""
-    result = run_cmd(f"which {tool_name} 2>/dev/null || where {tool_name} 2>/dev/null")
-    return result["success"] and len(result["stdout"]) > 0
+    """检查工具是否可用 (零依赖跨平台, 不走 shell 拼接)
+
+    用 shutil.which 替代旧的 `which X || where X` 字符串拼接:
+      - 跨平台 (Windows/macOS/Linux 统一行为)
+      - 不启动子 shell, 避免命令注入面
+      - 返回 path 字符串或 None
+    """
+    return shutil.which(tool_name) is not None
 
 
 def timestamp():
@@ -166,28 +172,59 @@ def print_handoff(project, version, step, error, deps=None):
     print(f"{'=' * 60}\n")
 
 
+def _ctx_file_path(project, version):
+    """构建上下文文件路径 (save/load 共用, 保证文件名一致)
+
+    project 可能含 / (如 github/foo), 统一替换为 - 作为文件名片段
+    """
+    safe_project = project.replace("/", "-")
+    return os.path.join(BUILD_CONTEXT_DIR, f".build-context-{safe_project}-{version}")
+
+
 def load_build_context(project, version):
-    """加载构建上下文"""
-    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{project}-{version}")
-    if os.path.exists(ctx_file):
-        ctx = {}
-        with open(ctx_file, "r") as f:
-            for line in f:
-                if "=" in line:
-                    k, v = line.strip().split("=", 1)
-                    ctx[k.strip()] = v.strip()
-        return ctx
-    return {}
+    """加载构建上下文
+
+    优先按 JSON 格式解析 (新格式); 失败则回退旧 key=value 文本格式 (向后兼容)。
+    文件统一 UTF-8 编码。
+    """
+    ctx_file = _ctx_file_path(project, version)
+    if not os.path.exists(ctx_file):
+        return {}
+
+    try:
+        with open(ctx_file, "r", encoding="utf-8") as f:
+            content = f.read()
+    except OSError:
+        return {}
+
+    # 优先尝试 JSON 解析 (新格式)
+    try:
+        ctx = json.loads(content)
+        if isinstance(ctx, dict):
+            return ctx
+    except (json.JSONDecodeError, ValueError):
+        pass
+
+    # 回退: 旧 key=value 文本格式 (向后兼容已存在的 ctx 文件)
+    ctx = {}
+    for line in content.splitlines():
+        if "=" in line:
+            k, v = line.strip().split("=", 1)
+            ctx[k.strip()] = v.strip()
+    return ctx
 
 
 def save_build_context(project, version, **kwargs):
-    """保存构建上下文"""
-    # 确保父目录存在 (project 可能包含 /)
-    safe_project = project.replace("/", "-")
-    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{safe_project}-{version}")
+    """保存构建上下文 (JSON 格式, UTF-8 编码)
+
+    迁移自旧 key=value 文本格式, 统一与 save_json/load_json 一致。
+    旧 ctx 文件仍可被 load_build_context 回退读取。
+    """
+    ctx_file = _ctx_file_path(project, version)
     os.makedirs(os.path.dirname(ctx_file), exist_ok=True)
-    lines = [f"PROJECT={project}", f"VERSION={version}"]
-    for k, v in kwargs.items():
-        lines.append(f"{k}={v}")
-    with open(ctx_file, "w") as f:
-        f.write("\n".join(lines) + "\n")
+
+    ctx = {"PROJECT": project, "VERSION": version}
+    ctx.update(kwargs)
+
+    with open(ctx_file, "w", encoding="utf-8") as f:
+        json.dump(ctx, f, ensure_ascii=False, indent=2)

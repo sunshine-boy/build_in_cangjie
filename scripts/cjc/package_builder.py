@@ -19,7 +19,7 @@ import subprocess
 import tarfile
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, run_cmd, save_yaml, load_yaml, save_text, timestamp
+from .utils import print_status, format_step, run_cmd, save_yaml, load_yaml, save_text, timestamp, log_json
 
 
 def _detect_platform_arch():
@@ -66,8 +66,9 @@ def _fix_rpath_macos(filepath):
             ["install_name_tool", "-id", f"@rpath/{basename}", filepath],
             capture_output=True, timeout=10
         )
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "package", "action": "install_name_tool", "filepath": filepath, "error": str(e)})
+        # install_name_tool 失败不影响打包, 但 rpath 可能不正确, 记录告警
 
 
 def _compute_sha256(filepath):

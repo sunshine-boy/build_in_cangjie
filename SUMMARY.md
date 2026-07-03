@@ -67,11 +67,11 @@
 
 | 层级 | 文件 | 用例 | 覆盖范围 |
 |------|------|:---:|------|
-| unit | 7 | 63 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15) |
+| unit | 10 | 108 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15)/verify(16)/patch_pipeline(15)/installer(14) |
 | integration | 1 | 34 | 管线smoke/缓存/HANDOFF/并行/插件 |
 | regression | 1 | 19 | golden pattern/索引/KV解析/快照 |
 | engine | 1 | 58 | tokenize/context/coarse/fine/solutions/principle/output/RAG |
-| **总计** | **10** | **174** | |
+| **总计** | **13** | **219** | |
 
 ## 项目构建一览
 

@@ -259,8 +259,9 @@ def cmd_build(args):
     # 保存构建缓存
     try:
         _save_cache(ctx["project_id"], ctx["version"], ctx["src_dir"], ctx)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "post_build", "action": "save_cache", "error": str(e)})
+        print_status(f"构建缓存保存失败 (不影响产物): {e}", "WARN")
     
     total_elapsed = time.time() - ctx["start_time"]
     print(f"\n{'═' * 60}")
@@ -272,8 +273,9 @@ def cmd_build(args):
     try:
         from .build_metrics import record_build
         record_build(ctx["project_id"], ctx["version"], ctx["step_durations"], total_elapsed)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "post_build", "action": "record_metrics", "error": str(e)})
+        print_status(f"构建耗时记录失败 (不影响产物): {e}", "WARN")
 
 
 # ================================================================

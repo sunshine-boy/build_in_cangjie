@@ -139,6 +139,18 @@ def main():
     except KeyboardInterrupt:
         print("\n⏹  已中断")
         sys.exit(130)
+    except SystemExit:
+        # 子命令已自行 sys.exit, 直接透传, 不走通用异常分支
+        raise
+    except Exception as e:
+        # 顶层通用异常兜底: 避免裸 traceback 刷屏, 输出可读错误 + 类型
+        import traceback
+        print(f"\n❌ 执行失败 [{type(e).__name__}]: {e}")
+        print(f"   命令: {cmd} {' '.join(args)}")
+        print("\nTraceback (最近调用):")
+        traceback.print_exc()
+        print("\n如需结构化日志, 请检查 archives/*.jsonl 或运行 cjc-run.py metrics anomalies。")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

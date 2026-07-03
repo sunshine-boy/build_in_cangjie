@@ -7,6 +7,16 @@ cjc/cache.py - 构建缓存与增量构建哈希管理
   - 源码级构建缓存 (Step4 整体跳过)
 
 依赖: config (ARCHIVES_DIR) + utils (save_text/load_text/timestamp/print_status)
+
+异常处理策略 (P2-1 审查结论):
+  本模块多处 `except Exception: pass` 用于文件读取容错 ——
+  hash 计算时某个文件读不了 (权限/被占用/已删除) 就跳过该文件,
+  hash 仍可继续。这是有意为之的设计:
+    1. hash 不准确 > 构建中断 (最坏情况是增量跳过失效, 重新构建)
+    2. 文件级容错避免单个坏文件拖垮整个缓存层
+  check/save 类函数的 pass 同理: 缓存读写失败时降级为"无缓存",
+  让构建流程继续走完整路径。
+  如需排查缓存失效原因, 查 archives/*.jsonl 的 error 级日志。
 """
 
 import os

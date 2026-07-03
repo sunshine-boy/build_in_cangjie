@@ -7,7 +7,7 @@ import os
 import sys
 
 from .config import QUALITY_GATES, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd, log_json
 
 
 def run_finish(project_id, version, ver_path, manifest):
@@ -117,8 +117,9 @@ def run_finish(project_id, version, ver_path, manifest):
             else:
                 f.write(f"- 无补丁\n")
             f.write("\n")
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("error", {"phase": "finish", "action": "write_patch_info", "error": str(e)})
+            f.write(f"## 补丁信息\n\n- 补丁信息读取失败: {e}\n\n")
         
         qg = manifest.get("quality_gates", {})
         f.write(f"## 质量门禁\n\n")
