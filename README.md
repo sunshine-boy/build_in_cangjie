@@ -1,6 +1,6 @@
 # build_in_cangjie — 仓颉编译智能工作站
 
-> **C**ang**J**ie **P**C **D**eveloper Community (CJPCD)
+> **C**ang**J**ie **P**C Build Ecosystem
 >
 > AI 驱动的仓颉语言自动化编译与移植框架
 
@@ -506,6 +506,6 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 ---
 
-> Copyright (c) 2024-2026 CangJie PC Developer Community (CJPCD)
+> Copyright (c) 2026 CodexBai & allincoding
 >
 > [项目仓库](https://atomgit.com/CodexBai/build_in_cangjie) · [使用指南](./build_in_cangjie使用指南.md) · [预编译包](https://atomgit.com/CodexBai/cj-pkgs) · [工作流手册](./knowledge/WORKFLOW.md) · [优化分析](./knowledge/operations/优化与扩展分析.md)
