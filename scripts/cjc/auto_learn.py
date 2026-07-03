@@ -221,7 +221,8 @@ def _get_latest_patch(project_id, version, src_dir, ver_path):
         lines = content.split("\n")
         body_lines = [l for l in lines if not l.startswith("#")]
         return "\n".join(body_lines).strip()
-    except Exception:
+    except Exception as e:
+        log_json("auto_learn_warn", {"action": "extract_patch_body", "error": str(e)})
         return ""
 
 

@@ -8,7 +8,7 @@ import sys
 
 from .config import ARCHIVES_DIR, BUILD_CONTEXT_DIR, BUILD_STEPS
 from .utils import load_yaml, save_yaml, load_build_context, save_build_context
-from .utils import format_step, print_status, timestamp
+from .utils import format_step, print_status, timestamp, log_json
 
 
 MANIFEST_TEMPLATE = {
@@ -223,8 +223,9 @@ def _replace_placeholders(filepath, project_name):
             content = content.replace(old, new)
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(content)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "registry", "action": "template_fill", "filepath": filepath, "error": str(e)})
+        print_status(f"模板填充失败: {e}", "WARN")
 
 
 def _create_default_readme(project_id, version, version_path):

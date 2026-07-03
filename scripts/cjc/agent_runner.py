@@ -28,7 +28,7 @@ from datetime import datetime
 from collections import OrderedDict
 
 from .config import ARCHIVES_DIR, GRAPH_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text, log_json
 
 
 # ─── 子Agent 任务状态存储 ─────────────────────────────────────
@@ -177,8 +177,9 @@ def generate_subagent_context(project_id, version, task_type="build"):
     try:
         from .agent_memory import inject_memory_to_context
         context = inject_memory_to_context(context, project_id, top_k=5)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "agent_spawn", "action": "inject_memory", "project": project_id, "error": str(e)})
+        print_status(f"Agent 记忆注入失败 (不影响 spawn): {e}", "WARN")
 
     # 生成子Agent上下文
     context = {
@@ -407,8 +408,9 @@ def execute_and_report(project_id, version, task_type="build"):
             error_patterns=error_patterns,
             gate_results=gate_results,
         )
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("error", {"phase": "agent_report", "action": "record_experience", "project": project_id, "error": str(e)})
+        print_status(f"Agent 经验记录失败 (不影响产物): {e}", "WARN")
 
     print_status(f"子Agent完成: {project_id} v{version}", "OK" if verify_success else "ERROR")
     print(f"  Task ID: {task_id}")

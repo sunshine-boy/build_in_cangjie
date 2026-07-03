@@ -618,8 +618,8 @@ def _find_latest_analysis(project_id):
     if analysis_files:
         try:
             return __import__('json').loads(load_text(os.path.join(_PORTS_DIR, analysis_files[0])))
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("port_warn", {"action": "load_analysis_cache", "file": analysis_files[0], "error": str(e)})
 
     return None
 
