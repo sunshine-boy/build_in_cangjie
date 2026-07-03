@@ -54,6 +54,7 @@ archives/_agent_tasks/
 archives/_agent_contexts/
 archives/_prompts/
 archives/_agents/
+archives/_tasklists/
 *.tar.gz
 *.tgz
 
