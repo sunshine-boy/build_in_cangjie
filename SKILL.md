@@ -29,7 +29,7 @@
 
 | 编号 | 铁律 |
 |------|------|
-| **R1** | 构建必须通过 `cjc-run.py build` 执行，禁止手动 `cjpm build` |
+| **R1** | 构建必须通过 `cjc-run.py build` 或 `cj-runner build` 执行，禁止手动 `cjpm build` |
 | **R2** | 编译失败时先匹配知识图谱，匹配不到再调试 |
 | **R3** | 每踩一个坑必须记录到 `notes.md` |
 | **R4** | 每次发现新错误模式必须添加到知识图谱 |
@@ -42,7 +42,7 @@
 | **R11** | **仓颉适配项目必须命名为 `{library_name}4cj`，归档在 `archives/{letter}/{library_name}4cj/` 目录下（`{letter}` 为库名首字母小写），禁止直接放在 `archives/` 根目录** |
 | **R12** | **适配完成后，完整的仓颉源码必须归档在 `archives/{letter}/{library_name}4cj/{version}/src/` 下。`{letter}` 取库名首字母小写，例如 markdown4cj → archives/m/markdown4cj/1.0.0/** |
 | **R13** | **必须完整实现上游仓库的「全部」功能模块，不得遗漏。每个上游 Java/Kotlin 模块必须有对应的 Cangjie 模块** |
-| **R14** | **绝对禁止直接执行 `cjpm build`。只允许通过 `cjc-run.py build <project>` 触发编译** |
+| **R14** | **绝对禁止直接执行 `cjpm build`。只允许通过 `cjc-run.py build <project>` 或 `cj-runner build <project>` 触发编译** |
 | **R15** | **每次提交前必须通过 `cjc-run.py workflow-check <project>` 检查，确认管线已完整执行** |
 
 ---
@@ -83,7 +83,7 @@
   ├─ Step 7: cjcov 覆盖率
   │
   ├─ Step 8: 打包
-  │    └─ cjc-run.py package
+  │    └─ cj-runner build（Step8）或 cjc-run.py package
   │
   ├─ Step 9: 部署验证
   │
@@ -106,7 +106,8 @@
   CURRENT_STEP:   <StepN>
   EXIT_REASON:    <错误描述>
   MISSING_DEPS:   <缺失依赖列表>
-  RESUME_CMD:     cjc-run.py build <project> --resume-from=<StepN>
+  RESUME_CMD:     cj-runner build <project> --resume-from=<StepN>
+               # 或: cjc-run.py build <project> --resume-from=<StepN>
   TIMESTAMP:      <时间戳>
 ================================================================
 ```

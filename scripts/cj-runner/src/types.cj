@@ -3,6 +3,8 @@
  * 共享类型定义 — 替代 Python 的字典/数据类
  */
 
+package cjRunner
+
 /**
  * 项目级 Manifest
  */
@@ -30,14 +32,16 @@ class VersionManifest {
     var stdx_version: String = "0.1.0"
     var build_status: String = "registered"
     var dependencies: Array<String> = []
-    var quality_gates: HashMap<String, String> = HashMap<String, String>()
+    var quality_gates: Array<String> = []  // ["G0:pending", "G1:pending", ...]
 
     init() {
-        quality_gates["G0"] = "pending"
-        quality_gates["G1"] = "pending"
-        quality_gates["G2"] = "pending"
-        quality_gates["G3"] = "pending"
-        quality_gates["G4"] = "pending"
+        quality_gates = [
+            "G0:pending",
+            "G1:pending",
+            "G2:pending",
+            "G3:pending",
+            "G4:pending",
+        ]
     }
 }
 

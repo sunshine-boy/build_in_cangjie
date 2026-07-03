@@ -12,7 +12,11 @@
  *   cj-runner --help                          帮助信息
  */
 
+package cjRunner
+
+import std.collection.ArrayList
 import std.convert.*
+import std.env.*
 import std.process.*
 
 func print_usage() {
@@ -30,81 +34,101 @@ func print_usage() {
     println("  cj-runner --help                             帮助信息")
 }
 
-func main() {
-    let args = getProgramArgs()
-    if args.size < 2 {
+func print_unknown_cmd(cmd: String) {
+    print_status("未知命令: ${cmd}", "WARN")
+    print_usage()
+}
+
+main() {
+    let args = getCommandLine()
+    if (args.size < 2) {
         print_usage()
         return
     }
 
     let cmd = args[1]
-    let cmd_args = if args.size > 2 { args[2..] } else { [] }
+    var cmd_args: Array<String> = []
+    if (args.size > 2) {
+        cmd_args = args[2..]
+    }
 
     try {
-        match cmd {
-            "init" => cmd_init(cmd_args),
-            "status" => cmd_status(cmd_args),
-            "build" => cmd_build(cmd_args),
-            "test" => {
-                if cmd_args.size > 0 {
-                    let project_dir = cmd_args[0]
-                    let result = run_cmd("${CJPM_CMD} test", cwd: project_dir, timeout_sec: 300)
-                    if result.success {
-                        print_status("测试通过", "OK")
-                    } else {
-                        print_status("测试结果:", "WARN")
-                        println(result.stdout)
-                    }
-                } else {
-                    println("用法: cj-runner test <project_dir>")
-                }
-            },
-            "lint" => {
-                if cmd_args.size > 0 {
-                    let project_dir = cmd_args[0]
-                    let fmt_result = run_cmd("${CJFMT_CMD} -d src/", cwd: project_dir)
-                    let lint_result = run_cmd("${CJLINT_CMD} -f src/", cwd: project_dir)
-                    println("cjfmt: " + (fmt_result.success ? "✅" : "⚠"))
-                    println("cjlint: " + (lint_result.success ? "✅" : "⚠"))
-                } else {
-                    println("用法: cj-runner lint <project_dir>")
-                }
-            },
-            "cov" => {
-                if cmd_args.size > 0 {
-                    let project_dir = cmd_args[0]
-                    let cov_dir = if cmd_args.size > 1 { cmd_args[1] } else { "${project_dir}/coverage" }
-                    let result = run_cmd("${CJCOV_CMD} --html-details -o ${cov_dir}", cwd: project_dir)
-                    if result.success {
-                        print_status("覆盖率报告: ${cov_dir}", "OK")
-                    } else {
-                        print_status("覆盖率生成失败", "WARN")
-                    }
-                } else {
-                    println("用法: cj-runner cov <project_dir> [cov_dir]")
-                }
-            },
-            "pre-scan" => {
-                if cmd_args.size > 0 {
-                    let project_dir = cmd_args[0]
-                    println(format_step("预构建风险扫描"))
-                    print_status("检查仓颉工具链...", "STEP")
-                    if check_tool(CJC_CMD) {
-                        print_status("仓颉工具链可用", "OK")
-                    } else {
-                        print_status("仓颉工具链不可用", "ERROR")
-                    }
-                } else {
-                    println("用法: cj-runner pre-scan <project_dir>")
-                }
-            },
-            "--help" | "-h" | "help" => print_usage(),
-            _ => {
-                println("未知命令: ${cmd}")
-                print_usage()
-            }
+        match (cmd) {
+            case "init" => cmd_init(cmd_args)
+            case "status" => cmd_status(cmd_args)
+            case "build" => cmd_build(cmd_args)
+            case "test" => _cmd_test(cmd_args)
+            case "lint" => _cmd_lint(cmd_args)
+            case "cov" => _cmd_cov(cmd_args)
+            case "pre-scan" => _cmd_prescan(cmd_args)
+            case "--help" | "-h" | "help" => print_usage()
+            case _ => print_unknown_cmd(cmd)
         }
     } catch (e: Exception) {
         println("执行失败: ${e.message}")
+    }
+}
+
+func _cmd_test(args: Array<String>) {
+    if (args.size > 0) {
+        let project_dir = args[0]
+        let result = run_cmd("${CJPM_CMD} test", project_dir, 300)
+        if (result.success) {
+            print_status("测试通过", "OK")
+        } else {
+            print_status("测试结果:", "WARN")
+            println(result.stdout)
+        }
+    } else {
+        println("用法: cj-runner test <project_dir>")
+    }
+}
+
+func _cmd_lint(args: Array<String>) {
+    if (args.size > 0) {
+        let project_dir = args[0]
+        let fmt_result = run_cmd("${CJFMT_CMD} -d src/", project_dir, 0)
+        let lint_result = run_cmd("${CJLINT_CMD} -f src/", project_dir, 0)
+        var fmt_icon = "⚠"
+        if (fmt_result.success) { fmt_icon = "✅" }
+        var lint_icon = "⚠"
+        if (lint_result.success) { lint_icon = "✅" }
+        println("cjfmt: " + fmt_icon)
+        println("cjlint: " + lint_icon)
+    } else {
+        println("用法: cj-runner lint <project_dir>")
+    }
+}
+
+func _cmd_cov(args: Array<String>) {
+    if (args.size > 0) {
+        let project_dir = args[0]
+        var cov_dir = "${project_dir}/coverage"
+        if (args.size > 1) {
+            cov_dir = args[1]
+        }
+        let result = run_cmd("${CJCOV_CMD} --html-details -o ${cov_dir}", project_dir, 0)
+        if (result.success) {
+            print_status("覆盖率报告: ${cov_dir}", "OK")
+        } else {
+            print_status("覆盖率生成失败", "WARN")
+        }
+    } else {
+        println("用法: cj-runner cov <project_dir> [cov_dir]")
+    }
+}
+
+func _cmd_prescan(args: Array<String>) {
+    if (args.size > 0) {
+        let project_dir = args[0]
+        println(format_step("预构建风险扫描"))
+        print_status("检查仓颉工具链...", "STEP")
+        if (check_tool(CJC_CMD)) {
+            print_status("仓颉工具链可用", "OK")
+        } else {
+            print_status("仓颉工具链不可用", "ERROR")
+        }
+    } else {
+        println("用法: cj-runner pre-scan <project_dir>")
     }
 }

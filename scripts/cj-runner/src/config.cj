@@ -3,6 +3,8 @@
  * 全局配置常量 — 替代 Python config.py
  */
 
+package cjRunner
+
 // === 工具链命令 ===
 let CJPM_CMD: String = "cjpm"
 let CJC_CMD: String = "cjc"
