@@ -100,7 +100,71 @@ python3 cjc-run.py verify-build m/markdown4cj
 
 ---
 
-## 3. 自检清单
+## 3. 子Agent协作工作流 (v2)
+
+适用于主Agent委派多个子Agent并行编译的场景。
+
+### 流程
+
+```
+主Agent
+  │
+  ├─ Step 1: agent spawn <project> [version]
+  │   └─ 生成子Agent上下文（SKILL铁律 + CangjieSkills动态技能 + G0-G5）
+  │
+  ├─ Step 2: agent dispatch <proj1> [proj2...]
+  │   ├─ 子Agent 1: build → verify → report  ✅
+  │   ├─ 子Agent 2: build → verify → report  ❌ (G5 fail)
+  │   └─ 子Agent N: build → verify → report  ✅
+  │
+  ├─ Step 3: agent collect [task-id...]
+  │   ├─ 汇总 G0-G5 全部结果
+  │   ├─ 生成质量汇总报告表
+  │   └─ 不合格项目自动标记打回
+  │
+  └─ Step 4: 打回重做 (verify-build --rework=N)
+      ├─ 失败 → 注入 notes.md 打回记录
+      ├─ 重跑 build 管线
+      └─ 重试达上限 → HANDOFF 到主Agent裁决
+```
+
+### 子Agent上下文内容
+
+每次 `agent spawn` 生成的上下文包含：
+
+| 内容 | 来源 | 说明 |
+|------|------|------|
+| 6 条铁律 | SKILL.md §1 | R1/R2/R3/R8/R10/R15 |
+| G0-G5 门禁要求 | SKILL.md §4 | 质量检查标准 |
+| CangjieSkills | skills_manager.py | 按项目名+任务类型动态解析 |
+| 构建步骤 | BUILD_STEPS | 11 步管线命令 |
+| 完成协议 | agent_runner.py | 子Agent完成后必须 report |
+
+### 质量检查与打回
+
+```bash
+# 子Agent完成编译后上报结构化结果
+python3 cjc-run.py agent report m/markdown4cj 1.0.0
+
+# 主Agent汇总检查
+python3 cjc-run.py agent collect
+
+# 输出示例:
+#  | 项目           | 版本  | G0 | G1 | G2 | G3 | G4 | G5 | 总评 |
+#  |---------------|------|:--:|:--:|:--:|:--:|:--:|:--:|:----:|
+#  | m/markdown4cj | 1.0.0 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+#  | s/string-utils| 0.1.0 | ✅ | ✅ | ✅ | ⬚ | ✅ | ❌ | ❌ |
+#  ❌ 自动打回: G5功能完备性不达标 (<50%)
+```
+
+打回规则：
+- **G0/G1/G2/G4 fail** → 必须打回
+- **G5 fail (完成率<50%)** → 必须打回
+- **G3 pending** → 不阻塞，标注平台限制
+
+---
+
+## 4. 自检清单
 
 每次提交前，运行：
 
@@ -111,14 +175,24 @@ python3 cjc-run.py workflow-check m/markdown4cj
 输出示例：
 ```
   W1: 源码最新?          ✅
-  W2: 完整构建?          ✅ (10 steps completed)
-  W3: 本地验证?          ✅ (G0-G4 passed)
-  W4: 知识图谱完整?      ⚠️ (7 entries in draft, 0 published)
+  W2: PR 原子性?        ✅ (feat/markdown4cj-1.0.0)
+  W3: 本地验证?          ✅ (G0-G5 passed)
+  W4: 知识图谱完整?      ✅ (274 KV⇔MD 全部配套)
+  W5: 打回协议?          ✅ (无重做记录)
 ```
+
+### W5 打回重做协议检查
+
+`workflow-check` 新增 W5 检查，确保打回流程可追溯：
+
+1. 检查 manifest 中 `rework_count` 与 `rework_history` 一致性
+2. 检查 notes.md 是否包含「打回记录」标记
+3. 检查最近一次质量门禁是否全部通过
+4. 重做后门禁仍不通过 → 上报主Agent裁决
 
 ---
 
-## 4. 常见问题
+## 5. 常见问题
 
 ### Q: 为什么要先 init 注册才能 build？
 A: `cjc-run.py` 需要从注册信息中知道项目的路径、版本号、仓库地址等，  

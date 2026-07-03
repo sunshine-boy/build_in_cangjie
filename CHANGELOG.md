@@ -1,6 +1,30 @@
 # CHANGELOG
 
-## v10.0 (2026-07-03) — 工程平台建成
+## v11.0 (2026-07-03) — 子Agent协作框架 + G5 质量门禁自动化
+
+### 新增
+- **子Agent协作框架 (v2)**: `agent spawn/dispatch/report/collect/status` 五子命令
+  - 主Agent委派子Agent并行编译，子Agent加载SKILL+技能执行
+  - `agent dispatch <proj1> <proj2...>` — 自动分配+执行+汇总
+  - `agent spawn <project>` — 生成含SKILL铁律+技能注入的子Agent上下文
+  - `agent report <project>` — 子Agent上报结构化结果 (G0-G5)
+  - `agent collect [task-id...]` — 主Agent汇总检查，不合格自动打回
+- **G5 功能完备性检查**: 自动扫描 `.cj` 模块数/类/函数/代码行/TODO标记
+  - 完成率 ≥90% + 无 TODO → pass; ≥50% → partial; <50% → fail
+- **`verify-build --rework=N`**: 质量门禁失败自动打回重试，最多N次
+  - 失败自动写入 notes.md「打回记录」，重跑 build 管线
+- **W5 打回重做协议检查**: `workflow-check` 新增 W5
+  - 检查 manifest 中 rework_count、rework_history、notes.md 打回记录
+- **`skills resolve <project>`**: 根据项目名+任务类型动态解析技能
+
+### 变更
+- 测试从 159 → **174 用例** (0 regression)
+- CLI 命令从 23 → **30 个** (含 v2 子命令)
+- `verify-build` 退出码: 全部通过 exit(0)，失败 exit(1)
+- `workflow-check` 从 W1-W4 → **W1-W5**
+- 远程仓库统一为 `atomgit.com`
+
+---
 
 ### 新增
 - **Docker/DevContainer**: Dockerfile + docker-compose + VS Code DevContainer

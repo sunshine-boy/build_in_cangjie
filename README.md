@@ -58,23 +58,23 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                    build_in_cangjie v8.0                          │
+│                    build_in_cangjie v11.0                         │
 ├──────────────────────────────────────────────────────────────────┤
-│  CLI     │ 28 个命令: build/engine/dashboard/metrics/install/... │
+│  CLI     │ 30 个命令: build/engine/agent/spawn/dispatch/collect…│
 │  构建    │ 11 步管线: 注册→补丁→预扫描→编译→测试→Lint→覆盖率    │
 │  知识库  │ 274 条错误模式 (compile/link/platform/dep/toolchain/rt)│
 │  智能    │ engine_v2: TF-IDF + Jaccard 五维评分 + CorpusRAG 兜底  │
 │  平台    │ macOS / Linux / Windows / HarmonyOS 四平台             │
-│  Agent   │ AtomCode + Magic-CLI + ACEHarness 三端集成             │
-│  批量    │ dispatch_v2: ThreadPoolExecutor + 步骤级并行           │
-│  质量    │ G0-G5 六道门禁自动验证                                  │
+│  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入 + 质量汇总      │
+│  批量    │ dispatch/agent dispatch: 并行编译 + 结构化结果          │
+│  质量    │ G0-G5 六道门禁 + 自动打回重做 (--rework=N)            │
 │  补丁    │ 生成→验证→自动应用→回滚                                 │
 │  缓存    │ 构建缓存 + 增量构建 + 源文件级 hash                      │
 │  打包    │ Strip 瘦身 + SHA256 签名 + 平台感知命名                 │
 │  分发    │ cj-pkgs 自托管注册中心 + install 命令                   │
 │  插件    │ @step 装饰器 + plugins/ 动态发现                        │
 │  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘            │
-│  测试    │ pytest: 48 用例 / 7 模块 / 0.3s                        │
+│  测试    │ pytest: 174 用例 / 10 模块 / 0.8s                      │
 │  CI/CD   │ setup.sh + build_and_test.sh + upload.sh               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -321,16 +321,20 @@ build_in_cangjie/
 | `dispatch run <p1> [p2...] --parallel N` | 并行批量构建 |
 | `dispatch status` | 批量构建进度 |
 
-### AI Agent
+### AI Agent (v2 子Agent协作框架)
 
 | 命令 | 说明 |
 |------|------|
-| `agent gen-prompt <proj> <ver>` | 生成 AI Agent 构建提示词 |
-| `agent magic-cli <proj> <ver>` | 生成 Magic-CLI 自然语言触发句 |
-| `agent aceharness <proj> <ver>` | 生成 ACEHarness 工作流步骤 |
+| `agent gen-prompt <proj> <ver>` | 生成 AI Agent 构建提示词 (v1) |
+| `agent gen-dsl <proj> <ver>` | 生成 CangjieMagic Agent DSL (v1) |
+| `agent spawn <proj> [ver]` | **生成子Agent上下文 (含SKILL铁律+技能注入)** |
+| `agent dispatch <p1> [p2...]` | **委派子Agent并行编译并汇总质量** |
+| `agent report <proj> [ver]` | **子Agent上报构建结果 (G0-G5结构化)** |
+| `agent collect [task-id...]` | **主Agent汇总检查，不合格自动打回** |
+| `agent status` | **查看所有子任务状态** |
 | `atomcode context` | 输出 AtomCode Skill 上下文 |
-| `skills sync/list/use/inject` | CangjieSkills 管理 |
-| `workflow-check [project]` | W1-W4 工作流合规检查 |
+| `skills sync/list/use/inject/resolve` | CangjieSkills 管理 + 动态技能解析 |
+| `workflow-check [project]` | W1-W5 工作流合规检查 (含打回协议) |
 | `track <dir> [snapshot\|scan]` | 源码编辑追踪 |
 
 ### 拓扑 / 依赖 / 分发
@@ -377,7 +381,9 @@ Step 10     收尾归档 (补丁生成 + G0-G5 门禁 + 知识缺口检查 + 编
 | G2 | 功能可用 (所有测试通过) | 标注警告 |
 | G3 | 跨平台可移植性 | 标注平台限制 |
 | G4 | 档案完整 (manifest/报告/笔记) | 标注待完善 |
-| **G5** | **知识图谱完整 (新条目质量校验)** | **标注待补充** |
+| **G5** | **功能完备性 (扫描.cj模块/类/函数/TODO)** | **完成率<50% → ❌ 打回重做** |
+
+> `verify-build --rework=N`: 门禁失败时自动注入 notes.md 打回记录、重跑 build 管线、最多重试 N 次
 
 ---
 
@@ -400,6 +406,39 @@ Step 10     收尾归档 (补丁生成 + G0-G5 门禁 + 知识缺口检查 + 编
 sh scripts/setup_wizard.sh
 atomcode -y
 # 标准提示词: 加载 build_in_cangjie SKILL 编译 XXX 项目
+```
+
+### 子Agent协作框架 (v2 新增)
+
+支持主Agent→子Agent委派模式，适用于并行编译多个项目：
+
+```bash
+# 1. 主Agent生成子Agent上下文（含SKILL铁律 + 技能注入）
+python3 cjc-run.py agent spawn m/markdown4cj 1.0.0
+
+# 2. 主Agent委派子Agent并行编译并自动汇总
+python3 cjc-run.py agent dispatch m/markdown4cj s/string-utils-cj
+
+# 3. 子Agent上报结构化结果到 _agent_tasks/
+python3 cjc-run.py agent report m/markdown4cj 1.0.0
+
+# 4. 主Agent汇总检查 G0-G5，不合格自动打回
+python3 cjc-run.py agent collect
+
+# 5. 查看所有子任务状态
+python3 cjc-run.py agent status
+```
+
+典型主Agent→子Agent协作流程：
+```
+主Agent
+  ├─ agent spawn <project>        # 生成上下文（SKILL + G0-G5 + 动态技能）
+  ├─ agent dispatch <p1> <p2>...  # 并行委派编译
+  │   ├─ 子Agent 1: build → verify → report  ✅
+  │   └─ 子Agent 2: build → verify → report  ❌ (G5<50%)
+  ├─ agent collect                 # 汇总检查
+  │   └─ ❌ 自动打回重做 (--rework=3)
+  └─ agent status                  # 查看最终状态
 ```
 
 ### Magic-CLI
@@ -471,19 +510,19 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 | 指标 | 数值 |
 |------|------|
-| Python 模块 | **31 个** |
-| CLI 命令 | **28 个** |
-| 测试用例 | **48 个** (7 文件, 0.3s) |
+| Python 模块 | **33 个** |
+| CLI 命令 | **30 个** (含 v2 子命令) |
+| 测试用例 | **174 个** (10 文件, 0.8s) |
 | 知识图谱条目 | **274 条** (index.tsv) |
 | KV 知识文件 | 274+ 个 |
-| 质量门禁 | **6 道** (G0-G5) |
-| SKILL 铁律 | 12 条 |
+| 质量门禁 | **6 道** (G0-G5, 含自动打回) |
+| SKILL 铁律 | 15 条 |
 | 预扫描规则 | 8 条 |
 | 支持平台 | 4 个 |
 | TPC 库清单 | 113 个 |
 | PORTS_PLAN 移植计划 | **188 个** 库 |
 | 仓颉原生模块 | 7 个 (.cj) |
-| 插件模板 | 1 个 |
+| 插件模板 | 3 个 |
 | 运维文档 | 5 篇 |
 | 构建缓存 | SHA256 + 增量 hash |
 | 打包签名 | Strip + SHA256 |
