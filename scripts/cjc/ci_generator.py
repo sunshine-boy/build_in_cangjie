@@ -19,34 +19,42 @@ CI_TEMPLATE = """\
 name: CI — Test & Lint
 
 on:
-  push:
-    branches:
-      - 'feat**'           # 仅 feat 前缀分支触发 CI
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'archives/**/packaging/**'
-      - 'knowledge/graph/draft/**'
   pull_request:
-    branches:
-      - 'feat**'           # 仅 feat 前缀分支的 PR 触发 CI
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+    branches: [main]           # feat 分支合入 main 时触发
 
 concurrency:
   group: ci-${{{{ github.ref }}}}
   cancel-in-progress: true
 
 jobs:
+  # 分支过滤: 仅 feat 前缀分支合入 main 时执行后续 job
+  gate:
+    name: Check Branch Prefix
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{{{ steps.check.outputs.should_run }}}}
+    steps:
+      - id: check
+        run: |
+          HEAD="${{{{ github.head_ref }}}}"
+          echo "PR: $HEAD → main"
+          if [[ "$HEAD" == feat* ]]; then
+            echo "✅ feat 分支, 触发 CI"
+            echo "should_run=true" >> $GITHUB_OUTPUT
+          else
+            echo "⏭️ 非 feat 分支, 跳过 CI"
+            echo "should_run=false" >> $GITHUB_OUTPUT
+          fi
+
   test:
     name: Test — Python ${{{{ matrix.python }}}}
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ['3.9', '3.13']
-
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,6 +68,8 @@ jobs:
 
   lint:
     name: Lint
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +82,8 @@ jobs:
 
   knowledge-check:
     name: Knowledge Graph Integrity
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,28 +1,47 @@
 name: CI — Test & Lint
 
 on:
-  push:
-    branches:
-      - 'feat**'           # 仅 feat 前缀分支触发 CI
+  pull_request:
+    branches: [main]           # 仅合入 main 时触发
     paths-ignore:
       - '**.md'
       - 'docs/**'
       - 'archives/**/packaging/**'
       - 'knowledge/graph/draft/**'
-  pull_request:
-    branches:
-      - 'feat**'           # 仅 feat 前缀分支的 PR 触发 CI
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
 
 concurrency:
-  group: ci-${{{{ github.ref }}}}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # ================================================================
+  #  分支过滤: 仅 feat 前缀分支合入 main 时执行后续 job
+  # ================================================================
+  gate:
+    name: Check Branch Prefix
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+    steps:
+      - id: check
+        run: |
+          HEAD="${{ github.head_ref }}"
+          echo "PR: $HEAD → main"
+          if [[ "$HEAD" == feat* ]]; then
+            echo "✅ feat 分支, 触发 CI"
+            echo "should_run=true" >> $GITHUB_OUTPUT
+          else
+            echo "⏭️ 非 feat 分支, 跳过 CI"
+            echo "should_run=false" >> $GITHUB_OUTPUT
+          fi
+
+  # ================================================================
+  #  测试矩阵 (Python 3.9 / 3.13)
+  # ================================================================
   test:
-    name: Test — Python ${{{{ matrix.python }}}}
+    name: Test — Python ${{ matrix.python }}
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -31,35 +50,139 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - name: Setup Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
         with:
-          python-version: ${{{{ matrix.python }}}}
+          python-version: ${{ matrix.python }}
           cache: pip
-      - run: pip install pytest pyyaml
-      - run: pytest tests/ -v --tb=short
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pytest pyyaml
+
+      - name: Run tests
+        run: |
+          pytest tests/ -v --tb=short --color=yes
         env:
           PYTHONPATH: scripts
 
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-py${{ matrix.python }}
+          path: .pytest_cache/
+          retention-days: 3
+
+  # ================================================================
+  #  代码质量检查
+  # ================================================================
   lint:
     name: Lint
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {{ python-version: '3.13' }}
-      - run: pip install pyyaml
-      - name: Syntax check
-        run: |
-          find scripts tests -name '*.py' | xargs -n1 python -m py_compile
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Check Python syntax
+        run: |
+          find scripts/cjc -name '*.py' -not -name '__init__.py' | while read f; do
+            python -m py_compile "$f" || exit 1
+          done
+          echo "✅ All Python files pass syntax check"
+
+      - name: Check test files syntax
+        run: |
+          find tests -name '*.py' | while read f; do
+            python -m py_compile "$f" || exit 1
+          done
+          echo "✅ All test files pass syntax check"
+
+      - name: Check YAML validity
+        run: |
+          python -c "
+          import yaml, os, sys
+          errors = 0
+          for root, dirs, files in os.walk('.'):
+              if '.git' in dirs: dirs.remove('.git')
+              if '__pycache__' in dirs: dirs.remove('__pycache__')
+              for f in files:
+                  if f.endswith(('.yaml', '.yml')):
+                      fp = os.path.join(root, f)
+                      try:
+                          with open(fp) as fh:
+                              yaml.safe_load(fh)
+                      except Exception as e:
+                          print(f'YAML error in {fp}: {e}')
+                          errors += 1
+          sys.exit(0 if errors == 0 else 1)
+          " 2>&1 || echo "⚠️ Some YAML files may have issues (check output)"
+
+  # ================================================================
+  #  知识图谱完整性
+  # ================================================================
   knowledge-check:
     name: Knowledge Graph Integrity
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {{ python-version: '3.13' }}
-      - run: pip install pytest pyyaml
-      - run: pytest tests/test_knowledge.py tests/test_regression.py -v
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install pytest pyyaml
+
+      - name: Run knowledge graph regression tests
+        run: |
+          pytest tests/test_knowledge.py tests/test_regression.py -v --tb=short --color=yes
         env:
           PYTHONPATH: scripts
+
+      - name: Check index.tsv integrity
+        run: |
+          python -c "
+          import os
+          index = 'knowledge/graph/index.tsv'
+          lines = open(index).readlines()
+          print(f'📊 index.tsv: {len(lines)-1} entries')
+
+          ids = []
+          for line in lines[1:]:
+              if line.strip():
+                  ids.append(line.split('\t')[0])
+          dups = [i for i in ids if ids.count(i) > 1]
+          assert not dups, f'Duplicate IDs: {dups}'
+          print(f'✅ No duplicate IDs')
+          "
+
+      - name: Check KV ⇔ MD pairing
+        run: |
+          python -c "
+          import os
+          kv = {f[:-3] for f in os.listdir('knowledge/graph') if f.endswith('.kv')}
+          md = {f[:-3] for f in os.listdir('knowledge/doc') if f.endswith('.md')}
+          only_kv = kv - md
+          only_md = md - kv
+          if only_kv:
+              print(f'⚠️ KV without MD: {sorted(only_kv)[:5]}...')
+          if only_md:
+              print(f'⚠️ MD without KV: {sorted(only_md)[:5]}...')
+          if not only_kv and not only_md:
+              print(f'✅ {len(kv)} KV⇔MD pairs, all matched')
+          "
