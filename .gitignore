@@ -41,6 +41,12 @@ htmlcov/
 archives/*/*/*/packaging/
 archives/*/*/*/patches/
 archives/*/*/*/reports/
+
+# ── 子Agent运行时数据 ──
+archives/_agent_tasks/
+archives/_agent_contexts/
+archives/_prompts/
+archives/_agents/
 *.tar.gz
 *.tgz
 

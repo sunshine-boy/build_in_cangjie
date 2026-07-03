@@ -7,7 +7,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
 用法:
   cjc-run.py init <project> <version>            注册新项目
   cjc-run.py status <project>                    查看构建状态
-  cjc-run.py build <project> [version]           完整 10 步构建
+  cjc-run.py build <project> [version]           完整 11 步构建
   cjc-run.py build <project> --resume-from=StepN  从中断点恢复
   cjc-run.py resolve-deps <project>              查看依赖
   cjc-run.py resolve-deps --install <project>     安装缺失依赖
@@ -20,20 +20,27 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py engine "<error>"                    错误匹配
   cjc-run.py graph add --draft                   添加知识图谱草稿
   cjc-run.py graph list                          列出所有知识条目
-  cjc-run.py dispatch plan <proj1> [proj2...]     依赖拓扑排序
-  cjc-run.py verify-build <project>              运行 G0-G4 质量门禁
+  cjc-run.py dispatch plan|run|status <proj...>  批量调度 (Phase 3 并行)
+  cjc-run.py verify-build <project> [--rework=N] 运行 G0-G5 质量门禁 (v2 含打回)
   cjc-run.py install <package> [version]          安装预编译包
   cjc-run.py refresh-patch <project> [version]    补丁管线（--auto/--list/--apply/--check）
-  cjc-run.py corpus sync|search|status             CangjieCorpus RAG 知识源管理
-  cjc-run.py skills sync|list|use|inject           CangjieSkills 技能管理
-  cjc-run.py track <work_dir> [snapshot|scan]      源码编辑追踪
-  cjc-run.py workflow-check [project]              W1-W4 工作流合规检查
-  cjc-run.py summary                               自动生成 SUMMARY.md
-  cjc-run.py metrics [report|anomalies|history]    构建耗时分析与异常检测
-  cjc-run.py dashboard [output_path]               HTML 构建仪表盘
-  cjc-run.py serve [--port=8765] [--poll=5]        实时监控服务 (SSE)
-  cjc-run.py ci-init [--workflow=ci|release]      生成 GitHub Actions 模板
-  cjc-run.py plugin list|info|enable|disable       插件市场管理
+  cjc-run.py corpus sync|search|status            CangjieCorpus RAG 知识源管理
+  cjc-run.py skills sync|list|use|inject|resolve  CangjieSkills 技能管理 (v2 动态解析)
+  cjc-run.py track <work_dir> [snapshot|scan]     源码编辑追踪
+  cjc-run.py workflow-check [project] [--skip-rework] W1-W5 工作流合规检查 (v2 含打回协议)
+  cjc-run.py summary                              自动生成 SUMMARY.md
+  cjc-run.py metrics [report|anomalies|history]   构建耗时分析与异常检测
+  cjc-run.py dashboard [output_path]              HTML 构建仪表盘
+  cjc-run.py serve [--port=8765] [--poll=5]       实时监控服务 (SSE)
+  cjc-run.py ci-init [--workflow=ci|release]     生成 GitHub Actions 模板
+  cjc-run.py plugin list|info|enable|disable      插件市场管理
+
+  === 子Agent 协作框架 (v2) ===
+  cjc-run.py agent spawn <project> [version]     生成子Agent上下文（含SKILL注入+技能解析）
+  cjc-run.py agent dispatch <proj1> [proj2...]   委派子Agent并行编译并汇总
+  cjc-run.py agent report <project> [version]    子Agent结果上报
+  cjc-run.py agent collect [task-id...]          主Agent汇总检查 G0-G5，不合格打回
+  cjc-run.py agent status                        查看所有子任务状态
 """
 
 import sys

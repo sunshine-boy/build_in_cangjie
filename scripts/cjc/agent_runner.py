@@ -1,162 +1,659 @@
 """
-cjc/agent_runner.py - Phase 3: Cangjie Magic AI Agent 集成模块
-=================================================================
+cjc/agent_runner.py — AI Agent 协作框架 (v2)
+==============================================
+v2 新增: 主Agent → 子Agent 委派编译协作框架
 
-功能:
-  - 通过 SKILL.md 契约驱动 AI Agent 自主执行构建
-  - 生成 CangjieMagic 兼容的 @agent DSL 定义代码
-  - 生成 Agent-ready 的 Prompt 模板
-  - 注入 CangjieSkills + CangjieCorpus 上下文
-  - 支持 Magic-CLI 自然语言触发
-  - 支持 ACEHarness 工作流步骤集成
-  - 构建上下文序列化/反序列化 (供 Agent 跨会话恢复)
+工作流:
+  主Agent
+    ├─ agent spawn <project> <version>    # 创建子Agent上下文（含技能注入）
+    ├─ agent dispatch <proj1> <proj2>...  # 并行委派给子Agent
+    ├─ agent report <project> <version>   # 子Agent上报构建结果
+    ├─ agent collect <task-id>...         # 主Agent汇总检查质量
+    └─ agent status                       # 查看所有子任务状态
+
+与 AtomCode 的协作协议:
+  1. 主Agent 调用 `cjc-run.py agent spawn <project>` 生成子Agent上下文
+  2. 子Agent 加载生成的 SKILL 上下文 + CangjieSkills 动态技能
+  3. 子Agent 执行 `cjc-run.py build && verify-build`
+  4. 子Agent 调用 `cjc-run.py agent report` 返回结构化结果
+  5. 主Agent 调用 `cjc-run.py agent collect` 汇总并检查 G0-G5
+  6. 不满足 → 打回重做 (触发 --rework)
 """
 
-import os, sys, json
+import os
+import sys
+import json
+import uuid
 from datetime import datetime
+from collections import OrderedDict
 
 from .config import ARCHIVES_DIR, GRAPH_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text
 
 
-def generate_agent_prompt(project_id, version, task_type="build"):
-    """生成 AI Agent 可用的结构化 Prompt
-    
+# ─── 子Agent 任务状态存储 ─────────────────────────────────────
+
+_TASKS_DIR = os.path.join(ARCHIVES_DIR, "_agent_tasks")
+
+
+def _task_path(task_id):
+    return os.path.join(_TASKS_DIR, f"{task_id}.json")
+
+
+def _ensure_tasks_dir():
+    os.makedirs(_TASKS_DIR, exist_ok=True)
+
+
+def _list_tasks():
+    """列出所有子Agent任务"""
+    if not os.path.isdir(_TASKS_DIR):
+        return []
+    tasks = []
+    for fn in sorted(os.listdir(_TASKS_DIR)):
+        if fn.endswith(".json"):
+            try:
+                data = json.loads(load_text(os.path.join(_TASKS_DIR, fn)))
+                tasks.append(data)
+            except Exception:
+                continue
+    return tasks
+
+
+# ─── 生成子Agent上下文 ────────────────────────────────────────
+
+def generate_subagent_context(project_id, version, task_type="build"):
+    """为子Agent生成编译任务上下文（含 SKILL 注入）
+
+    这是主Agent委派子Agent的核心函数。
+    输出一个包含 SKILL 规则、CangjieSkills 动态技能、项目信息的 JSON 上下文。
+
     Args:
         project_id: 项目标识
         version: 版本号
-        task_type: build / package / verify / finish
-    
+        task_type: build / test / verify / package
+
     Returns:
-        str: 完整的 Agent Prompt (可直接喂给 Cangjie Magic / Magic-CLI)
+        dict: 子Agent上下文（可直接序列化为 JSON 传给子Agent）
     """
-    # 加载上下文
     from .registry import _resolve_project_path
+    from .platform import detect_platform
+
     ver_path = os.path.join(_resolve_project_path(project_id), version)
     manifest_path = os.path.join(ver_path, "manifest.yaml")
-    
+
     manifest = {}
     if os.path.exists(manifest_path):
         manifest = load_yaml(manifest_path)
-    
+
     # 加载 SKILL.md
     skill_path = os.path.join(os.path.dirname(GRAPH_DIR), "SKILL.md")
     skill_content = ""
     if os.path.exists(skill_path):
         with open(skill_path, "r") as f:
-            skill_content = f.read()[:3000]  # 截取前 3000 字符
-    
-    # 加载 CangjieSkills 上下文
-    skills_context = ""
+            skill_content = f.read()
+
+    # 动态解析技能 (v2)
+    resolved_skills = {}
     try:
-        from .skills_manager import get_skills_for_agent
-        skills_context = get_skills_for_agent(task_type)
+        from .skills_manager import resolve_skill_for_task
+        resolved_skills = resolve_skill_for_task(project_id, task_type)
     except ImportError:
         pass
-    
-    # 平台检测
-    import platform as sys_platform
-    current_platform = f"{sys_platform.system()}-{sys_platform.machine()}"
-    
-    prompt_parts = [
-        f"# 任务: {task_type.upper()} — {project_id} v{version}",
-        "",
-        "## 角色",
-        "你是一个专业的仓颉语言构建工程师，负责使用 build_in_cangjie 框架完成自动化构建任务。",
-        "",
-        "## 当前状态",
-        f"- 项目: {project_id}",
-        f"- 版本: {version}",
-        f"- 平台: {current_platform}",
-        f"- 仓颉版本: {manifest.get('cangjie_version', 'v1.0.5')}",
-        f"- 构建状态: {manifest.get('build_status', 'registered')}",
-        f"- 时间: {timestamp()}",
-        "",
-    ]
-    
-    if task_type == "build":
-        prompt_parts += [
-            "## 任务: 完整 10 步构建",
-            "",
-            "请按以下步骤执行:",
-            "1. 检查项目注册状态: `cjc-run.py status {project} {version}`",
-            "2. 执行完整构建: `cjc-run.py build {project} {version}`",
-            "3. 如果失败，使用错误引擎匹配: `cjc-run.py engine \"<error>\"`",
-            "4. 应用匹配方案后，从断点恢复: `cjc-run.py build {project} {version} --resume-from=StepN`",
-            "5. 构建完成后运行质量门禁: `cjc-run.py verify-build {project} {version}`",
-            "6. 收尾归档: `cjc-run.py finish {project} {version} success`",
-            "",
-        ]
-    elif task_type == "package":
-        prompt_parts += [
-            "## 任务: 打包归档",
-            "运行: `cjc-run.py package {project} {version}`",
-            "然后发布到 cj-pkgs 仓库: 使用 `cjc-run.py install` 或 ci/release-manager 上传",
-        ]
-    elif task_type == "verify":
-        prompt_parts += [
-            "## 任务: 质量门禁验证",
-            "运行: `cjc-run.py verify-build {project} {version}`",
-            "检查 G0-G4 所有门禁是否通过",
-        ]
-    
-    prompt_parts += [
-        "",
-        "## 关键规则 (来自 SKILL.md)",
-        "1. 编译失败时先匹配知识图谱，匹配不到再调试",
-        "2. 依赖缺失先查预编译包 (cj-pkgs)，不要立即从头编译",
-        "3. 每踩一个坑必须记录到 notes.md",
-        "4. 发现新错误模式必须添加到知识图谱",
-        "5. 构建中断后使用 --resume-from=StepN 恢复",
-        "",
-        "## 知识图谱参考",
-        f"当前知识库包含 {_get_graph_count()} 条错误模式",
-        "使用 `cjc-run.py engine \"<error>\"` 进行匹配 (含 RAG CangjieCorpus 兜底)",
-        "",
-        "## CangjieCorpus RAG 知识源",
-        "engine 匹配不足时会自动查询 CangjieCorpus 官方文档。",
-        "也可手动搜索: `cjc-run.py corpus search <关键词>`",
-        "",
-        "## 命令速查",
-        "```bash",
-        "cjc-run.py status {project} {version}",
-        "cjc-run.py build {project} {version}",
-        "cjc-run.py build {project} {version} --resume-from=StepN",
-        "cjc-run.py engine \"<error message>\"",
-        "cjc-run.py pre-scan {project}",
-        "cjc-run.py verify-build {project} {version}",
-        "cjc-run.py finish {project} {version} success",
-        "cjc-run.py corpus search <关键词>",
-        "cjc-run.py skills use <技能名>",
-        "cjc-run.py refresh-patch {project} --auto",
-        "cjc-run.py graph add --draft",
-        "```",
-    ]
-    
-    final_prompt = "\n".join(prompt_parts).format(project=project_id, version=version)
-    
-    # 追加 Skills 上下文
-    if skills_context:
-        final_prompt += "\n" + skills_context
-    
-    return final_prompt
+
+    # 平台信息
+    plat = detect_platform()
+
+    # 生成子Agent上下文
+    context = {
+        "task": {
+            "project": project_id,
+            "version": version,
+            "task_type": task_type,
+            "created_at": timestamp(),
+        },
+        "environment": {
+            "platform": plat["name"],
+            "arch": plat["arch"],
+            "cangjie_version": plat.get("cangjie_version", "unknown"),
+        },
+        "manifest": {
+            "build_status": manifest.get("build_status", "registered"),
+            "cangjie_version": manifest.get("cangjie_version", "1.0.5"),
+            "quality_gates": manifest.get("quality_gates", {}),
+        },
+        "skills": {
+            "skill_md": skill_content[:5000],  # SKILL.md 铁律
+            "cangjie_skills": resolved_skills.get("skill_contents", {}),
+            "resolved_skills": resolved_skills.get("resolved_skills", []),
+        },
+        "protocol": {
+            "version": "2.0",
+            "iron_rules": [
+                "R1: 必须通过 cjc-run.py build 执行，禁止手动 cjpm build",
+                "R2: 编译失败时先匹配知识图谱 (cjc-run.py engine)",
+                "R3: 每踩一个坑必须记录到 notes.md",
+                "R8: 所有对外发布的产物必须通过 G0-G5 质量门禁",
+                "R10: 构建中断后使用 --resume-from=StepN 恢复",
+                "R15: 每次提交前必须通过 workflow-check",
+            ],
+            "quality_gates": ["G0", "G1", "G2", "G3", "G4", "G5"],
+            "completion_protocol": "子Agent完成后必须调用 cjc-run.py agent report <project> <version> 上报结果",
+        },
+        "workflow": {
+            "steps": list(BUILD_STEPS.keys()),
+            "build_cmd": f"cjc-run.py build {project_id} {version}",
+            "verify_cmd": f"cjc-run.py verify-build {project_id} {version}",
+            "finish_cmd": f"cjc-run.py finish {project_id} {version} success",
+            "engine_cmd": 'cjc-run.py engine "<error message>"',
+        },
+    }
+
+    return context
 
 
-def generate_cjmagic_agent_dsl(project_id, version):
-    """生成 CangjieMagic 兼容的 @agent DSL 代码
-    
-    产出可直接用于 CangjieMagic 项目中的 Agent 定义代码，
-    将 build_in_cangjie 的 10 步构建封装为 Agent 工具。
-    
-    Args:
-        project_id: 项目标识
-        version: 版本号
-    
+def _format_context_as_prompt(context):
+    """将子Agent上下文格式化为 AtomCode 可用的 Prompt"""
+    task = context["task"]
+    env = context["environment"]
+    manifest = context["manifest"]
+    protocol = context["protocol"]
+    workflow = context["workflow"]
+
+    lines = [
+        f"# 子Agent编译任务 — {task['project']} v{task['version']}",
+        "",
+        f"## 任务信息",
+        f"- 项目: {task['project']}",
+        f"- 版本: {task['version']}",
+        f"- 类型: {task['task_type']}",
+        f"- 创建时间: {task['created_at']}",
+        "",
+        f"## 环境",
+        f"- 平台: {env['platform']} ({env['arch']})",
+        f"- 仓颉版本: {env['cangjie_version']}",
+        f"- 当前状态: {manifest.get('build_status', 'registered')}",
+        "",
+        "## 铁律 (不可违背)",
+    ]
+    for rule in protocol["iron_rules"]:
+        lines.append(f"- **{rule}**")
+    lines += [
+        "",
+        "## 执行步骤",
+        f"1. 构建: `{workflow['build_cmd']}`",
+        f"2. 验证: `{workflow['verify_cmd']}`",
+        f"3. 错误匹配: `{workflow['engine_cmd']}`",
+        f"4. 收尾: `{workflow['finish_cmd']}`",
+        "",
+        "## 完成协议",
+        f"构建完成后，必须执行:",
+        f"  cjc-run.py agent report {task['project']} {task['version']}",
+        "",
+        "## 已注入技能",
+    ]
+    for skill_name in context["skills"].get("resolved_skills", []):
+        lines.append(f"- {skill_name}")
+    if context["skills"].get("cangjie_skills"):
+        for sname, sdata in context["skills"]["cangjie_skills"].items():
+            lines.append(f"  - {sdata.get('title', sname)}")
+    lines += [
+        "",
+        "---",
+        f"*由主Agent于 {timestamp()} 委派*",
+    ]
+    return "\n".join(lines)
+
+
+# ─── 子Agent执行并上报 ────────────────────────────────────────
+
+def execute_and_report(project_id, version, task_type="build"):
+    """子Agent执行编译并上报结果 (异步模式)
+
+    子Agent调用此函数完成工作流:
+      1. 执行 build 管线
+      2. 执行 verify-build (含 G5)
+      3. 生成结构化结果 JSON
+      4. 保存到 _agent_tasks/ 目录供主Agent collect
+
     Returns:
-        str: CangjieMagic @agent DSL 代码
+        dict: 结构化结果
     """
+    _ensure_tasks_dir()
+
+    print(format_step(f"子Agent执行: {project_id} v{version} ({task_type})"))
+
+    # Step 1: 执行构建
+    print_status("[1/3] 执行构建管线...", "STEP")
+    build_success = True
+    build_error = ""
+    try:
+        from .driver import cmd_build
+        cmd_build([project_id, version])
+    except SystemExit as e:
+        build_success = e.code == 0 if e.code is not None else False
+        build_error = f"构建异常退出: code={e.code}"
+    except Exception as e:
+        build_success = False
+        build_error = str(e)
+
+    # Step 2: 执行质量门禁验证 (含 G5)
+    print_status("[2/3] 执行质量门禁...", "STEP")
+    gate_results = {}
+    verify_success = False
+    verify_error = ""
+
+    try:
+        from .verify import run_verify
+        from .registry import _resolve_project_path
+
+        ver_path = os.path.join(_resolve_project_path(project_id), version)
+        manifest_path = os.path.join(ver_path, "manifest.yaml")
+        manifest = load_yaml(manifest_path) if os.path.exists(manifest_path) else {}
+
+        gate_results = run_verify(project_id, version, ver_path, manifest, check_g5=True)
+
+        # 更新 manifest
+        manifest["quality_gates"] = {k: v.get("status") if isinstance(v, dict) else v
+                                      for k, v in gate_results.items()}
+        manifest["quality_gates_detail"] = gate_results
+        manifest["last_verified_at"] = timestamp()
+        if os.path.exists(manifest_path):
+            save_yaml(manifest_path, manifest)
+
+        all_pass = all(
+            isinstance(v, dict) and v.get("status") == "pass"
+            or v == "pass"
+            for v in gate_results.values()
+        )
+        verify_success = all_pass
+
+        if not all_pass:
+            failed = []
+            for gk, gv in gate_results.items():
+                s = gv.get("status") if isinstance(gv, dict) else gv
+                if s != "pass":
+                    failed.append(f"{gk}={s}")
+            verify_error = "; ".join(failed)
+
+    except Exception as e:
+        verify_success = False
+        verify_error = str(e)
+
+    # Step 3: 生成结构化结果
+    print_status("[3/3] 生成结果报告...", "STEP")
+    task_id = f"{project_id.replace('/', '_')}-{version}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+
+    result = {
+        "task_id": task_id,
+        "project": project_id,
+        "version": version,
+        "task_type": task_type,
+        "status": "success" if verify_success else "failed",
+        "build": {
+            "success": build_success,
+            "error": build_error if not build_success else "",
+        },
+        "quality": {
+            "success": verify_success,
+            "error": verify_error if not verify_success else "",
+            "gates": {
+                gk: gv.get("status") if isinstance(gv, dict) else gv
+                for gk, gv in gate_results.items()
+            },
+            "gates_detail": {
+                gk: gv.get("detail", {}) if isinstance(gv, dict) else {}
+                for gk, gv in gate_results.items()
+            },
+        },
+        "rework": {
+            "needed": not verify_success,
+            "rework_cmd": f"cjc-run.py verify-build {project_id} {version} --rework=3" if not verify_success else "",
+        },
+        "timestamp": timestamp(),
+        "agent": "sub-agent",
+    }
+
+    # 保存结果
+    save_text(_task_path(task_id), json.dumps(result, ensure_ascii=False, indent=2))
+
+    print_status(f"子Agent完成: {project_id} v{version}", "OK" if verify_success else "ERROR")
+    print(f"  Task ID: {task_id}")
+    if not verify_success:
+        print(f"  问题: {verify_error}")
+        print(f"  打回: {result['rework']['rework_cmd']}")
+
+    return result
+
+
+# ─── 主Agent汇总 ──────────────────────────────────────────────
+
+def collect_and_check(task_ids=None, auto_rework=True):
+    """主Agent汇总子Agent结果，检查质量，打回不合格项
+
+    Args:
+        task_ids: 要汇总的 task_id 列表 (None = 汇总所有)
+        auto_rework: 是否自动标记打回
+
+    Returns:
+        dict: 汇总报告
+    """
+    _ensure_tasks_dir()
+    tasks = _list_tasks()
+
+    if task_ids:
+        tasks = [t for t in tasks if t.get("task_id") in task_ids]
+
+    if not tasks:
+        print_status("无子Agent任务可汇总", "WARN")
+        return {"status": "empty", "tasks": []}
+
+    print(format_step(f"主Agent汇总: {len(tasks)} 个子Agent结果"))
+    print(f"\n{'─' * 60}")
+
+    # 汇总统计
+    total = len(tasks)
+    passed = sum(1 for t in tasks if t.get("status") == "success")
+    failed = sum(1 for t in tasks if t.get("status") == "failed")
+    rework_needed = sum(1 for t in tasks if t.get("rework", {}).get("needed"))
+
+    print(f"  总计: {total} | ✅ 通过: {passed} | ❌ 失败: {failed} | 🔄 需打回: {rework_needed}")
+    print()
+
+    # 逐项检查
+    summary_lines = ["# 主Agent质量汇总报告", "",
+                     f"**生成时间**: {timestamp()}", "",
+                     f"| 项目 | 版本 | 构建 | G0 | G1 | G2 | G3 | G4 | G5 | 总评 |",
+                     f"|------|------|:----:|:--:|:--:|:--:|:--:|:--:|:--:|:----:|"]
+
+    rework_list = []
+
+    for t in tasks:
+        proj = t.get("project", "?")
+        ver = t.get("version", "?")
+        build_ok = t.get("build", {}).get("success", False)
+        gates = t.get("quality", {}).get("gates", {})
+
+        g0 = gates.get("G0", "?")
+        g1 = gates.get("G1", "?")
+        g2 = gates.get("G2", "?")
+        g3 = gates.get("G3", "?")
+        g4 = gates.get("G4", "?")
+        g5 = gates.get("G5", "?")
+
+        # 图表化
+        status_icon = "✅" if t.get("status") == "success" else "❌"
+
+        summary_lines.append(
+            f"| {proj} | {ver} | {'✅' if build_ok else '❌'} | "
+            f"{'✅' if g0=='pass' else '❌' if g0=='fail' else '⬚'} | "
+            f"{'✅' if g1=='pass' else '❌' if g1=='fail' else '⬚'} | "
+            f"{'✅' if g2=='pass' else '❌' if g2=='fail' else '⬚'} | "
+            f"{'✅' if g3=='pass' else '🟡' if g3=='partial' else '⬚'} | "
+            f"{'✅' if g4=='pass' else '❌' if g4=='fail' else '⬚'} | "
+            f"{'✅' if g5=='pass' else '🟡' if g5=='partial' else '❌' if g5=='fail' else '⏭️'} | "
+            f"{status_icon} |"
+        )
+
+        # 收集需要打回的项目
+        # 规则: G0/G1/G2/G4 任一 fail → 必须打回; G5 fail → 打回; G3 pending 不阻塞
+        rework_reasons = []
+        if not build_ok:
+            rework_reasons.append("构建失败")
+        for gk, raw in [("G0", g0), ("G1", g1), ("G2", g2), ("G4", g4)]:
+            if raw == "fail":
+                rework_reasons.append(f"{gk}未通过")
+        if g5 == "fail":
+            rework_reasons.append("G5功能完备性不达标 (<50%)")
+
+        if rework_reasons:
+            rework_list.append({
+                "project": proj,
+                "version": ver,
+                "reasons": "; ".join(rework_reasons),
+                "task_id": t.get("task_id", ""),
+                "rework_cmd": f"cjc-run.py verify-build {proj} {ver} --rework=3",
+            })
+
+    # 汇总报告
+    summary_lines += ["", "## 需要打回的项目", ""]
+    if rework_list:
+        for r in rework_list:
+            summary_lines.append(f"- ❌ {r['project']} v{r['version']}: {r['reasons']}")
+            summary_lines.append(f"  打回命令: `{r['rework_cmd']}`")
+            summary_lines.append("")
+    else:
+        summary_lines.append("- 所有项目均通过 ✅")
+
+    summary_lines += ["", "---", f"*由主Agent于 {timestamp()} 汇总*"]
+
+    summary_text = "\n".join(summary_lines)
+    print(summary_text)
+
+    # 保存汇总报告
+    summary_path = os.path.join(_TASKS_DIR, f"_collect_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md")
+    save_text(summary_path, summary_text)
+    print(f"\n  汇总报告: {summary_path}")
+
+    # 自动打回标记
+    if auto_rework and rework_list:
+        print(f"\n{'─' * 60}")
+        print(f"  🔄 自动打回 {len(rework_list)} 个不合格项目:")
+        for r in rework_list:
+            print(f"    ❌ {r['project']} v{r['version']}")
+            print(f"       {r['rework_cmd']}")
+
+    return {
+        "status": "completed",
+        "total": total,
+        "passed": passed,
+        "failed": failed,
+        "rework_needed": len(rework_list),
+        "rework_list": rework_list,
+        "summary_path": summary_path,
+    }
+
+
+# ─── CLI 命令 ──────────────────────────────────────────────────
+
+def cmd_agent(args):
+    """CLI 入口: cjc-run.py agent <subcommand> [options]
+
+    v1 子命令 (向后兼容):
+      gen-prompt <project> [version] [task=build]
+      gen-dsl <project> [version]
+      magic-cli <project> [version]
+      aceharness <project> [version]
+
+    v2 子命令 (新增):
+      spawn <project> [version] [task=build]    生成子Agent上下文
+      dispatch <proj1> [proj2...]               委派子Agent并执行
+      report <project> [version]                子Agent结果上报
+      collect [task-id...]                      主Agent汇总检查
+      status                                    查看所有子任务状态
+    """
+    if not args:
+        print("用法:")
+        print("  cjc-run.py agent gen-prompt <project> [version]  生成Prompt (v1)")
+        print("  cjc-run.py agent gen-dsl <project> [version]     生成DSL (v1)")
+        print("  cjc-run.py agent spawn <project> [version]       生成子Agent上下文 (v2)")
+        print("  cjc-run.py agent dispatch <proj1> [proj2...]     委派子Agent并行编译 (v2)")
+        print("  cjc-run.py agent report <project> [version]      子Agent上报结果 (v2)")
+        print("  cjc-run.py agent collect [task-id...]            主Agent汇总检查 (v2)")
+        print("  cjc-run.py agent status                          子任务状态总览 (v2)")
+        sys.exit(1)
+
+    subcmd = args[0]
+    rest = args[1:]
+
+    # ─── v1 向后兼容 ──────────────────────────────────────────
+    if subcmd == "gen-prompt":
+        project_id = rest[0] if rest else ""
+        version = rest[1] if len(rest) > 1 else "latest"
+        task_type = "build"
+        for a in rest[2:]:
+            if a.startswith("task="):
+                task_type = a.split("=", 1)[1]
+        if not project_id:
+            print("请指定项目 ID")
+            sys.exit(1)
+        prompt = _format_context_as_prompt(
+            generate_subagent_context(project_id, version, task_type)
+        )
+        print(prompt)
+        prompt_dir = os.path.join(ARCHIVES_DIR, "_prompts")
+        os.makedirs(prompt_dir, exist_ok=True)
+        prompt_file = os.path.join(prompt_dir, f"{project_id.replace('/', '_')}-{version}.md")
+        save_text(prompt_file, prompt)
+        print(f"\n  Prompt 已保存到: {prompt_file}")
+
+    elif subcmd == "gen-dsl":
+        project_id = rest[0] if rest else ""
+        version = rest[1] if len(rest) > 1 else "latest"
+        if not project_id:
+            print("请指定项目 ID")
+            sys.exit(1)
+        dsl = _gen_dsl(project_id, version)
+        print(dsl)
+        dsl_dir = os.path.join(ARCHIVES_DIR, "_agents")
+        os.makedirs(dsl_dir, exist_ok=True)
+        dsl_file = os.path.join(dsl_dir, f"{project_id.replace('/', '_')}_agent.cj")
+        save_text(dsl_file, dsl)
+        print(f"\n  DSL 已保存到: {dsl_file}")
+
+    elif subcmd == "magic-cli":
+        prompts = _gen_magic_cli_prompt(rest[0] if rest else "", rest[1] if len(rest) > 1 else "latest")
+        print(format_step("Magic-CLI 自然语言触发"))
+        for task, prompt in prompts.items():
+            print(f"\n  [{task}]")
+            print(f"  > {prompt}")
+
+    elif subcmd == "aceharness":
+        project_id = rest[0] if rest else ""
+        version = rest[1] if len(rest) > 1 else "latest"
+        if not project_id:
+            print("请指定项目 ID")
+            sys.exit(1)
+        step = _gen_aceharness_workflow_step(project_id, version)
+        print(format_step("ACEHarness 工作流步骤"))
+        print(json.dumps(step, ensure_ascii=False, indent=2))
+
+    # ─── v2 子Agent委派框架 ──────────────────────────────────
+    elif subcmd == "spawn":
+        project_id = rest[0] if rest else ""
+        version = "latest"
+        task_type = "build"
+        for a in rest[1:]:
+            if a.startswith("task="):
+                task_type = a.split("=", 1)[1]
+            elif not a.startswith("--"):
+                version = a
+        if not project_id:
+            print("用法: cjc-run.py agent spawn <project> [version] [task=build]")
+            sys.exit(1)
+        context = generate_subagent_context(project_id, version, task_type)
+        prompt = _format_context_as_prompt(context)
+
+        print(format_step(f"子Agent上下文: {project_id} v{version}"))
+        print(prompt)
+        print(f"\n{'─' * 60}")
+        print(f"  💡 将以上上下文注入到子Agent系统提示后，子Agent即可独立执行编译")
+
+        # 保存上下文 JSON
+        ctx_dir = os.path.join(ARCHIVES_DIR, "_agent_contexts")
+        os.makedirs(ctx_dir, exist_ok=True)
+        ctx_file = os.path.join(ctx_dir, f"{project_id.replace('/', '_')}-{version}.json")
+        save_text(ctx_file, json.dumps(context, ensure_ascii=False, indent=2))
+        print(f"  📄 上下文 JSON: {ctx_file}")
+
+    elif subcmd == "dispatch":
+        if not rest:
+            print("用法: cjc-run.py agent dispatch <proj1> [proj2...] [version]")
+            sys.exit(1)
+
+        version = "latest"
+        projects = []
+        for a in rest:
+            if a.startswith("version="):
+                version = a.split("=", 1)[1]
+            else:
+                projects.append(a)
+
+        print(format_step(f"主Agent委派: {len(projects)} 个子Agent"))
+
+        results = []
+        for proj in projects:
+            print(f"\n{'─' * 50}")
+            print(f"  🚀 委派子Agent: {proj} v{version}")
+            try:
+                result = execute_and_report(proj, version)
+                results.append(result)
+            except Exception as e:
+                print_status(f"子Agent {proj} 执行异常: {e}", "ERROR")
+                results.append({
+                    "project": proj,
+                    "version": version,
+                    "status": "error",
+                    "error": str(e),
+                })
+
+        # 自动汇总
+        print(f"\n{'=' * 60}")
+        print(f"  所有子Agent执行完毕，自动汇总:")
+        print(f"{'=' * 60}")
+        collect_and_check(auto_rework=True)
+
+    elif subcmd == "report":
+        if not rest:
+            print("用法: cjc-run.py agent report <project> [version]")
+            sys.exit(1)
+        project_id = rest[0]
+        version = rest[1] if len(rest) > 1 else "latest"
+        task_type = "build"
+        for a in rest[2:]:
+            if a.startswith("task="):
+                task_type = a.split("=", 1)[1]
+
+        result = execute_and_report(project_id, version, task_type)
+        print(f"\n  结果已保存到: {_task_path(result['task_id'])}")
+
+    elif subcmd == "collect":
+        task_ids = rest if rest else None
+        report = collect_and_check(task_ids=task_ids, auto_rework=True)
+        if report["status"] == "completed":
+            print(f"\n  汇总完成: {report['passed']}/{report['total']} 通过, "
+                  f"{report['rework_needed']} 个需要打回")
+
+    elif subcmd == "status":
+        tasks = _list_tasks()
+        if not tasks:
+            print_status("无子Agent任务", "INFO")
+            return
+
+        print(format_step(f"子Agent任务状态 ({len(tasks)} 个)"))
+        print(f"\n  {'Task ID':<40} {'项目':<20} {'状态':<10} {'G5':<6} {'时间':<20}")
+        print(f"  {'─'*40} {'─'*20} {'─'*10} {'─'*6} {'─'*20}")
+        for t in sorted(tasks, key=lambda x: x.get("timestamp", ""), reverse=True):
+            tid = t.get("task_id", "?")[:38]
+            proj = t.get("project", "?")
+            status = t.get("status", "?")
+            gates = t.get("quality", {}).get("gates", {})
+            g5 = gates.get("G5", "?")
+            ts = t.get("timestamp", "?")
+            print(f"  {tid:<40} {proj:<20} {status:<10} {g5:<6} {ts:<20}")
+
+        print(f"\n  💡 使用 cjc-run.py agent collect 汇总检查质量")
+
+    else:
+        print(f"未知子命令: {subcmd}")
+        sys.exit(1)
+
+
+# ─── v1 向后兼容辅助函数 ──────────────────────────────────────
+
+def _gen_dsl(project_id, version):
+    """生成 CangjieMagic DSL (v1 向后兼容)"""
     safe_name = project_id.replace("/", "_").replace("-", "_")
-    
+
     dsl_code = f'''import magic.dsl.*
 import magic.prelude.*
 import magic.tool.*
@@ -200,10 +697,10 @@ func pre_scan_project(): String {{
     return cjc_run("pre-scan {project_id}")
 }}
 
-/// 运行 G0-G4 质量门禁
+/// 运行 G0-G5 质量门禁
 @tool
 func verify_project(): String {{
-    return cjc_run("verify-build {project_id}")
+    return cjc_run("verify-build {project_id} {version}")
 }}
 
 /// 收尾归档并生成补丁
@@ -228,18 +725,17 @@ func generate_patches(): String {{
 @agent[
     model: "deepseek:deepseek-chat",
     system: "你是 build_in_cangjie 构建 Agent，负责仓颉项目的自动化编译。"
-            + "严格按照 10 步构建流程执行：注册→依赖解析→预扫描→环境配置→编译→测试→检查→打包→部署→收尾。"
-            + "编译失败时先使用 match_error 工具查询知识图谱，匹配不到再手动调试。"
-            + "构建中断后使用 --resume-from 恢复。",
+            + "严格按照 10 步构建流程执行。"
+            + "编译失败时先使用 match_error 工具查询知识图谱。"
+            + "构建中断后使用 --resume-from 恢复。"
+            + "完成后必须 verify_project 检查 G0-G5 质量门禁。",
     tools: [init_project, build_project, match_error, pre_scan_project,
             verify_project, finish_project, search_docs, generate_patches],
 ]
 class {safe_name}_BuildAgent {{
-    /// 构建进度跟踪
     var current_step: Int64 = 0
     var build_status: String = "idle"
-    
-    /// 启动构建管线
+
     func run() -> String {{
         let result = build_project()
         this.current_step = 10
@@ -251,98 +747,27 @@ class {safe_name}_BuildAgent {{
     return dsl_code
 
 
-def generate_magic_cli_prompt(project_id, version):
-    """生成 Magic-CLI 可用的自然语言触发句"""
-    prompts = {
-        "build": f"加载 build_in_cangjie 的 SKILL.md，然后帮我构建仓颉项目 {project_id} v{version}",
-        "package": f"帮我把 {project_id} v{version} 打包并上传到 cj-pkgs",
-        "verify": f"帮我对 {project_id} v{version} 运行 G0-G4 质量门禁",
-        "batch": f"帮我批量构建这些仓颉项目: {project_id}，使用依赖拓扑排序确定构建顺序",
-    }
-    return prompts
-
-
-def generate_aceharness_workflow_step(project_id, version, step_name="build"):
-    """生成 ACEHarness 工作流步骤定义"""
-    step = {
-        "id": f"cangjie-build-{project_id.replace('/', '-')}",
-        "name": f"构建 {project_id} v{version}",
-        "type": "shell",
-        "command": f"cd build_in_cangjie && python3 cjc-run.py build {project_id} {version}",
-        "timeout": 3600,
-        "retry": 2,
-        "on_failure": "handoff",
-        "handoff": {
-            "message": f"构建 {project_id} v{version} 失败，请检查错误并使用 engine 匹配",
-            "resume_command": f"python3 cjc-run.py build {project_id} {version} --resume-from=StepN",
-        }
-    }
-    return step
-
-
-def _get_graph_count():
-    """获取知识图谱条目数"""
-    try:
-        from .engine import _load_index
-        return len(_load_index())
-    except:
-        return 150
-
-
-def cmd_agent(args):
-    """CLI 入口: cjc-run.py agent [gen-prompt|gen-dsl|magic-cli|aceharness] <project> [version]"""
-    if len(args) < 1:
-        print("用法: cjc-run.py agent gen-prompt <project> [version]")
-        print("      cjc-run.py agent gen-dsl <project> [version]")
-        print("      cjc-run.py agent magic-cli <project> [version]")
-        print("      cjc-run.py agent aceharness <project> [version]")
-        sys.exit(1)
-    
-    subcmd = args[0]
-    project_id = args[1] if len(args) > 1 else ""
-    version = args[2] if len(args) > 2 else "latest"
-    
+def _gen_magic_cli_prompt(project_id, version):
+    """生成 Magic-CLI 自然语言触发 (v1 向后兼容)"""
     if not project_id:
-        print("请指定项目 ID")
-        sys.exit(1)
-    
-    if subcmd == "gen-prompt":
-        print(format_step("生成 Agent Prompt"))
-        prompt = generate_agent_prompt(project_id, version)
-        print(prompt)
-        prompt_dir = os.path.join(ARCHIVES_DIR, "_prompts")
-        os.makedirs(prompt_dir, exist_ok=True)
-        prompt_file = os.path.join(prompt_dir, f"{project_id.replace('/', '_')}-{version}.md")
-        with open(prompt_file, "w") as f:
-            f.write(prompt)
-        print(f"\n  Prompt 已保存到: {prompt_file}")
-    
-    elif subcmd == "gen-dsl":
-        print(format_step("生成 CangjieMagic Agent DSL"))
-        dsl = generate_cjmagic_agent_dsl(project_id, version)
-        print(dsl)
-        dsl_dir = os.path.join(ARCHIVES_DIR, "_agents")
-        os.makedirs(dsl_dir, exist_ok=True)
-        dsl_file = os.path.join(dsl_dir, f"{project_id.replace('/', '_')}_agent.cj")
-        with open(dsl_file, "w") as f:
-            f.write(dsl)
-        print(f"\n  DSL 已保存到: {dsl_file}")
-        print(f"\n  使用方法:")
-        print(f"  1. 将 {dsl_file} 复制到您的 CangjieMagic 项目 src/ 目录")
-        print(f"  2. 在 cjpm.toml 中添加 magic 依赖")
-        print(f"  3. 运行 cjpm run 启动 Agent")
-    
-    elif subcmd == "magic-cli":
-        prompts = generate_magic_cli_prompt(project_id, version)
-        print(format_step("Magic-CLI 自然语言触发"))
-        for task, prompt in prompts.items():
-            print(f"\n  [{task}]")
-            print(f"  > {prompt}")
-    
-    elif subcmd == "aceharness":
-        step = generate_aceharness_workflow_step(project_id, version)
-        print(format_step("ACEHarness 工作流步骤"))
-        print(json.dumps(step, ensure_ascii=False, indent=2))
-    
-    else:
-        print(f"未知子命令: {subcmd}")
+        return {"error": "请指定项目 ID"}
+    return {
+        "build": f"构建 {project_id} v{version}，使用 cjc-run.py build 执行",
+        "verify": f"验证 {project_id} v{version} 是否通过 G0-G5 质量门禁",
+        "fix-and-retry": f"{project_id} v{version} 构建失败，先匹配引擎再断点恢复",
+    }
+
+
+def _gen_aceharness_workflow_step(project_id, version, step_name="build"):
+    """生成 ACEHarness 工作流步骤 (v1 向后兼容)"""
+    return {
+        "name": step_name,
+        "project": project_id,
+        "version": version,
+        "tool": "build_in_cangjie",
+        "commands": [
+            f"cjc-run.py build {project_id} {version}",
+            f"cjc-run.py verify-build {project_id} {version}",
+            f"cjc-run.py finish {project_id} {version} success",
+        ],
+    }
