@@ -421,21 +421,19 @@ python3 cjc-run.py agent aceharness my-project 0.1.0
 ## 双仓库协作
 
 ```
-build_in_cangjie (本仓库)              cj-pkgs (同级仓库)
+build_in_cangjie                         cj-pkgs (独立仓库)
 ═══════════════════════════════        ═══════════════════════════
 编译框架 + 知识库 + Skills + 插件      预编译包分发 + 一键安装 + 移植计划
-cjc-run.py build → package           → cj-pkgs/release-manager upload
-                                     → install 命令: 本地 / AtomGit Releases
+cjc-run.py build → package           → cj-pkgs release-manager upload
+                                     → install 命令: 本地目录 / AtomGit Releases
 ```
 
 ```bash
 # 构建 + 打包 (自动 Strip + SHA256)
 python3 cjc-run.py build my-project 0.1.0
 
-# 发布到 cj-pkgs
-cp archives/x/my-project/0.1.0/packaging/*.tar.gz ../cj-pkgs/packages/
-cp archives/x/my-project/0.1.0/packaging/*.sha256 ../cj-pkgs/packages/
-cd ../cj-pkgs && python3 release-manager upload packages/
+# 发布到 cj-pkgs (独立仓库, 通过 AtomGit Releases 或本地目录)
+python3 cjc-run.py install my-project --source=atomgit
 
 # 用户安装 (自动 SHA256 校验)
 python3 cjc-run.py install my-project

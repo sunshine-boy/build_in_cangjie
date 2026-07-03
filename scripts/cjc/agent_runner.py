@@ -91,7 +91,7 @@ def generate_agent_prompt(project_id, version, task_type="build"):
         prompt_parts += [
             "## 任务: 打包归档",
             "运行: `cjc-run.py package {project} {version}`",
-            "然后上传到 cj-pkgs (同级项目): `cd ../cj-pkgs && python3 release-manager upload packages/`",
+            "然后发布到 cj-pkgs 仓库: 使用 `cjc-run.py install` 或 ci/release-manager 上传",
         ]
     elif task_type == "verify":
         prompt_parts += [

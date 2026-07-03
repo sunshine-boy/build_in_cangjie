@@ -21,7 +21,7 @@ from .utils import print_status, format_step, run_cmd, timestamp
 
 # 下载源优先级
 _DOWNLOAD_SOURCES = {
-    "local": "本地 cj-pkgs 同级目录",
+    "local": "本地 CANGJIE_PACKAGES_DIR 或 cj-pkgs/packages/",
     "atomgit": "AtomGit Releases (atomgit.com/CodexBai/cj-pkgs)",
 }
 
@@ -48,9 +48,17 @@ def _detect_arch():
 
 
 def _find_local_pkgs():
-    """查找本地 cj-pkgs 同级目录"""
-    build_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    local = os.path.join(build_root, "..", "cj-pkgs")
+    """查找本地预编译包目录
+    优先级: CANGJIE_PACKAGES_DIR 环境变量 > cj-pkgs/packages/ 当前项目内
+    """
+    # 1. 环境变量指定
+    env_dir = os.environ.get("CANGJIE_PACKAGES_DIR")
+    if env_dir and os.path.isdir(env_dir):
+        return env_dir
+
+    # 2. 项目内 cj-pkgs/packages/
+    from .config import PROJECT_ROOT
+    local = os.path.join(PROJECT_ROOT, "..", "cj-pkgs", "packages")
     if os.path.isdir(local):
         return local
     return None
