@@ -54,6 +54,18 @@ def _validate_entry(eid, kv_path, md_path):
     # 检查 MD 文件
     if not os.path.exists(md_path):
         issues.append("MD 文档缺失")
+    else:
+        md_content = load_text(md_path)
+        # 检测未填写的 FIXME 模板占位
+        fixme_count = md_content.count("<!-- FIXME:")
+        if fixme_count > 0:
+            issues.append(f"MD 含 {fixme_count} 个 FIXME 待补全标记")
+    
+    # 可选字段 — 建议补全但不阻塞
+    optional = ["error_pattern", "verification"]
+    for field in optional:
+        if field not in kv or not kv.get(field):
+            issues.append(f"建议补全可选字段: {field}")
     
     # ID 一致性
     if kv.get("id") != eid:

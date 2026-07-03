@@ -81,20 +81,41 @@ def _cmd_graph_list():
 def _cmd_graph_add(args):
     """添加知识图谱草稿"""
     draft = "--draft" in args
+    quick = "--quick" in args
     
     draft_dir = os.path.join(GRAPH_DIR, "draft")
     os.makedirs(draft_dir, exist_ok=True)
     
-    print(format_step("添加知识图谱草稿"))
-    print("  请提供以下信息:")
+    print(format_step("添加知识图谱" + ("草稿" if draft else "条目")))
     
-    entry_id = input("  错误 ID (如 C030): ").strip()
-    title = input("  标题: ").strip()
-    category = input("  类别 (compile/link/platform/dependency/toolchain/runtime): ").strip()
-    severity = input("  严重度 (error/warning): ").strip()
-    keywords = input("  匹配关键词 (逗号分隔): ").strip()
-    root_cause = input("  根因分析: ").strip()
-    solution = input("  解决方案: ").strip()
+    if quick:
+        from datetime import datetime
+        entry_id = input("  错误 ID (如 C030): ").strip()
+        title = input("  标题: ").strip()
+        category = input("  类别 (compile/link/platform/dependency/toolchain/runtime): ").strip()
+        severity = input("  严重度 (error/warning): ").strip()
+        keywords = input("  匹配关键词 (逗号分隔): ").strip()
+        root_cause = input("  根因分析: ").strip()
+        solution = input("  解决方案: ").strip()
+        error_pattern = ""
+        verification = ""
+    else:
+        print("  请提供以下信息:\n")
+        entry_id = input("  错误 ID (如 C030): ").strip()
+        title = input("  标题: ").strip()
+        category = input("  类别 (compile/link/platform/dependency/toolchain/runtime): ").strip()
+        severity = input("  严重度 (error/warning): ").strip()
+        keywords = input("  匹配关键词 (逗号分隔): ").strip()
+        print("\n  — 错误特征 (编译输出 / 堆栈 / 平台信息) —")
+        print("  (可选, 留空则生成模板)")
+        error_pattern = input("  > ").strip()
+        print("\n  — 根因分析 —")
+        root_cause = input("  > ").strip()
+        print("\n  — 解决方案 —")
+        solution = input("  > ").strip()
+        print("\n  — 验证步骤 (可选, 留空则生成模板) —")
+        print("  (如: cjpm build --clean / 确认 xx 宏已定义)")
+        verification = input("  > ").strip()
     
     # 保存 KV
     kv_path = os.path.join(draft_dir, f"{entry_id}.kv") if draft else os.path.join(GRAPH_DIR, f"{entry_id}.kv")
@@ -106,27 +127,55 @@ def _cmd_graph_add(args):
         "match_keywords": keywords,
         "root_cause": root_cause,
         "solution": solution,
+        "error_pattern": error_pattern or "",
+        "verification": verification or "",
     }
     save_yaml(kv_path, kv_data)
     
     # 保存 MD
     doc_path = os.path.join(draft_dir, f"{entry_id}.md") if draft else os.path.join(DOC_DIR, f"{entry_id}.md")
+    
+    error_section = (
+        f"## 错误特征\n\n```\n<!-- FIXME: 粘贴编译错误输出 / 堆栈跟踪 -->\n{error_pattern if error_pattern else '<!-- 示例: cjc: error: unresolved reference to std.Collection -->'}\n```\n"
+        if error_pattern or not quick
+        else "## 错误特征\n\n<!-- FIXME: 粘贴编译错误输出 / 堆栈跟踪 -->\n"
+    )
+    
+    verify_section = (
+        f"## 验证\n\n<!-- FIXME: 补充验证步骤 -->\n{verification if verification else '<!-- 示例: 1. 执行 cjpm build --clean  2. 确认编译通过 -->'}\n"
+        if verification or not quick
+        else "## 验证\n\n<!-- FIXME: 补充验证步骤 -->\n"
+    )
+    
     md_content = f"""# {entry_id}: {title}
 
-## 错误特征
-（待补充）
-
+{error_section}
 ## 根因分析
 {root_cause}
 
 ## 解决方案
 {solution}
 
-## 验证
-（待补充）
+{verify_section}
 """
     save_text(doc_path, md_content)
     
-    print_status(f"条目已保存: {kv_path}", "OK")
+    # 统计填充率
+    filled = sum(1 for v in [error_pattern, verification] if v)
+    total = 2
+    print(f"\n  {'✅' if filled == total else '⚠️'} 条目已保存: {kv_path}")
+    print(f"  📄 MD 文档: {doc_path}")
+    print(f"  📊 填充率: {filled}/{total} 可选字段已填写")
+    
+    if filled < total:
+        missing = []
+        if not error_pattern:
+            missing.append("错误特征")
+        if not verification:
+            missing.append("验证步骤")
+        print(f"  ⚠️ 待补全: {', '.join(missing)}")
+        print(f"     搜索 'FIXME' 找到模板占位标记")
+    
     if draft:
-        print("  草稿已进入 knowledge/graph/draft/，请提交 PR 审核")
+        print(f"\n  草稿已保存到 knowledge/graph/draft/")
+        print(f"  完善后使用: cjc-run.py graph promote {entry_id}.kv [正式ID]")
