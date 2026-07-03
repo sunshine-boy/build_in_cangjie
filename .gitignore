@@ -30,12 +30,28 @@ Desktop.ini
 *.sublime-project
 *.sublime-workspace
 
-# ── 构建产物 (由 10 步管线生成, archives/{first_letter}/{lib}/{version}/) ──
+# ── 测试 ──
+.pytest_cache/
+.coverage
+*.coverage.*
+coverage.xml
+htmlcov/
+
+# ── 构建产物 ──
 archives/*/*/*/packaging/
 archives/*/*/*/patches/
 archives/*/*/*/reports/
 *.tar.gz
 *.tgz
+
+# ── 构建缓存与上下文 ──
+archives/.build-cache/
+archives/.incremental/
+.build-contexts/
+
+# ── 仪表盘与日志 ──
+archives/dashboard.html
+*.jsonl
 
 # ── 日志 ──
 *.log
@@ -46,12 +62,6 @@ logs/
 *.bak
 tmp/
 temp/
-
-# ── 覆盖率 ──
-htmlcov/
-.coverage
-*.coverage.*
-coverage.xml
 
 # ── 预编译包本地缓存 ──
 prebuilt_cache/
