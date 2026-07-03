@@ -1,0 +1,7 @@
+# Docker
+Dockerfile
+docker-compose.yml
+.devcontainer/
+
+# Docker 构建缓存
+*.tar

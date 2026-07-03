@@ -1,0 +1,68 @@
+# ============================================================
+#  Docker Compose — build_in_cangjie
+# ============================================================
+#
+#  启动: docker compose up -d
+#  进入: docker compose exec dev bash
+#  测试: docker compose exec dev python3 -m pytest tests/ -v
+#  停止: docker compose down
+#
+# ============================================================
+
+version: "3.9"
+
+services:
+  dev:
+    build: .
+    image: build-in-cangjie:latest
+    container_name: build-in-cangjie-dev
+    hostname: cangjie-dev
+
+    # 工作目录挂载 (源码实时同步)
+    volumes:
+      - .:/workspace:cached
+      # 仓颉 SDK (需要先在宿主机下载)
+      - ${CANGJIE_SDK_PATH:-~/.cangjie/sdk}:/opt/cangjie:ro
+
+    environment:
+      CANGJIE_HOME: /opt/cangjie
+      PYTHONPATH: /workspace/scripts
+      CJC_JSON_LOG: "0"
+
+    # 保持容器运行 (workaround: tail -f /dev/null)
+    stdin_open: true
+    tty: true
+    command: sleep infinity
+
+    # 网络
+    network_mode: bridge
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+        reservations:
+          memory: 1g
+
+  # ================================================================
+  #  CI 运行器 (一次性执行, 执行后退出)
+  # ================================================================
+  ci:
+    build: .
+    image: build-in-cangjie:latest
+    container_name: build-in-cangjie-ci
+    hostname: cangjie-ci
+
+    volumes:
+      - .:/workspace:cached
+      - ${CANGJIE_SDK_PATH:-~/.cangjie/sdk}:/opt/cangjie:ro
+
+    environment:
+      CANGJIE_HOME: /opt/cangjie
+      PYTHONPATH: /workspace/scripts
+      CI: "true"
+
+    command: verify
+    profiles:
+      - ci
