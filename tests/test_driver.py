@@ -1,0 +1,132 @@
+"""tests/test_driver.py — 驱动引擎测试"""
+import os
+import sys
+import pytest
+
+# 测试模块独立，不实际执行 cjpm build
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
+
+
+class TestStepRegistration:
+    """步骤注册表测试"""
+    
+    def test_builtin_steps_registered(self):
+        """内置步骤已注册"""
+        from cjc.driver import _STEP_HANDLERS
+        for step in ["Step1", "Step2", "Step2.5", "Step3", "Step4", "Step5",
+                     "Step6", "Step7", "Step8", "Step9", "Step10"]:
+            assert step in _STEP_HANDLERS, f"{step} should be registered"
+    
+    def test_step_handlers_are_callable(self):
+        """所有步骤处理器可调用"""
+        from cjc.driver import _STEP_HANDLERS
+        for key, handler in _STEP_HANDLERS.items():
+            assert callable(handler), f"{key} handler should be callable"
+    
+    def test_parallel_groups_valid(self):
+        """并行组中的步骤已注册"""
+        from cjc.driver import _PARALLEL_GROUPS, _STEP_HANDLERS
+        for group_name, group_keys in _PARALLEL_GROUPS.items():
+            for key in group_keys:
+                assert key in _STEP_HANDLERS, f"{key} in {group_name} should be registered"
+
+
+class TestCacheFunctions:
+    """缓存函数测试"""
+    
+    def test_compute_src_hash_empty(self):
+        """空目录返回None"""
+        from cjc.driver import _compute_src_hash
+        result = _compute_src_hash("/nonexistent/path")
+        assert result is None
+    
+    def test_compute_src_hash_files(self, tmp_path):
+        """有文件时返回有效hash"""
+        from cjc.driver import _compute_src_hash
+        # 创建测试文件
+        src = tmp_path / "test.cj"
+        src.write_text("func main() {}")
+        toml = tmp_path / "cjpm.toml"
+        toml.write_text('[package]\nname="test"')
+        
+        result = _compute_src_hash(str(tmp_path))
+        assert result is not None
+        assert len(result) == 64  # SHA256
+    
+    def test_hash_deterministic(self, tmp_path):
+        """相同内容产生相同hash"""
+        from cjc.driver import _compute_src_hash
+        src = tmp_path / "test.cj"
+        src.write_text("let x = 1")
+        
+        h1 = _compute_src_hash(str(tmp_path))
+        h2 = _compute_src_hash(str(tmp_path))
+        assert h1 == h2
+    
+    def test_hash_different_content(self, tmp_path):
+        """不同内容产生不同hash"""
+        from cjc.driver import _compute_src_hash
+        src1 = tmp_path / "a.cj"
+        src1.write_text("let a = 1")
+        
+        h1 = _compute_src_hash(str(tmp_path))
+        
+        # 修改文件
+        src2 = tmp_path / "b.cj"
+        src2.write_text("let b = 2")
+        
+        h2 = _compute_src_hash(str(tmp_path))
+        assert h1 != h2
+
+
+class TestIncrementalBuild:
+    """增量构建测试"""
+    
+    def test_step_incremental_hash(self, tmp_path):
+        """步骤增量hash"""
+        from cjc.driver import _step_incremental_hash
+        
+        # 创建源码
+        src = tmp_path / "test.cj"
+        src.write_text("func main() {}")
+        
+        h, cache = _step_incremental_hash("Step4", str(tmp_path), "test/p", "1.0")
+        assert h is not None
+        assert len(h) == 64
+    
+    def test_incremental_detection(self, tmp_path):
+        """增量检测"""
+        import hashlib
+        from cjc.driver import (
+            _check_step_incremental, _save_step_incremental
+        )
+        
+        # 使用唯一project ID避免与其他测试冲突
+        pid = f"test-{hashlib.md5(str(tmp_path).encode()).hexdigest()[:8]}"
+        
+        src = tmp_path / "test.cj"
+        src.write_text("let x = 1")
+        
+        # 首次检查: 无缓存
+        assert not _check_step_incremental("Step4", str(tmp_path), pid, "1.0")
+        
+        # 保存缓存
+        _save_step_incremental("Step4", str(tmp_path), pid, "1.0")
+        
+        # 二次检查: 有缓存且未变更
+        assert _check_step_incremental("Step4", str(tmp_path), pid, "1.0")
+        
+        # 修改文件后: 缓存失效
+        src.write_text("let x = 2")
+        assert not _check_step_incremental("Step4", str(tmp_path), pid, "1.0")
+
+
+class TestPluginDiscovery:
+    """插件系统测试"""
+    
+    def test_discover_no_plugins(self):
+        """无plugins目录时正常返回"""
+        from cjc.driver import _discover_plugins
+        # 项目中没有实际插件文件 (__init__.py不算)
+        result = _discover_plugins()
+        assert result is None or result == 0

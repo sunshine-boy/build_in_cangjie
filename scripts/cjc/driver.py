@@ -31,7 +31,7 @@ import tempfile
 import tarfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR
+from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR, PROJECT_ROOT
 from .config import CJPM_CMD, CJC_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
 from .utils import (format_step, print_status, print_handoff, timestamp, log_json,
                     save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text)
