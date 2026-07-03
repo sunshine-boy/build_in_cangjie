@@ -108,7 +108,7 @@ def _extract_context(error_msg):
     # 检测编译阶段
     if any(kw in error_msg.lower() for kw in ['linker', 'ld returned', 'undefined symbol']):
         ctx["stage"] = "link"
-    elif any(kw in error_msg.lower() for kw in ['runtime', 'NullPointer', 'IndexOutOf']):
+    elif any(kw in error_msg.lower() for kw in ['runtime', 'nullpointer', 'indexoutof']):
         ctx["stage"] = "runtime"
     elif any(kw in error_msg.lower() for kw in ['test failed', 'assertion']):
         ctx["stage"] = "test"
