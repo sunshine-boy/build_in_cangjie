@@ -4,6 +4,7 @@ cjc/utils.py - 通用工具函数 (含结构化日志)
 
 import os
 import sys
+import shlex
 import json
 import yaml
 import subprocess
@@ -69,11 +70,10 @@ def load_text(path):
 
 
 def run_cmd(cmd, cwd=None, timeout=None, capture=True):
-    """执行命令并返回结果"""
+    """执行命令并返回结果 (无 shell=True, 使用 shlex.split 防注入)"""
     try:
         result = subprocess.run(
-            cmd,
-            shell=True,
+            shlex.split(cmd) if isinstance(cmd, str) else cmd,
             cwd=cwd,
             capture_output=capture,
             text=True,
