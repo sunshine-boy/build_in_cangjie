@@ -5,9 +5,9 @@
 # 能够通过 cjc-run.py 命令行自主完成仓颉项目构建。
 
 name: build_in_cangjie
-version: "1.0.0"
-description: "仓颉语言 AI 智能化编译与移植框架。10步构建管线 + 150条错误知识图谱 + 五阶段错误引擎 + 多平台编译适配。"
-author: "Cangjie-SIG"
+version: "10.0.0"
+description: "仓颉语言 AI 智能化编译与移植框架。11步构建管线 + 274条错误知识图谱 + engine v2五维评分 + G0-G5质量门禁 + 多平台编译适配 (macOS/Linux/Windows/HarmonyOS)。"
+author: "CodexBai & allincoding"
 license: "MIT"
 
 # Skill 入口文件
@@ -18,7 +18,7 @@ entry:
 tools:
   - name: build
     command: "python3 cjc-run.py build"
-    description: "完整 10 步仓颉构建管线"
+    description: "完整 11 步仓颉构建管线 (含补丁应用 + 增量构建 + 步骤并行)"
     args: "<project_id> [version] [--resume-from=StepN]"
     
   - name: init
@@ -43,7 +43,7 @@ tools:
     
   - name: verify
     command: "python3 cjc-run.py verify-build"
-    description: "G0-G4 质量门禁验证"
+    description: "G0-G5 质量门禁验证 (含打回重做循环)"
     args: "<project_id> [version]"
     
   - name: finish
@@ -69,23 +69,33 @@ tools:
   - name: dispatch
     command: "python3 cjc-run.py dispatch"
     description: "批量并行构建调度"
-    args: "plan|run|status <proj1> [proj2...] [--parallel N]"
+    args: "plan|run|status|tasklist <proj1> [proj2...] [--parallel N] [--verify] [--max-retries N] [--report]"
+    
+  - name: plugin
+    command: "python3 cjc-run.py plugin"
+    description: "插件市场管理 (list/info/enable/disable)"
+    args: "list|info|enable|disable [<plugin_name>]"
+    
+  - name: ci_init
+    command: "python3 cjc-run.py ci-init"
+    description: "生成 GitHub Actions CI/CD 模板"
+    args: "[--workflow=ci|release|all] [--output=<dir>]"
 
 # 知识图谱 (AtomCode 上下文增强)
 knowledge:
-  graph_count: 150
+  graph_count: 274
   categories:
-    - compile (54)
+    - compile (174)
     - link (15)
     - platform (21)
     - dependency (16)
-    - toolchain (16)
+    - toolchain (19)
     - runtime (28)
 
 # 环境要求
 requirements:
-  python: ">=3.12"
-  cangjie: ">=1.0.0"
+  python: ">=3.9"
+  cangjie: ">=1.0.5 LTS"
   dependencies:
     - "pyyaml"
 
