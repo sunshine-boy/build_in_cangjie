@@ -30,103 +30,23 @@ from collections import OrderedDict
 from .config import ARCHIVES_DIR, GRAPH_DIR, BUILD_STEPS
 from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text, log_json
 
+# ─── P3-3: 从 agent_task 导入任务管理与分区函数 ─────────
+# 保持向后兼容: agent_runner._list_tasks 等仍可导入
+from .agent_task import (
+    _TASKS_DIR,
+    _task_path,
+    _ensure_tasks_dir,
+    _list_tasks,
+    _agent_task_summary,
+    PARTITIONS,
+    PARTITION_NAMES,
+    _get_partition,
+    _partition_tasks,
+    _list_projects_by_partition,
+)
 
-# ─── 子Agent 任务状态存储 ─────────────────────────────────────
-
-_TASKS_DIR = os.path.join(ARCHIVES_DIR, "_agent_tasks")
-
-
-def _task_path(task_id):
-    return os.path.join(_TASKS_DIR, f"{task_id}.json")
-
-
-def _ensure_tasks_dir():
-    os.makedirs(_TASKS_DIR, exist_ok=True)
-
-
-def _list_tasks():
-    """列出所有子Agent任务"""
-    if not os.path.isdir(_TASKS_DIR):
-        return []
-    tasks = []
-    for fn in sorted(os.listdir(_TASKS_DIR)):
-        if fn.endswith(".json"):
-            try:
-                data = json.loads(load_text(os.path.join(_TASKS_DIR, fn)))
-                tasks.append(data)
-            except Exception:
-                continue
-    return tasks
-
-
-def _agent_task_summary():
-    """收集所有子Agent任务的汇总信息, 供 dashboard/CLI 使用
-
-    返回:
-        dict: {
-            "total": int,
-            "by_status": {"success": N, "failed": N, ...},
-            "by_project": {project_id: status},
-            "gates_passed": {gate: pass_count},
-            "nodes": [{"id", "project", "status", "gates", ...}, ...],
-            "last_dispatch": timestamp or None,
-        }
-    """
-    tasks = _list_tasks()
-    if not tasks:
-        return {
-            "total": 0, "by_status": {}, "by_project": {},
-            "gates_passed": {}, "nodes": [], "last_dispatch": None,
-        }
-
-    from collections import Counter
-    by_status = Counter()
-    by_project = {}
-    gates_passed = Counter()
-    gates_total = Counter()
-    nodes = []
-    latest_ts = ""
-
-    for t in tasks:
-        status = t.get("status", "unknown")
-        by_status[status] += 1
-
-        proj = t.get("project", "?")
-        ver = t.get("version", "?")
-        ts = t.get("timestamp", "")
-        by_project[f"{proj} v{ver}"] = status
-        if ts > latest_ts:
-            latest_ts = ts
-
-        gates = t.get("quality", {}).get("gates", {})
-        for gk, gv in gates.items():
-            gates_total[gk] += 1
-            if gv == "pass":
-                gates_passed[gk] += 1
-
-        # 构建强化的节点信息
-        node = {
-            "id": t.get("task_id", "")[:16],
-            "project": proj,
-            "version": ver,
-            "status": status,
-            "build_ok": t.get("build", {}).get("success", False),
-            "gates": gates,
-            "rework_needed": t.get("rework", {}).get("needed", False),
-            "timestamp": ts,
-        }
-        nodes.append(node)
-
-    return {
-        "total": len(tasks),
-        "by_status": dict(by_status),
-        "by_project": by_project,
-        "gates_passed": dict(gates_passed),
-        "gates_total": dict(gates_total),
-        "nodes": nodes,
-        "last_dispatch": latest_ts or None,
-    }
-
+# 路由到 agent_topology (G1 拆分)
+from .agent_topology import _show_agent_topology
 
 # ─── 生成子Agent上下文 ────────────────────────────────────────
 
@@ -761,57 +681,7 @@ def cmd_agent(args):
 
 
 # ─── B4 多主Agent 协调 ─────────────────────────────────────
-
-# 分区定义: 按项目首字母分组
-PARTITIONS = {
-    "a-m": (lambda p: p[:1].lower() <= 'm'),
-    "n-z": (lambda p: p[:1].lower() > 'm'),
-}
-PARTITION_NAMES = ["a-m", "n-z"]
-
-
-def _get_partition(project_id):
-    """返回项目所属的分区名 (a-m / n-z)"""
-    name = project_id.split("/")[-1]
-    for pname, predicate in PARTITIONS.items():
-        if predicate(name):
-            return pname
-    return "a-m"  # 默认
-
-
-def _partition_tasks(tasks):
-    """将任务按分区分组
-    
-    返回: {"a-m": [tasks], "n-z": [tasks]}
-    """
-    result = {p: [] for p in PARTITION_NAMES}
-    for t in tasks:
-        proj = t.get("project", "")
-        pname = _get_partition(proj)
-        result.setdefault(pname, []).append(t)
-    return result
-
-
-def _list_projects_by_partition(partition=None):
-    """列出给定分区的所有注册项目
-    
-    遍历 archives/ 目录, 按首字母筛选。
-    """
-    if not os.path.isdir(ARCHIVES_DIR):
-        return []
-
-    projects = []
-    for ns in sorted(os.listdir(ARCHIVES_DIR)):
-        ns_path = os.path.join(ARCHIVES_DIR, ns)
-        if not os.path.isdir(ns_path) or ns.startswith(".") or ns == "standard":
-            continue
-        for proj in sorted(os.listdir(ns_path)):
-            if os.path.isdir(os.path.join(ns_path, proj)):
-                if partition is None or _get_partition(proj) == partition:
-                    projects.append(f"{ns}/{proj}")
-
-    return projects
-
+# 常量与函数定义已移至 agent_task.py (P3-3 拆分)
 
 def _super_collect(auto_rework=True):
     """超级汇总: 跨所有分区的汇总报告
@@ -909,101 +779,6 @@ def _super_collect(auto_rework=True):
         "rework_list": all_rework_list,
         "partitions": {p: len(partitioned.get(p, [])) for p in PARTITION_NAMES},
     }
-
-
-# ─── B1 子Agent 拓扑视图 ────────────────────────────────────
-
-def _show_agent_topology():
-    """显示子Agent 拓扑树形视图 (主Agent → 子Agent)"""
-    summary = _agent_task_summary()
-    total = summary["total"]
-
-    if total == 0:
-        print_status("无子Agent任务, 拓扑为空", "INFO")
-        print("  使用 cjc-run.py agent dispatch <proj1> [proj2...] 启动")
-        return
-
-    print(format_step(f"子Agent 拓扑视图 ({total} 个节点)"))
-
-    # 显示汇总仪表盘
-    by_status = summary["by_status"]
-    n_ok = by_status.get("success", 0)
-    n_fail = by_status.get("failed", 0)
-    n_total = sum(by_status.values())
-    pct = n_ok / max(n_total, 1) * 100
-
-    print(f"\n  {'═' * 60}")
-    print(f"  📊 汇总  通过: {n_ok}/{n_total} ({pct:.0f}%)  失败: {n_fail}")
-    if summary["last_dispatch"]:
-        print(f"           最近调度: {summary['last_dispatch'][:16] if summary['last_dispatch'] else 'N/A'}")
-    print(f"  {'═' * 60}")
-
-    # 门禁通过率
-    gates_p = summary["gates_passed"]
-    gates_t = summary["gates_total"]
-    if gates_t:
-        print()
-        print(f"  🛡️  门禁通过率:")
-        for gk in ["G0", "G1", "G2", "G3", "G4", "G5"]:
-            p = gates_p.get(gk, 0)
-            t = gates_t.get(gk, 1)
-            bar = "█" * max(1, int(p / max(t, 1) * 20)) + "░" * (20 - max(1, int(p / max(t, 1) * 20)))
-            print(f"     {gk:<4} {bar}  {p}/{t}")
-
-    # 树形拓扑
-    print()
-    print(f"  🌳 Agent 拓扑树:")
-    nodes = summary["nodes"]
-
-    if nodes:
-        # 按时间分组 (同一天调度的视为一个会话)
-        sessions = {}
-        for n in nodes:
-            day = n.get("timestamp", "?")[:10]
-            sessions.setdefault(day, []).append(n)
-
-        for day_idx, (day, day_nodes) in enumerate(sorted(sessions.items(), reverse=True)[:3]):
-            # 主Agent 节点 (每个会话一个)
-            if day_idx == 0:
-                label = f"会话 {day}"
-            else:
-                label = f"会话 {day} (历史)"
-
-            print(f"\n     📋 {label}")
-            for ni, n in enumerate(day_nodes):
-                # 子Agent 节点
-                proj = f"{n['project']} v{n['version']}"
-                status = n["status"]
-                build_ok = n.get("build_ok", False)
-                g5 = n.get("gates", {}).get("G5", "?")
-                rework = " 🔄" if n.get("rework_needed") else ""
-
-                # 状态图标
-                if status == "success":
-                    icon = "✅"
-                elif status == "failed":
-                    icon = "❌"
-                elif status == "running":
-                    icon = "🔄"
-                else:
-                    icon = "⬚"
-
-                g5_icon = {"pass": "🟢", "fail": "🔴", "partial": "🟡", "pending": "⏳"}.get(g5, "⬚")
-
-                # 树形连线 (按列对齐)
-                branch = "  │  " if ni < len(day_nodes) - 1 else "     "
-                connector = "  ├─ " if ni < len(day_nodes) - 1 else "  └─ "
-
-                print(f"     {connector}┌─ {icon} {proj}")
-                print(f"     {branch}├─ 状态: {status}{rework}")
-                print(f"     {branch}├─ 构建: {'✅ 成功' if build_ok else '❌ 失败'}")
-                print(f"     {branch}└─ G5: {g5_icon} {g5}")
-
-    # 说明
-    print()
-    print(f"  {'─' * 60}")
-    print(f"  💡 使用 cjc-run.py agent dispatch 启动新会话")
-    print(f"  💡 使用 cjc-run.py agent collect 汇总当前会话")
 
 
 # ─── v1 向后兼容辅助函数 ──────────────────────────────────────

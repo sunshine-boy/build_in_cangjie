@@ -345,12 +345,71 @@ def cmd_metrics_prediction(args):
             print(f"    {s:<10} {d:>6.0f}s  {pct:>4.0f}%  {bar}")
 
 
+# ================================================================
+#  F3 并行效率报告 — Step5/6/7 并行组加速比
+# ================================================================
+
+def parallel_efficiency_report(project_id=None, limit=20):
+    """计算 Step5/6/7 并行组的实际加速比和效率
+
+    返回:
+        dict: {"analyzed_builds": N, "avg_speedup": 2.1, ...}
+    """
+    records = _load_history(project_id, limit=limit)
+    precs = []
+    for r in records:
+        steps = r.get("steps", {})
+        if "Step5" in steps and "Step6" in steps and "Step7" in steps:
+            serial = steps["Step5"] + steps["Step6"] + steps["Step7"]
+            par = max(steps["Step5"], steps["Step6"], steps["Step7"])
+            if par > 0:
+                precs.append(dict(
+                    project=r.get("project", "?"), version=r.get("version", "?"),
+                    Step5=steps["Step5"], Step6=steps["Step6"], Step7=steps["Step7"],
+                    serial=round(serial, 1), parallel=round(par, 1),
+                    speedup=round(serial / par, 2), time_saved=round(serial - par, 1),
+                ))
+    if not precs:
+        return {"analyzed_builds": 0}
+    n, avg_spd = len(precs), sum(r["speedup"] for r in precs) / len(precs)
+    return dict(
+        analyzed_builds=n,
+        avg_speedup=round(avg_spd, 2),
+        avg_efficiency=round(avg_spd / 3, 2),
+        avg_serial=round(sum(r["serial"] for r in precs) / n, 1),
+        avg_parallel=round(sum(r["parallel"] for r in precs) / n, 1),
+        avg_time_saved=round(sum(r["time_saved"] for r in precs) / n, 1),
+        latest=precs[-1], records=precs[-5:],
+    )
+
+
+def cmd_metrics_parallel(args):
+    """CLI: cjc-run.py metrics parallel [project]"""
+    pid = args[0] if args else None
+    r = parallel_efficiency_report(pid)
+    if r["analyzed_builds"] == 0:
+        print_status("无并行构建数据 (需要 Step5/6/7 都执行过的构建)", "WARN")
+        return
+    print(f"\n  ⚡ 并行效率 (基于 {r['analyzed_builds']} 次构建)")
+    print(f"  {'─' * 50}")
+    print(f"  理论串行: {r['avg_serial']:.0f}s → 实际并行: {r['avg_parallel']:.0f}s")
+    print(f"  加速比:   {r['avg_speedup']:.2f}x (理想 3.00x)  效率: {r['avg_efficiency']*100:.0f}%")
+    print(f"  平均节省: {r['avg_time_saved']:.0f}s/构建")
+    if r.get("latest"):
+        l = r["latest"]
+        bar = "█" * max(1, int(l["speedup"] / 3 * 20))
+        print(f"\n  最近: {l['project']} v{l['version']}  {bar} {l['speedup']:.2f}x")
+        print(f"    S5={l['Step5']:.1f}s S6={l['Step6']:.1f}s S7={l['Step7']:.1f}s")
+
+
 def cmd_metrics(args):
-    """CLI 入口: cjc-run.py metrics [report|anomalies|history|predict]"""
+    """CLI 入口: cjc-run.py metrics [report|anomalies|history|predict|parallel]"""
     subcmd = args[0] if args else "report"
     project_id = args[1] if len(args) > 1 else None
     if subcmd == "predict":
         cmd_metrics_prediction(args[1:] if len(args) > 1 else [])
+    elif subcmd == "parallel":
+        cmd_metrics_parallel(args[1:] if len(args) > 1 else [])
     elif subcmd == "anomalies" or subcmd == "check":
         anomalies = detect_anomalies(project_id)
         if not anomalies:

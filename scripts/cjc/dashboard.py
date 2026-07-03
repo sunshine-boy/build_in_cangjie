@@ -256,6 +256,73 @@ def _build_kg_growth_html(growth_data):
 </div>"""
 
 
+# ================================================================
+#  F1 流水线 Gantt 图 — 最近构建步骤耗时
+# ================================================================
+
+_STEP_ORDER = ["Step1", "Step2", "Step2.5", "Step3", "Step4",
+               "Step5", "Step6", "Step7", "Step8", "Step9", "Step10"]
+_STEP_COLORS = {
+    "Step1": "#58a6ff", "Step2": "#3fb950", "Step2.5": "#d29922",
+    "Step3": "#f0883e", "Step4": "#f85149", "Step5": "#bc8cff",
+    "Step6": "#79c0ff", "Step7": "#ffa657", "Step8": "#56d364",
+    "Step9": "#e3b341", "Step10": "#778899",
+}
+
+
+def _load_build_gantt_data():
+    """加载最近一次构建的步骤耗时, 用于 Gantt 图"""
+    metrics_path = os.path.join(BUILD_CONTEXT_DIR, "metrics", "build_history.jsonl")
+    if not os.path.exists(metrics_path):
+        return None
+    last = None
+    with open(metrics_path) as f:
+        for line in f:
+            try:
+                r = json.loads(line.strip())
+                if r.get("steps"):
+                    last = r
+            except Exception:
+                continue
+    if not last:
+        return None
+    steps_data = [{"name": sk, "duration": last["steps"][sk]}
+                  for sk in _STEP_ORDER if sk in last.get("steps", {})]
+    return {
+        "project": last.get("project", "?"),
+        "version": last.get("version", "?"),
+        "steps": steps_data,
+        "total": last.get("total_duration", 0),
+        "timestamp": last.get("timestamp", "")[:19],
+    }
+
+
+def _build_gantt_html(gantt_data):
+    """生成流水线 Gantt 图 HTML"""
+    if not gantt_data or not gantt_data.get("steps"):
+        return '<div class="card" style="margin-bottom:16px;"><h3>🏗 流水线 Gantt</h3><p style="color:#8b949e;">暂无构建数据</p></div>'
+    max_dur = max(s["duration"] for s in gantt_data["steps"]) or 1
+    rows = ""
+    for s in gantt_data["steps"]:
+        pct = s["duration"] / max_dur * 100
+        color = _STEP_COLORS.get(s["name"], "#58a6ff")
+        name_short = s["name"].replace("Step", "S")
+        rows += f"""
+    <div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px;">
+      <div style="width:40px;color:#8b949e;text-align:right;">{name_short}</div>
+      <div style="flex:1;height:18px;background:#1c2129;border-radius:3px;overflow:hidden;">
+        <div style="height:100%;width:{pct:.0f}%;background:{color};border-radius:3px;" title="{s['name']}: {s['duration']}s"></div>
+      </div>
+      <div style="width:50px;color:#c9d1d9;">{s['duration']:.1f}s</div>
+    </div>"""
+    return f"""
+<div class="card" style="margin-bottom:16px;">
+  <h3 style="margin-bottom:4px;">🏗 流水线 Gantt — {gantt_data['project']} v{gantt_data['version']}</h3>
+  <div style="font-size:11px;color:#8b949e;margin-bottom:8px;">最近: {gantt_data['timestamp']} | 总耗时: {gantt_data['total']:.0f}s</div>
+  {rows}
+</div>"""
+
+
 def _get_project_status(project_id, proj_path):
     """获取项目构建状态"""
     statuses = []
@@ -327,6 +394,9 @@ def generate_dashboard():
     error_dist = _load_error_distribution()
     kg_growth = _load_kg_growth_data()
     
+    # F1 流水线 Gantt
+    gantt_data = _load_build_gantt_data()
+    
     # 生成 HTML
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -384,6 +454,8 @@ tr:hover {{ background:#1c2129; }}
     <div class="detail">成功 {status_counts.get('success', 0)} / 总计 {sum(status_counts.values())}</div>
   </div>
 </div>
+
+""" + _build_gantt_html(gantt_data) + f"""
 
 <!-- A3 知识图谱健康度量 -->
 <h2 style="color:#58a6ff; font-size:18px; margin-bottom:12px;">📊 知识图谱健康度量</h2>
@@ -526,7 +598,7 @@ def _build_agent_topology_html(topology):
         pct = p / max(t, 1) * 100
         gates_items.append((gk, p, t, pct))
 
-    if any(t > 0 for _, t in gates_items):
+    if any(t > 0 for _, _, t, _ in gates_items):
         rows = "\n".join(
             f'<tr><td>{gk}</td><td>{p}/{t}</td><td><div class="progress-bar"><div class="progress-fill" style="width:{pct:.0f}%;background:#58a6ff;"></div></div></td></tr>'
             for gk, p, t, pct in gates_items if t > 0

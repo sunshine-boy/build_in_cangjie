@@ -44,6 +44,17 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   === C4 文件级增量构建 (v12) ===
   cjc-run.py incremental check|save|report|graph <project>  文件级增量: 仅重编变更及受影响编译单元
 
+  === F2 构建失败根因分类 (v12) ===
+  cjc-run.py root-cause <project> [version]    分析构建失败根因
+  cjc-run.py root-cause analyze <step> "<err>"  直接分析错误
+
+  === F6 一键回滚 (v12) ===
+  cjc-run.py rollback <project> [version] [--list]  回滚到上次构建前状态
+
+  === F4 AI 自动修复 (v12) ===
+  cjc-run.py auto-fix "<error>" [--context=<file>]  AI 生成编译错误修复建议
+  cjc-run.py auto-fix --status                      查看 LLM 配置状态
+
   === D2 TPC 移植自动化 (v12) ===
   cjc-run.py port analyze|scaffold|plan|list   Java/Kotlin → Cangjie 移植脚手架
 
@@ -125,13 +136,19 @@ COMMANDS = {
     "ci-init":        ("cjc.ci_generator",    "cmd_ci_init"),
     "plugin":         ("cjc.plugin_manager",  "cmd_plugin"),
     # C1 远程构建缓存
-    "cache":          ("cjc.cache",           "cmd_cache"),
+    "cache":          ("cjc.remote_cache",     "cmd_cache"),
     # C4 文件级增量构建
-    "incremental":    ("cjc.cache",           "cmd_incremental"),
+    "incremental":    ("cjc.incremental_cache","cmd_incremental"),
     # D2 TPC 移植自动化
     "port":           ("cjc.port",            "cmd_port"),
     # E4 构建溯源
     "trace":          ("cjc.trace",           "cmd_trace"),
+    # F2 根因分类器
+    "root-cause":     ("cjc.root_cause",      "cmd_root_cause"),
+    # F6 一键回滚
+    "rollback":       ("cjc.rollback",        "cmd_rollback"),
+    # F4 AI 自动修复
+    "auto-fix":       ("cjc.auto_fix",        "cmd_auto_fix"),
     # A2 自动学习闭环
     "auto-learn":     ("cjc.auto_learn",      "cmd_auto_learn"),
     # A3 知识图谱健康度量

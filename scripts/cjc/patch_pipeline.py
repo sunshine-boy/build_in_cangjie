@@ -367,6 +367,110 @@ def list_patches(project_path, version):
     return index["patches"]
 
 
+# ─── F5 补丁冲突检测 ──────────────────────────────────────
+
+def detect_patch_conflicts(project_path, version):
+    """检测补丁间是否存在文件冲突
+
+    解析每个 .patch 文件中的 diff 头, 提取被修改的源文件路径。
+    检测同一文件被多个补丁修改的情况。
+
+    返回:
+        dict: {
+            "conflicts": [{"file": "src/main.cj", "patches": [1, 3], "patch_names": [...]}, ...],
+            "all_files": {"patch_001": ["src/a.cj"], "patch_002": ["src/b.cj"]},
+            "total_patches": 3,
+            "conflict_count": 1,
+            "has_conflicts": True,
+        }
+    """
+    import re
+    patches_dir = _get_patches_dir(project_path, version)
+    index = _load_patch_index(patches_dir)
+    patches = index.get("patches", [])
+
+    if not patches:
+        return {"total_patches": 0, "conflicts": [], "conflict_count": 0,
+                "has_conflicts": False, "all_files": {}}
+
+    # 解析每个补丁中被修改的文件
+    all_files = {}
+    for p in patches:
+        num = p["number"]
+        fname = p["filename"]
+        fpath = os.path.join(patches_dir, fname)
+        files_in_patch = []
+        if os.path.exists(fpath):
+            try:
+                content = open(fpath, 'r', encoding='utf-8').read()
+                # diff 格式: --- a/path/file  +++ b/path/file
+                for m in re.finditer(r'^\+\+\+\s+b?/(.+)$', content, re.MULTILINE):
+                    files_in_patch.append(m.group(1).strip())
+            except Exception:
+                pass
+        key = f"patch_{num:03d}"
+        all_files[key] = files_in_patch
+
+    # 检测冲突: 同一文件被多个补丁修改
+    file_patches = {}
+    for key, files in all_files.items():
+        for f in files:
+            file_patches.setdefault(f, []).append(key)
+
+    conflicts = []
+    for fpath, patch_keys in sorted(file_patches.items()):
+        if len(patch_keys) > 1:
+            patch_numbers = [int(k.split("_")[1]) for k in patch_keys]
+            patch_names = []
+            for p in patches:
+                if p["number"] in patch_numbers:
+                    patch_names.append(f"#{p['number']:03d} {p.get('description', '')[:30]}")
+            conflicts.append({
+                "file": fpath,
+                "patches": sorted(patch_numbers),
+                "patch_names": patch_names,
+            })
+
+    return {
+        "total_patches": len(patches),
+        "conflicts": conflicts,
+        "conflict_count": len(conflicts),
+        "has_conflicts": len(conflicts) > 0,
+        "all_files": all_files,
+    }
+
+
+def cmd_patch_conflicts(args):
+    """CLI: cjc-run.py refresh-patch --conflicts <project> [version]"""
+    if not args:
+        print("用法: cjc-run.py refresh-patch --conflicts <project> [version]")
+        return
+
+    project_id = args[0]
+    version = args[1] if len(args) > 1 else "latest"
+    project_path = _resolve_project_path(project_id)
+
+    result = detect_patch_conflicts(project_path, version)
+
+    print(format_step("补丁冲突检测"))
+    print(f"  项目: {project_id} v{version}")
+    print(f"  总补丁: {result['total_patches']}")
+
+    if not result["has_conflicts"]:
+        print_status("无冲突发现 ✅", "OK")
+        return
+
+    print_status(f"发现 {result['conflict_count']} 个冲突文件", "WARN")
+    print()
+    for c in result["conflicts"]:
+        print(f"  ⚠️  {c['file']}")
+        for pn in c["patch_names"]:
+            print(f"     {pn}")
+        print()
+
+    return result
+
+
 # ============================================================
 #  CLI 入口
 # ============================================================
@@ -379,16 +483,18 @@ def cmd_refresh_patch(args):
       cjc-run.py refresh-patch <project> <version> --list       列出补丁
       cjc-run.py refresh-patch <project> <version> --apply      应用补丁到源码
       cjc-run.py refresh-patch <project> <version> --check      检查补丁状态
+      cjc-run.py refresh-patch <project> <version> --conflicts  检测补丁冲突 (F5)
       cjc-run.py refresh-patch <project> <version> --desc=...   指定补丁描述（与 --auto 同用）
     """
     if not args:
-        print("用法: cjc-run.py refresh-patch <project> [version] [--auto|--list|--apply|--check]")
+        print("用法: cjc-run.py refresh-patch <project> [version] [--auto|--list|--apply|--check|--conflicts]")
         print("")
         print("命令:")
         print("  cjc-run.py refresh-patch <project> <version> --auto         自动生成补丁")
         print("  cjc-run.py refresh-patch <project> <version> --list         列出补丁")
         print("  cjc-run.py refresh-patch <project> <version> --apply        应用补丁到源码")
         print("  cjc-run.py refresh-patch <project> <version> --check        检查补丁状态")
+        print("  cjc-run.py refresh-patch <project> <version> --conflicts    检测补丁冲突 (F5)")
         print("  cjc-run.py refresh-patch <project> <version> --desc=...     指定补丁描述")
         sys.exit(1)
     

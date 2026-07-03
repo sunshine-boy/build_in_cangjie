@@ -46,6 +46,8 @@ htmlcov/
 archives/*/*/*/packaging/
 archives/*/*/*/patches/
 archives/*/*/*/reports/
+archives/_batch_reports/
+*.jsonl
 
 # ── 子Agent运行时数据 ──
 archives/_agent_tasks/

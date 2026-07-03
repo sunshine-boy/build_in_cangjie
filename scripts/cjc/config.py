@@ -33,6 +33,10 @@ DEFAULT_PREFIX = os.path.expanduser("~/.cangjie/local")
 TEST_PREFIX = os.path.join(PROJECT_ROOT, ".staging")
 BUILD_CONTEXT_DIR = os.path.join(PROJECT_ROOT, ".build-contexts")
 
+# === 缓存目录 (P3-5: 从 cache.py 移入以避免循环导入) ===
+CACHE_DIR = os.path.join(ARCHIVES_DIR, ".build-cache")
+INCREMENTAL_DIR = os.path.join(ARCHIVES_DIR, ".incremental")
+
 # === 仓颉工具链 ===
 CJPM_CMD = "cjpm"
 CJC_CMD = "cjc"
