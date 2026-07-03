@@ -19,22 +19,11 @@ public class MarkdownAdapter {
 
 // 适配器条目
 public class AdapterEntry {
-    public var type: String
+    public var entryType: String
     public var layoutId: Int64
     
-    public init(type: String, layoutId: Int64) {
-        this.type = type
-        this.layoutId = layoutId
-    }
-}
-
-// SimpleEntry — 移植自 SimpleEntry.java
-public class SimpleEntry {
-    public var nodeType: String
-    public var layoutId: Int64
-    
-    public init(nodeType: String, layoutId: Int64) {
-        this.nodeType = nodeType
+    public init(entryType: String, layoutId: Int64) {
+        this.entryType = entryType
         this.layoutId = layoutId
     }
 }

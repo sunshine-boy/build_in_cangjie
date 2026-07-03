@@ -1,7 +1,6 @@
 package markdown4cj_html
 
-import markdown4cj_core.{MarkdownPlugin, AbstractMarkdownPlugin, MarkdownVisitor, SpannableBuilder, StyleType}
-import markdown4cj_parser.parser.{AstNode, NodeType}
+import markdown4cj_core.{AbstractMarkdownPlugin}
 import std.collection.ArrayList
 
 // HtmlPlugin — 移植自 HtmlPlugin.java
@@ -17,16 +16,42 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
         processHtmlTags(text)
     }
     
+    func toRuneList(s: String): ArrayList<Rune> {
+        let list = ArrayList<Rune>()
+        for (r in s.runes()) { list.add(r) }
+        list
+    }
+    
+    func runesToString(runes: ArrayList<Rune>, start: Int64, end: Int64): String {
+        var result = ""
+        for (i in start..end) { result = result + String(runes[i]) }
+        result
+    }
+    
+    func toLower(s: String): String {
+        var result = ""
+        for (r in s.runes()) {
+            if (r >= r"A" && r <= r"Z") {
+                let code = match (r as Int64) { case Some(v) => v; case None => 0 }
+                result = result + String(Rune(code + 32))
+            } else {
+                result = result + String(r)
+            }
+        }
+        result
+    }
+    
     func processHtmlTags(text: String): String {
+        let runes = toRuneList(text)
         var result = ""
         var i: Int64 = 0
-        while (i < text.size) {
-            if (text[i] == r'<' && i + 1 < text.size) {
+        while (i < runes.size) {
+            if (runes[i] == r'<' && i + 1 < runes.size) {
                 var end = i + 1
-                while (end < text.size && text[end] != r'>') { end++ }
-                if (end < text.size) {
-                    let tag = text.substring(i + 1, end)
-                    let tagLower = tag.toLowerCase()
+                while (end < runes.size && runes[end] != r'>') { end++ }
+                if (end < runes.size) {
+                    let tag = runesToString(runes, i + 1, end)
+                    let tagLower = toLower(tag)
                     // 支持的块级标签
                     if (tagLower == "hr" || tagLower == "/hr") {
                         result = result + "\n---\n"
@@ -44,28 +69,31 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
                         result = result + "`"
                     } else if (tagLower.startsWith("a ")) {
                         // 提取 href
-                        let hrefStart = tagLower.indexOf("href=\"")
-                        if (hrefStart >= 0) {
-                            let urlStart = hrefStart + 6
-                            let urlEnd = tagLower.indexOf("\"", urlStart)
-                            if (urlEnd > urlStart) {
-                                let url = tag.substring(urlStart, urlEnd)
-                                result = result + "[" + url + "]"
-                            }
+                        let hrefStr = "href=\""
+                        match (tagLower.indexOf(hrefStr)) {
+                            case Some(hrefStart) =>
+                                let urlStart = hrefStart + hrefStr.size
+                                match (tagLower.indexOf("\"", urlStart)) {
+                                    case Some(urlEnd) =>
+                                        if (urlEnd > urlStart) {
+                                            let url = runesToString(toRuneList(tag), urlStart, urlEnd)
+                                            result = result + "[" + url + "]"
+                                        }
+                                    case None => ()
+                                }
+                            case None => ()
                         }
                     } else if (tagLower == "/a") {
                     } else if (tagLower == "p" || tagLower == "/p") {
                         result = result + "\n"
-                    } else {
-                        // 未知标签: 保留原始内容
                     }
                     i = end + 1
                 } else {
-                    result = result + runeToString(text, i)
+                    result = result + String(runes[i])
                     i++
                 }
             } else {
-                result = result + runeToString(text, i)
+                result = result + String(runes[i])
                 i++
             }
         }

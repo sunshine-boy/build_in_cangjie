@@ -48,7 +48,8 @@ func testFullMarkdown(): Unit {
     // 1. Markdown 解析测试
     println("--- 1. Markdown 解析 ---")
     let parser = MarkdownParser()
-    let md = """# Markdown4cj 功能演示
+    let md = """
+# Markdown4cj 功能演示
 
 这是一个**加粗**和*斜体*的段落。
 
@@ -81,7 +82,6 @@ def hello():
     // 2. 渲染引擎测试
     println("--- 2. 渲染引擎 ---")
     let engine = MarkdownEngine()
-    engine.usePlugin(CorePlugin())
     engine.build()
     let result = engine.toMarkdown(md)
     println("  渲染结果文本:")
@@ -112,7 +112,7 @@ def hello():
     
     // 5. HTML 处理测试
     println("--- 5. HTML 处理 ---")
-    let htmlPlugin = HtmlPlugin(inlineCss: false)
+    let htmlPlugin = HtmlPlugin(false)
     let htmlMd = htmlPlugin.processMarkdown("这是<strong>加粗</strong>和<em>斜体</em>文本<br>换行")
     println("  输入: 这是<strong>加粗</strong>和<em>斜体</em>文本<br>换行")
     println("  输出: " + htmlMd)
@@ -128,7 +128,7 @@ def hello():
     
     // 7. 语法高亮
     println("--- 7. 语法高亮 ---")
-    let syntaxPlugin = SyntaxHighlightPlugin(theme: DEFAULT_THEME)
+    let syntaxPlugin = SyntaxHighlightPlugin(DEFAULT_THEME)
     println("  支持语言数: 20+ 种")
     println("  关键字颜色: " + DEFAULT_THEME.keywordColor)
     println("")

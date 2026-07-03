@@ -1,7 +1,6 @@
 package markdown4cj_syntax
 
-import markdown4cj_core.{MarkdownPlugin, AbstractMarkdownPlugin, SyntaxHighlighter}
-import std.collection.ArrayList
+import markdown4cj_core.{AbstractMarkdownPlugin, ConfigurationBuilder, SyntaxHighlighter}
 
 // SyntaxHighlightPlugin — 移植自 SyntaxHighlightPlugin.java
 public class SyntaxHighlightPlugin <: AbstractMarkdownPlugin {
@@ -65,9 +64,23 @@ public class Prism4jLanguages {
                          "javascript", "json", "kotlin", "latex", "makefile",
                          "markdown", "python", "rust", "sql", "swift", "typescript",
                          "yaml", "xml", "bash", "shell", "diff", "git"]
+        let langLower = toLower(lang)
         for (l in supported) {
-            if (l == lang.toLowerCase()) { return true }
+            if (l == langLower) { return true }
         }
         false
     }
+}
+
+func toLower(s: String): String {
+    var result = ""
+    for (r in s.runes()) {
+        if (r >= r"A" && r <= r"Z") {
+            let code = match (r as Int64) { case Some(v) => v; case None => 0 }
+            result = result + String(Rune(code + 32))
+        } else {
+            result = result + String(r)
+        }
+    }
+    result
 }

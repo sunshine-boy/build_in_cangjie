@@ -1,7 +1,6 @@
 package markdown4cj_ext_latex
 
-import markdown4cj_core.{MarkdownPlugin, AbstractMarkdownPlugin, MarkdownVisitor, SpannableBuilder}
-import markdown4cj_parser.parser.{AstNode, NodeType}
+import markdown4cj_core.{AbstractMarkdownPlugin, ParserBuilder, VisitorBuilder}
 
 // JLatexMathPlugin — 移植自 JLatexMathPlugin.java
 // LaTeX 数学公式渲染支持
@@ -14,7 +13,6 @@ public class LatexMathPlugin <: AbstractMarkdownPlugin {
         this.blockBackgroundColor = "#F5F5F5"
         this.inlineColor = "#333333"
         this.fontSize = 16
-        super.`init`()
     }
     
     public override func configureParser(builder: ParserBuilder): Unit {
