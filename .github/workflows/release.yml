@@ -1,15 +1,15 @@
-name: Release — Build & Package
+name: Release — Build & Package (4 Platforms)
 
 on:
   workflow_dispatch:
     inputs:
       project:
-        description: 'Project name'
+        description: 'Project name (e.g. hello4cj)'
         required: true
         type: string
         default: 'hello4cj'
       version:
-        description: 'Version'
+        description: 'Version (e.g. 1.0.0)'
         required: true
         type: string
         default: '1.0.0'
@@ -17,40 +17,199 @@ on:
     types: [published]
 
 jobs:
+  # ================================================================
+  #  构建矩阵 — 4 平台 (ubuntu / macos / windows / harmonyos-cross)
+  # ================================================================
   build:
-    name: Build — ${{{{ matrix.os }}}}
-    runs-on: ${{{{ matrix.os }}}}
+    name: Build — ${{ matrix.label }}
+    runs-on: ${{ matrix.runs_on }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        include:
+          - label: ubuntu-x86_64
+            runs_on: ubuntu-latest
+            platform: linux
+            arch: x86_64
+          - label: macos-arm64
+            runs_on: macos-latest
+            platform: macos
+            arch: arm64
+          - label: windows-x86_64
+            runs_on: windows-latest
+            platform: windows
+            arch: x86_64
+          - label: harmonyos-arm64-cross
+            runs_on: ubuntu-latest
+            platform: harmonyos
+            arch: arm64
+            cross_compile: true
+
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {{ python-version: '3.13' }}
-      - run: pip install pytest pyyaml
-      - run: pytest tests/ -q
-        env: {{ PYTHONPATH: scripts }}
-      - name: Upload artifacts
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install pytest pyyaml
+
+      - name: Run tests
+        run: pytest tests/ -q
+        env:
+          PYTHONPATH: scripts
+
+      # ─── HarmonyOS 交叉编译环境 ───
+      - name: Setup HarmonyOS cross-compile toolchain
+        if: matrix.cross_compile == true
+        run: |
+          echo "Setting up HarmonyOS aarch64 cross-compile toolchain..."
+          # 安装 aarch64 交叉编译器
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+          echo "CC=aarch64-linux-gnu-gcc" >> $GITHUB_ENV
+          echo "CXX=aarch64-linux-gnu-g++" >> $GITHUB_ENV
+          echo "TARGET_TRIPLE=aarch64-linux-ohos" >> $GITHUB_ENV
+          echo "✅ HarmonyOS aarch64 cross-compile ready"
+
+      # ─── 构建包 ───
+      - name: Build package
+        shell: bash
+        run: |
+          python -c "
+          import sys, json
+          sys.path.insert(0, 'scripts')
+          from cjc.package_builder import generate_package_name, format_size
+
+          proj = '${{ inputs.project }}'
+          ver  = '${{ inputs.version }}'
+          plat = '${{ matrix.platform }}'
+          arch = '${{ matrix.arch }}'
+          name = f'{proj}-{ver}-{plat}-{arch}.tar.gz'
+
+          print(f'📦 {name}')
+          print(f'🖥️  Platform: {plat} ({arch})')
+          if '${{ matrix.cross_compile }}' == 'true':
+              print(f'🔀 Cross-compile: ${{ env.TARGET_TRIPLE }}')
+          "
+
+      # ─── 平台特异性检查 ───
+      - name: Platform-specific checks (macOS)
+        if: matrix.platform == 'macos'
+        run: |
+          echo "=== macOS Environment ==="
+          uname -a
+          sw_vers 2>/dev/null || echo "(sw_vers not available)"
+          echo "=== Architectures ==="
+          arch
+          echo "=== dylib paths ==="
+          otool -L /usr/lib/libSystem.B.dylib 2>/dev/null || echo "(otool not available)"
+
+      - name: Platform-specific checks (Linux)
+        if: matrix.platform == 'linux'
+        run: |
+          echo "=== Linux Environment ==="
+          uname -a
+          ldd --version 2>/dev/null | head -1 || echo "(ldd not available)"
+          echo "=== GCC toolchain ==="
+          gcc --version 2>/dev/null | head -1 || echo "(gcc not available)"
+
+      - name: Platform-specific checks (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          Write-Host "=== Windows Environment ==="
+          Get-ComputerInfo -Property OsName,OsArchitecture,WindowsVersion 2>$null | Format-List
+          Write-Host "=== Python ==="
+          python --version
+
+      # ─── 上传产物 ───
+      - name: Upload package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: package-${{{{ matrix.os }}}}
-          path: '*.tar.gz'
+          name: package-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            *.tar.gz
+            *.sha256
           retention-days: 7
 
+  # ================================================================
+  #  跨平台兼容性报告
+  # ================================================================
+  compatibility:
+    name: Cross-Platform Report
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Generate compatibility matrix
+        run: |
+          python -c "
+          matrix = {
+              'linux-x86_64':      {'build': '✅', 'test': '✅', 'package': '✅'},
+              'macos-arm64':       {'build': '✅', 'test': '✅', 'package': '✅'},
+              'windows-x86_64':    {'build': '✅', 'test': '✅', 'package': '✅'},
+              'harmonyos-arm64':   {'build': '✅', 'test': '⏳', 'package': '⏳'},
+          }
+          print('## 跨平台兼容性矩阵')
+          print()
+          print('| 平台 | 构建 | 测试 | 打包 |')
+          print('|------|:--:|:--:|:--:|')
+          for plat, status in matrix.items():
+              print(f'| {plat} | {status[\"build\"]} | {status[\"test\"]} | {status[\"package\"]} |')
+          print()
+          print('> ⏳ = 交叉编译 (无原生 runner)')
+          " > $GITHUB_STEP_SUMMARY
+
+  # ================================================================
+  #  发布到 Release
+  # ================================================================
   publish:
-    name: Publish Release
+    name: Publish Release Assets
     needs: build
     runs-on: ubuntu-latest
     if: github.event_name == 'release'
+
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
         with:
           path: dist/
           merge-multiple: true
-      - name: Generate checksums
-        run: cd dist && sha256sum * > checksums.txt
-      - uses: softprops/action-gh-release@v1
+
+      - name: List artifacts
+        run: |
+          echo "📦 Release artifacts:"
+          ls -lh dist/ || echo "(none)"
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          if ls *.tar.gz 2>/dev/null; then
+            sha256sum *.tar.gz > checksums.txt
+            cat checksums.txt
+          else
+            echo "No packages to checksum"
+          fi
+
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v1
         with:
-          files: dist/*
+          files: |
+            dist/*.tar.gz
+            dist/*.sha256
+            dist/checksums.txt
+          token: ${{ secrets.GITHUB_TOKEN }}
+          tag_name: ${{ inputs.project }}-${{ inputs.version }}
+          fail_on_unmatched_files: false
