@@ -14,7 +14,7 @@ public class LatexMathPlugin <: AbstractMarkdownPlugin {
         this.blockBackgroundColor = "#F5F5F5"
         this.inlineColor = "#333333"
         this.fontSize = 16
-        super.init()
+        super.`init`()
     }
     
     public override func configureParser(builder: ParserBuilder): Unit {

@@ -166,12 +166,19 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
         print_status("解析 cjpm.toml 依赖...", "STEP")
         
         # 尝试找 cjpm.toml
+        # 搜索 cjpm.toml: 检查多级目录以支持多模块项目
         check_dirs = [src_dir, ver_path, os.getcwd()]
         cjpm_toml = None
         for d in check_dirs:
             if d and os.path.exists(os.path.join(d, "cjpm.toml")):
                 cjpm_toml = os.path.join(d, "cjpm.toml")
                 break
+        # 如果没找到, 递归搜索 src/ 子目录
+        if not cjpm_toml and src_dir and os.path.isdir(src_dir):
+            for root, dirs, files in os.walk(src_dir):
+                if "cjpm.toml" in files:
+                    cjpm_toml = os.path.join(root, "cjpm.toml")
+                    break
         
         if not cjpm_toml:
             print_status("未找到 cjpm.toml，跳过依赖解析", "WARN")
@@ -246,6 +253,12 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
     # Step 4: cjpm build
     elif step_num == 5:
         build_dir = src_dir or ver_path
+        # 检查目录下是否有 cjpm.toml; 没有则找子目录
+        if not os.path.exists(os.path.join(build_dir, "cjpm.toml")) and os.path.isdir(build_dir):
+            for root, dirs, files in os.walk(build_dir):
+                if "cjpm.toml" in files:
+                    build_dir = root
+                    break
         print_status(f"执行 cjpm build... (目录: {build_dir})", "STEP")
         
         # 注入对应步骤的 CangjieSkills

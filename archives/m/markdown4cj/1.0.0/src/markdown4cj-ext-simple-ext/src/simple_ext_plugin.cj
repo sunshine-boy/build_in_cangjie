@@ -12,6 +12,6 @@ public class SimpleExtPlugin <: AbstractMarkdownPlugin {
     public init(delimiter: Rune, tagName: String) {
         this.delimiter = delimiter
         this.tagName = tagName
-        super.init()
+        super.`init`()
     }
 }

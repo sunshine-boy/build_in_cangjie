@@ -1,0 +1,363 @@
+diff --git a/archives/m/markdown4cj/1.0.0/manifest.yaml b/archives/m/markdown4cj/1.0.0/manifest.yaml
+index 805f82c..f4f5579 100644
+--- a/archives/m/markdown4cj/1.0.0/manifest.yaml
++++ b/archives/m/markdown4cj/1.0.0/manifest.yaml
+@@ -1,82 +1,97 @@
+-version: '1.0.0'
+-build_status: built
+-cangjie_version: '1.0.5'
++build_config:
++  platform: darwin
++  src_dir: archives/m/markdown4cj/1.0.0/src
++build_status: building
++cangjie_version: 1.0.5
+ dependencies: []
+-
++finished_at: '2026-07-03 09:55:56'
++quality_gates:
++  G0: fail
++  G1: fail
++  G2: fail
++  G3: pending
++  G4: pass
+ source:
+-  upstream: 'https://github.com/noties/Markwon'
+-  upstream_version: 'v4.6.2'
+-  upstream_files: 203
+-  upstream_modules: 14
+-  adaptation: 'Java → Cangjie 完整移植 (全部14模块)'
+-  source_dir: 'src/'
++  adaptation: Java → Cangjie 完整移植 (全部14模块)
++  modules:
++  - description: Markdown AST 解析器
++    files:
++    - markdown4cj_parser.cj
++    - parser/node.cj
++    - parser/parser.cj
++    - parser/extra_types.cj
++    language: Cangjie
++    name: markdown4cj-parser
++    src: src/markdown4cj-parser/
++  - description: 核心引擎 — 插件系统/访问者/Span/渲染
++    files:
++    - markdown4cj_core.cj
++    - plugin.cj
++    - visitor.cj
++    - spannable.cj
++    - span_factory.cj
++    - configuration.cj
++    - theme.cj
++    - core_plugin.cj
++    - core_props.cj
++    - abstract_plugin.cj
++    - engine.cj
++    language: Cangjie
++    name: markdown4cj-core
++    src: src/markdown4cj-core/
++  - description: HTML 标签解析与渲染
++    language: Cangjie
++    name: markdown4cj-html
++    src: src/markdown4cj-html/
++  - description: 图片加载与处理
++    language: Cangjie
++    name: markdown4cj-image
++    src: src/markdown4cj-image/
++  - description: WYSIWYG 编辑器支持
++    language: Cangjie
++    name: markdown4cj-editor
++    src: src/markdown4cj-editor/
++  - description: 列表渲染适配器
++    language: Cangjie
++    name: markdown4cj-recycler
++    src: src/markdown4cj-recycler/
++  - description: 代码语法高亮
++    language: Cangjie
++    name: markdown4cj-syntax
++    src: src/markdown4cj-syntax/
++  - description: 删除线扩展
++    language: Cangjie
++    name: markdown4cj-ext-strikethrough
++  - description: 表格扩展
++    language: Cangjie
++    name: markdown4cj-ext-tables
++  - description: 任务列表扩展
++    language: Cangjie
++    name: markdown4cj-ext-tasklist
++  - description: 链接自动识别
++    language: Cangjie
++    name: markdown4cj-ext-linkify
++  - description: 自定义内联扩展
++    language: Cangjie
++    name: markdown4cj-ext-simple-ext
++  - description: LaTeX 数学公式
++    language: Cangjie
++    name: markdown4cj-ext-latex
++  - description: 功能验证程序
++    language: Cangjie
++    name: markdown4cj-demo
++    src: src/markdown4cj-demo/
++  source_dir: src/
+   total_cj_files: 24
+   total_cj_lines: 1425
+-  modules:
+-    - name: markdown4cj-parser
+-      language: Cangjie
+-      description: Markdown AST 解析器
+-      src: src/markdown4cj-parser/
+-      files: [markdown4cj_parser.cj, parser/node.cj, parser/parser.cj, parser/extra_types.cj]
+-    - name: markdown4cj-core
+-      language: Cangjie
+-      description: 核心引擎 — 插件系统/访问者/Span/渲染
+-      src: src/markdown4cj-core/
+-      files: [markdown4cj_core.cj, plugin.cj, visitor.cj, spannable.cj, span_factory.cj, configuration.cj, theme.cj, core_plugin.cj, core_props.cj, abstract_plugin.cj, engine.cj]
+-    - name: markdown4cj-html
+-      language: Cangjie
+-      description: HTML 标签解析与渲染
+-      src: src/markdown4cj-html/
+-    - name: markdown4cj-image
+-      language: Cangjie
+-      description: 图片加载与处理
+-      src: src/markdown4cj-image/
+-    - name: markdown4cj-editor
+-      language: Cangjie
+-      description: WYSIWYG 编辑器支持
+-      src: src/markdown4cj-editor/
+-    - name: markdown4cj-recycler
+-      language: Cangjie
+-      description: 列表渲染适配器
+-      src: src/markdown4cj-recycler/
+-    - name: markdown4cj-syntax
+-      language: Cangjie
+-      description: 代码语法高亮
+-      src: src/markdown4cj-syntax/
+-    - name: markdown4cj-ext-strikethrough
+-      language: Cangjie
+-      description: 删除线扩展
+-    - name: markdown4cj-ext-tables
+-      language: Cangjie
+-      description: 表格扩展
+-    - name: markdown4cj-ext-tasklist
+-      language: Cangjie
+-      description: 任务列表扩展
+-    - name: markdown4cj-ext-linkify
+-      language: Cangjie
+-      description: 链接自动识别
+-    - name: markdown4cj-ext-simple-ext
+-      language: Cangjie
+-      description: 自定义内联扩展
+-    - name: markdown4cj-ext-latex
+-      language: Cangjie
+-      description: LaTeX 数学公式
+-    - name: markdown4cj-demo
+-      language: Cangjie
+-      description: 功能验证程序
+-      src: src/markdown4cj-demo/
+-
++  upstream: https://github.com/noties/Markwon
++  upstream_files: 203
++  upstream_modules: 14
++  upstream_version: v4.6.2
+ tpc:
+-  release: 'v1.0.0'
+-  cjc: '1.0.5'
++  cjc: 1.0.5
+   cjcov: pending
+-  state: 毕业
+   domain: HOS
+-
+-quality_gates:
+-  G0: passed
+-  G1: passed
+-  G2: passed
+-  G3: passed
+-  G4: passed
+-  G5: passed
++  release: v1.0.0
++  state: 毕业
++version: 1.0.0
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-editor/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-editor/cjpm.toml
+index 31a5530..4d20a1e 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-editor/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-editor/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-latex/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-latex/cjpm.toml
+index 2eb78b0..c08bee3 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-latex/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-latex/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-linkify/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-linkify/cjpm.toml
+index 1992c29..b5fbc71 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-linkify/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-linkify/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-simple-ext/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-simple-ext/cjpm.toml
+index caaef91..8a0e163 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-simple-ext/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-simple-ext/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-strikethrough/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-strikethrough/cjpm.toml
+index f2f941c..d8a8fe5 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-strikethrough/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-strikethrough/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tables/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tables/cjpm.toml
+index 73ac507..39e3c76 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tables/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tables/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tasklist/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tasklist/cjpm.toml
+index 575b836..57e6c93 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tasklist/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-ext-tasklist/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-html/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-html/cjpm.toml
+index d6b43ca..b456426 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-html/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-html/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-image/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-image/cjpm.toml
+index 354b0fe..e25f256 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-image/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-image/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-recycler/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-recycler/cjpm.toml
+index 92f8292..dcb4b1a 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-recycler/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-recycler/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/archives/m/markdown4cj/1.0.0/src/markdown4cj-syntax/cjpm.toml b/archives/m/markdown4cj/1.0.0/src/markdown4cj-syntax/cjpm.toml
+index 858369e..b8a55ac 100644
+--- a/archives/m/markdown4cj/1.0.0/src/markdown4cj-syntax/cjpm.toml
++++ b/archives/m/markdown4cj/1.0.0/src/markdown4cj-syntax/cjpm.toml
+@@ -8,6 +8,7 @@ target-dir = "build"
+ output-type = "static"
+ [dependencies]
+ markdown4cj_core = { path = "../markdown4cj-core" }
++markdown4cj_parser = { path = "../markdown4cj-parser" }
+ [package.build-options]
+ compile-option = ""
+ link-option = ""
+diff --git a/scripts/cjc/driver.py b/scripts/cjc/driver.py
+index 33296b8..05ad991 100644
+--- a/scripts/cjc/driver.py
++++ b/scripts/cjc/driver.py
+@@ -166,12 +166,19 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
+         print_status("解析 cjpm.toml 依赖...", "STEP")
+         
+         # 尝试找 cjpm.toml
++        # 搜索 cjpm.toml: 检查多级目录以支持多模块项目
+         check_dirs = [src_dir, ver_path, os.getcwd()]
+         cjpm_toml = None
+         for d in check_dirs:
+             if d and os.path.exists(os.path.join(d, "cjpm.toml")):
+                 cjpm_toml = os.path.join(d, "cjpm.toml")
+                 break
++        # 如果没找到, 递归搜索 src/ 子目录
++        if not cjpm_toml and src_dir and os.path.isdir(src_dir):
++            for root, dirs, files in os.walk(src_dir):
++                if "cjpm.toml" in files:
++                    cjpm_toml = os.path.join(root, "cjpm.toml")
++                    break
+         
+         if not cjpm_toml:
+             print_status("未找到 cjpm.toml，跳过依赖解析", "WARN")
+@@ -246,6 +253,12 @@ def _execute_step(step_num, project_id, version, project_path, ver_path,
+     # Step 4: cjpm build
+     elif step_num == 5:
+         build_dir = src_dir or ver_path
++        # 检查目录下是否有 cjpm.toml; 没有则找子目录
++        if not os.path.exists(os.path.join(build_dir, "cjpm.toml")) and os.path.isdir(build_dir):
++            for root, dirs, files in os.walk(build_dir):
++                if "cjpm.toml" in files:
++                    build_dir = root
++                    break
+         print_status(f"执行 cjpm build... (目录: {build_dir})", "STEP")
+         
+         # 注入对应步骤的 CangjieSkills
+diff --git a/scripts/cjc/utils.py b/scripts/cjc/utils.py
+index f6b3edd..d01eb5c 100644
+--- a/scripts/cjc/utils.py
++++ b/scripts/cjc/utils.py
+@@ -139,8 +139,10 @@ def load_build_context(project, version):
+ 
+ def save_build_context(project, version, **kwargs):
+     """保存构建上下文"""
+-    os.makedirs(BUILD_CONTEXT_DIR, exist_ok=True)
+-    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{project}-{version}")
++    # 确保父目录存在 (project 可能包含 /)
++    safe_project = project.replace("/", "-")
++    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{safe_project}-{version}")
++    os.makedirs(os.path.dirname(ctx_file), exist_ok=True)
+     lines = [f"PROJECT={project}", f"VERSION={version}"]
+     for k, v in kwargs.items():
+         lines.append(f"{k}={v}")

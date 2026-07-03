@@ -10,7 +10,7 @@ public class HtmlPlugin <: AbstractMarkdownPlugin {
     
     public init(inlineCss: Bool) {
         this.inlineCss = inlineCss
-        super.init()
+        super.`init`()
     }
     
     public override func processMarkdown(text: String): String {

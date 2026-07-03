@@ -139,8 +139,10 @@ def load_build_context(project, version):
 
 def save_build_context(project, version, **kwargs):
     """保存构建上下文"""
-    os.makedirs(BUILD_CONTEXT_DIR, exist_ok=True)
-    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{project}-{version}")
+    # 确保父目录存在 (project 可能包含 /)
+    safe_project = project.replace("/", "-")
+    ctx_file = os.path.join(BUILD_CONTEXT_DIR, f".build-context-{safe_project}-{version}")
+    os.makedirs(os.path.dirname(ctx_file), exist_ok=True)
     lines = [f"PROJECT={project}", f"VERSION={version}"]
     for k, v in kwargs.items():
         lines.append(f"{k}={v}")

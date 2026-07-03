@@ -1,5 +1,6 @@
 package markdown4cj_editor
 
+import std.collection.ArrayList
 import markdown4cj_core.{MarkdownPlugin, AbstractMarkdownPlugin, MarkdownVisitor, SpannableBuilder}
 import markdown4cj_parser.parser.{AstNode, NodeType}
 
@@ -31,7 +32,7 @@ public class EditResult {
 public class BoldEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "**" + text + "**", cursor: selectionStart + 2)
+        EditResult("**" + text + "**", cursor: selectionStart + 2)
     }
 }
 
@@ -39,7 +40,7 @@ public class BoldEditHandler <: EditHandler {
 public class ItalicEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "*" + text + "*", cursor: selectionStart + 1)
+        EditResult("*" + text + "*", cursor: selectionStart + 1)
     }
 }
 
@@ -47,7 +48,7 @@ public class ItalicEditHandler <: EditHandler {
 public class LinkEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "[" + text + "](url)", cursor: selectionStart + 1)
+        EditResult("[" + text + "](url)", cursor: selectionStart + 1)
     }
 }
 
@@ -55,7 +56,7 @@ public class LinkEditHandler <: EditHandler {
 public class HeadingEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "# " + text, cursor: selectionStart + 2)
+        EditResult("# " + text, cursor: selectionStart + 2)
     }
 }
 
@@ -63,7 +64,7 @@ public class HeadingEditHandler <: EditHandler {
 public class CodeEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "`" + text + "`", cursor: selectionStart + 1)
+        EditResult("`" + text + "`", cursor: selectionStart + 1)
     }
 }
 
@@ -71,7 +72,7 @@ public class CodeEditHandler <: EditHandler {
 public class BlockQuoteEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "> " + text, cursor: selectionStart + 2)
+        EditResult("> " + text, cursor: selectionStart + 2)
     }
 }
 
@@ -79,6 +80,6 @@ public class BlockQuoteEditHandler <: EditHandler {
 public class StrikethroughEditHandler <: EditHandler {
     public init() {}
     public func handleEdit(text: String, selectionStart: Int64, selectionEnd: Int64): EditResult {
-        EditResult(text: "~~" + text + "~~", cursor: selectionStart + 2)
+        EditResult("~~" + text + "~~", cursor: selectionStart + 2)
     }
 }

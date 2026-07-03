@@ -62,16 +62,16 @@ public class SpannableBuilder {
     }
     
     public func length(): Int64 {
-        text.length
+        toString().size
     }
     
     public func setSpan(start: Int64, end: Int64, styleType: StyleType): Unit {
-        let span = TextStyleSpan(start: start, end: end, styleType: styleType)
+        let span = TextStyleSpan(start, end, styleType)
         spans.add(span)
     }
     
     public func setSpanWithExtra(start: Int64, end: Int64, styleType: StyleType, extra: String): Unit {
-        let span = TextStyleSpan(start: start, end: end, styleType: styleType)
+        let span = TextStyleSpan(start, end, styleType)
         span.extra = extra
         spans.add(span)
     }

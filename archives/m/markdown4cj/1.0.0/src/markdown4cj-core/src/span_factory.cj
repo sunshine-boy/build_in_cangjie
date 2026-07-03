@@ -1,37 +1,46 @@
 package markdown4cj_core
 
+import std.collection.ArrayList
 import markdown4cj_parser.parser.{AstNode, NodeType}
 
-// Span 工厂 — 为 AST 节点创建样式标记
 public interface SpanFactory {
     func getSpans(configuration: MarkdownConfiguration, renderProps: RenderProps, node: AstNode): Array<Any>
 }
 
-// Span 工厂注册中心 — 移植自 MarkwonSpansFactory.java
 public class MarkdownSpansFactory {
-    var factoryMap: HashMap<NodeType, SpanFactory>
-    
+    var nodeTypeArr: ArrayList<NodeType>
+    var factoryArr: ArrayList<SpanFactory>
+
     public init() {
-        this.factoryMap = HashMap<NodeType, SpanFactory>()
+        this.nodeTypeArr = ArrayList<NodeType>()
+        this.factoryArr = ArrayList<SpanFactory>()
     }
-    
+
     public func setFactory(nodeType: NodeType, factory: SpanFactory): Unit {
-        factoryMap.put(nodeType, factory)
+        nodeTypeArr.add(nodeType)
+        factoryArr.add(factory)
+    }
+
+    public func getFactory(nodeType: NodeType): Option<SpanFactory> {
+        var result: Option<SpanFactory> = None
+        for (i in 0..nodeTypeArr.size) {
+            if (sameNodeType(nodeTypeArr[i], nodeType)) { result = Some(factoryArr[i]) }
+        }
+        result
     }
     
-    public func getFactory(nodeType: NodeType): SpanFactory? {
-        if (factoryMap.containsKey(nodeType)) {
-            return factoryMap.get(nodeType)
-        }
-        return nil
-    }
-    
-    public func requireFactory(nodeType: NodeType): SpanFactory {
-        match (getFactory(nodeType)) {
-            case Some(f) => f
-            case None => {
-                throw Exception("No SpanFactory registered for: " + nodeType.toString())
-            }
+    func sameNodeType(a: NodeType, b: NodeType): Bool {
+        match (a) {
+            case NodeType.Document => match (b) { case NodeType.Document => true; case _ => false }
+            case NodeType.Paragraph => match (b) { case NodeType.Paragraph => true; case _ => false }
+            case NodeType.Heading => match (b) { case NodeType.Heading => true; case _ => false }
+            case NodeType.Text => match (b) { case NodeType.Text => true; case _ => false }
+            case _ => false
         }
     }
+}
+
+class FallbackSpanFactory <: SpanFactory {
+    public init() {}
+    public func getSpans(cfg: MarkdownConfiguration, rp: RenderProps, node: AstNode): Array<Any> { [] }
 }

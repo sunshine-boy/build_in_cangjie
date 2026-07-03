@@ -9,7 +9,7 @@ public class SyntaxHighlightPlugin <: AbstractMarkdownPlugin {
     
     public init(theme: SyntaxTheme) {
         this.theme = theme
-        super.init()
+        super.`init`()
     }
     
     public override func configureConfiguration(builder: ConfigurationBuilder): Unit {

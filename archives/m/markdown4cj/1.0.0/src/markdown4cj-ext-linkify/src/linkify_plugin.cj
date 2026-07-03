@@ -5,7 +5,7 @@ import markdown4cj_parser.parser.{AstNode, NodeType}
 
 // LinkifyPlugin — 移植自 LinkifyPlugin.java
 public class LinkifyPlugin <: AbstractMarkdownPlugin {
-    public init() { super.init() }
+    public init() { super.`init`() }
     
     public override func processMarkdown(text: String): String {
         // 自动识别 URL 和 Email 并转为链接

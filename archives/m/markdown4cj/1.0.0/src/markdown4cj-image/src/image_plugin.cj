@@ -10,7 +10,7 @@ public class ImagesPlugin <: AbstractMarkdownPlugin {
     
     public init() {
         this.imageLoaders = ArrayList<ImageLoader>()
-        super.init()
+        super.`init`()
     }
     
     public func addImageLoader(loader: ImageLoader): Unit {
@@ -47,7 +47,7 @@ public class NetworkImageLoader <: ImageLoader {
     public init() {}
     public func loadImage(url: String): ImageResult {
         // 简化实现: 返回空结果
-        ImageResult(data: ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
+        ImageResult(ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
     }
 }
 
@@ -56,7 +56,7 @@ public class FileImageLoader <: ImageLoader {
     public init() {}
     public func loadImage(url: String): ImageResult {
         // 简化实现: 返回空结果
-        ImageResult(data: ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
+        ImageResult(ArrayList<UInt8>(), mimeType: "", width: 0, height: 0)
     }
 }
 

@@ -1,6 +1,6 @@
 package markdown4cj_core
 
-import markdown4cj_parser.parser.{AstNode, NodeType}
+
 
 // CoreProps — 移植自 CoreProps.java
 // 定义渲染过程中使用的属性键

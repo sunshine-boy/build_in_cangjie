@@ -8,7 +8,6 @@ import std.collection.ArrayList
 public class CorePlugin <: AbstractMarkdownPlugin {
     
     public init() {
-        super.init()
     }
     
     public override func configureVisitor(builder: VisitorBuilder): Unit {
@@ -94,20 +93,7 @@ public class ThematicBreakSpanFactory <: SpanFactory {
     }
 }
 
-// 列表项 Span 工厂
-public class ListItemSpanFactory <: SpanFactory {
-    public init() {}
-    public func getSpans(config: MarkdownConfiguration, rp: RenderProps, node: AstNode): Array<Any> {
-        let itemType = match (rp.getProp(CoreProps.LIST_ITEM_TYPE)) {
-            case Some(v) => v as ListItemType
-            case None => ListItemType.Bullet
-        }
-        match (itemType) {
-            case ListItemType.Ordered => [StyleType.OrderedListItem]
-            case ListItemType.Bullet => [StyleType.ListItem]
-        }
-    }
-}
+
 
 // 代码块 Span 工厂 (同时用于 FencedCodeBlock 和 IndentedCodeBlock)
 public class CodeBlockSpanFactory <: SpanFactory {
@@ -127,6 +113,5 @@ public func registerCoreSpanFactories(spansFactory: MarkdownSpansFactory): Unit 
     spansFactory.setFactory(NodeType.Link, LinkSpanFactory())
     spansFactory.setFactory(NodeType.BlockQuote, BlockQuoteSpanFactory())
     spansFactory.setFactory(NodeType.ThematicBreak, ThematicBreakSpanFactory())
-    spansFactory.setFactory(NodeType.ListItem, ListItemSpanFactory())
     spansFactory.setFactory(NodeType.FencedCodeBlock, CodeBlockSpanFactory())
 }
