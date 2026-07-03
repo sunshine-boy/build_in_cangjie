@@ -31,6 +31,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py summary                               自动生成 SUMMARY.md
   cjc-run.py metrics [report|anomalies|history]    构建耗时分析与异常检测
   cjc-run.py dashboard [output_path]               HTML 构建仪表盘
+  cjc-run.py serve [--port=8765] [--poll=5]        实时监控服务 (SSE)
   cjc-run.py ci-init [--workflow=ci|release]      生成 GitHub Actions 模板
 """
 
@@ -140,6 +141,9 @@ def main():
         elif cmd == "dashboard":
             from cjc.dashboard import cmd_dashboard
             cmd_dashboard(args)
+        elif cmd == "serve":
+            from cjc.live_server import cmd_serve
+            cmd_serve(args)
         elif cmd == "ci-init":
             from cjc.ci_generator import cmd_ci_init
             cmd_ci_init(args)
