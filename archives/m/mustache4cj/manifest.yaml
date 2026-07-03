@@ -1,0 +1,9 @@
+name: mustache4cj
+id: m/mustache4cj
+description: 'Mustache4cj — Mustache 模板引擎的仓颉语言移植版 (logic-less templates)'
+license: Apache-2.0
+platforms: [macos, harmonyos]
+repo_url: 'https://github.com/mustache/mustache'
+tags: [cangjie, template, mustache, ported]
+category: 工具类
+build_status: built

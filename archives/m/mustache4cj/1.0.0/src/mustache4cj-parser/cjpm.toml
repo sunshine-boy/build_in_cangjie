@@ -1,0 +1,14 @@
+[package]
+name = "mustache4cj_parser"
+version = "1.0.0"
+description = "Mustache4cj: Mustache template parser (tokenizer + AST)"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+
+[dependencies]
+
+[package.build-options]
+compile-option = ""
+link-option = ""
