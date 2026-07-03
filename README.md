@@ -8,7 +8,7 @@
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
 [![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
-[![Tests](https://img.shields.io/badge/tests-48_passed-success)]()
+[![Tests](https://img.shields.io/badge/tests-367_passed-success)]()
 
 ---
 
@@ -32,7 +32,7 @@
 
 ## 项目简介
 
-**build_in_cangjie** 是面向仓颉（Cangjie）语言的 AI 智能化编译与移植框架。它借鉴了 [build_in_harmonyos](https://atomgit.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟设计理念——"编一次、记一次、下次更快"——并在仓颉生态中实现了 **8 轮迭代、24 项增强**。
+**build_in_cangjie** 是面向仓颉（Cangjie）语言的 AI 智能化编译与移植框架。它借鉴了 [build_in_harmonyos](https://atomgit.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟设计理念——"编一次、记一次、下次更快"——并在仓颉生态中实现了 **12 轮迭代、39 项增强**。
 
 ### 解决的问题
 
@@ -58,23 +58,25 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                    build_in_cangjie v11.0                         │
+│                    build_in_cangjie v12.0                         │
 ├──────────────────────────────────────────────────────────────────┤
-│  CLI     │ 30 个命令: build/engine/agent/spawn/dispatch/collect…│
+│  CLI     │ 37 个命令: build/engine/agent/root-cause/rollback…    │
 │  构建    │ 11 步管线: 注册→补丁→预扫描→编译→测试→Lint→覆盖率    │
 │  知识库  │ 273 条错误模式 (compile/link/platform/dep/toolchain/rt)│
 │  智能    │ engine_v2: TF-IDF + Jaccard 五维评分 + CorpusRAG 兜底  │
 │  平台    │ macOS / Linux / Windows / HarmonyOS 四平台             │
 │  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入 + 质量汇总      │
-│  批量    │ dispatch/agent dispatch: 并行编译 + 结构化结果          │
+│  批量    │ dispatch/agent dispatch: 并行编译 + 远程分发           │
 │  质量    │ G0-G5 六道门禁 + 自动打回重做 (--rework=N)            │
-│  补丁    │ 生成→验证→自动应用→回滚                                 │
-│  缓存    │ 构建缓存 + 增量构建 + 源文件级 hash                      │
-│  打包    │ Strip 瘦身 + SHA256 签名 + 平台感知命名                 │
+│  补丁    │ 生成→验证→冲突检测→自动应用→回滚                       │
+│  缓存    │ 本地 SHA256 + 远程缓存 (cj-pkgs/HTTP/文件)             │
+│  增量    │ 步骤级 hash → 文件级 hash → 符号级依赖图               │
+│  打包    │ Strip 瘦身 + SHA256 签名 + CycloneDX SBOM              │
 │  分发    │ cj-pkgs 自托管注册中心 + install 命令                   │
-│  插件    │ @step 装饰器 + plugins/ 动态发现                        │
-│  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘            │
-│  测试    │ pytest: 174 用例 / 10 模块 / 0.8s                      │
+│  诊断    │ root-cause 根因分析 + auto-fix AI 修复建议              │
+│  插件    │ @step/@verify/@package 钩子 + plugins/ 动态发现         │
+│  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘 + Gantt   │
+│  测试    │ pytest: 367 用例 / 17 文件 / 1.5s                       │
 │  CI/CD   │ setup.sh + build_and_test.sh + upload.sh               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -149,42 +151,62 @@ python3 cjc-run.py install hello4cj
 ```
 build_in_cangjie/
 │
-├── cjc-run.py                 # ★ CLI 统一入口 (28 个命令)
+├── cjc-run.py                 # ★ CLI 统一入口 (37 个命令)
 │
 ├── scripts/
 │   ├── setup_wizard.sh        # 13 步环境配置向导 (AtomCode 版)
 │   ├── setup_atomcode.sh      # 8 步 Skill 安装子脚本
 │   ├── setup_atomcode.ps1     # Windows PowerShell 版
 │   │
-│   └── cjc/                   # 核心引擎 (41 个 Python 模块)
+│   └── cjc/                   # 核心引擎 (49 个 Python 模块)
 │       ├── driver.py          # 11 步构建管线 (注册表模式 + 并行 + 缓存 + 增量)
-│       ├── engine.py          # 错误引擎 v1 (基础匹配, 已废弃→v2)
 │       ├── engine_v2.py       # 错误引擎 v2 (五维评分 + CorpusRAG 兜底)
 │       ├── pre_scan.py        # 预扫描 (8 条规则)
 │       ├── verify.py          # G0-G5 质量门禁
 │       ├── platform.py        # 四平台检测 + 交叉编译
-│       ├── dispatch_v2.py     # 并行批量调度 (v1 已废弃)
+│       ├── dispatch_v2.py     # 并行批量调度 + 远程分发 (C2)
 │       ├── topology.py        # Kahn 拓扑排序
-│       ├── registry.py        # 项目注册管理
+│       ├── registry.py        # 项目注册管理 + 模板脚手架 (D1)
 │       ├── dependency.py      # cjpm.toml 依赖解析
-│       ├── package_builder.py # 打包流水线 (Strip + SHA256 + 平台命名)
+│       ├── package_builder.py # 打包流水线 (Strip + SHA256 + SBOM)
 │       ├── installer.py       # 自托管注册中心 (本地 + AtomGit Releases)
-│       ├── patch_pipeline.py  # 补丁管道 (生成→验证→应用→回滚)
+│       ├── patch_pipeline.py  # 补丁管道 + 冲突检测 (F5)
 │       ├── corpus_rag.py      # CangjieCorpus RAG (30 std 模块 + 三级权重)
-│       ├── agent_runner.py    # Agent 适配 (Magic-CLI / ACEHarness)
+│       ├── agent_runner.py    # Agent 框架 (v2 子Agent委派)
+│       ├── agent_task.py      # Agent 任务存储 + 分区管理
+│       ├── agent_topology.py  # Agent 拓扑视图 (B1)
+│       ├── agent_memory.py    # Agent 记忆持久化 (B3)
 │       ├── atomcode_runner.py # AtomCode Skill 上下文
 │       ├── skills_manager.py  # CangjieSkills 管理
-│       ├── kb_quality.py      # 知识图谱质量检查
+│       ├── skill_spec.py      # 技能市场 .skillspec (B2)
+│       ├── auto_learn.py      # 自动学习闭环 (A2)
+│       ├── auto_fix.py        # AI 自动修复 (F4)
+│       ├── root_cause.py      # 构建失败根因分类 (F2)
+│       ├── rollback.py        # 一键回滚 (F6)
+│       ├── cache.py           # 步骤级增量 hash + 源码级构建缓存
+│       ├── incremental_cache.py # 文件级+符号级增量 (C4)
+│       ├── remote_cache.py    # 远程构建缓存 (C1)
+│       ├── parallel.py        # ThreadPoolExecutor 并行组
+│       ├── plugin_loader.py   # plugins/ 外部步骤自动发现
+│       ├── kb_quality.py      # 知识图谱质量检查 + 健康度量 (A3)
+│       ├── kg_health.py       # KG 健康度量 (覆盖率/衰减率/准确率)
+│       ├── kg_cluster.py      # 知识聚类 + 跨项目迁移 (A4)
 │       ├── edit_tracker.py    # 源码变更追踪 (快照→对比→manifest)
-│       ├── workflow_checks.py # W1-W4 工作流合规
+│       ├── workflow_checks.py # W1-W5 工作流合规
 │       ├── finish.py          # 构建收尾 (6步: 补丁+归档+G0-G5+知识缺口+摘要+定稿)
 │       ├── summary.py         # 报告汇总
-│       ├── build_metrics.py   # 构建耗时分析 (步骤级 + 异常检测)
-│       ├── dashboard.py       # HTML 可视化仪表盘 (暗色主题 + 响应式)
+│       ├── build_metrics.py   # 构建耗时分析 + 耗时预测 (C3) + 并行效率 (F3)
+│       ├── dashboard.py       # HTML 可视化仪表盘 (Gantt图+热力图+饼图)
+│       ├── live_server.py     # SSE 实时推送
+│       ├── port.py            # TPC 移植自动化 (D2)
+│       ├── trace.py           # 构建溯源 (E4)
 │       ├── runner.py          # 构建执行器
 │       ├── config.py          # 全局配置 + BUILD_STEPS
 │       ├── knowledge.py       # 知识图谱读写
-│       └── utils.py           # 公共工具 (结构化日志 log_json)
+│       ├── utils.py           # 公共工具 (结构化日志 log_json)
+│       ├── vector_recall.py   # A1: char n-gram TF-IDF 向量召回
+│       ├── ci_generator.py    # GitHub Actions 模板
+│       └── plugin_manager.py  # 插件市场管理 (D3)
 │
 ├── plugins/                   # ★ 插件系统
 │   └── __init__.py            # @step 装饰器模板 + 自动发现
@@ -278,33 +300,43 @@ build_in_cangjie/
 | 命令 | 说明 |
 |------|------|
 | `init <project> <version>` | 注册新项目 |
+| `init <project> <version> --template=lib\|cli\|ffi` | 从模板脚手架创建项目 (D1) |
 | `status <project>` | 查看项目状态 |
 | `build <project> <version>` | 完整构建 (11 步管线) |
 | `package <project> <version>` | 打包构建产物 |
 | `verify-build <project> <version>` | 质量门禁验证 (G0-G5) |
+| `rollback <project> [--list]` | 一键回滚到上次构建前 (F6) |
 
 ### 智能诊断
 
 | 命令 | 说明 |
 |------|------|
 | `engine "<error>"` | 错误匹配 + 修复建议 |
-| `engine "<error>" --platform=macos` | 平台感知错误分析 |
-| `engine "<error>" --verbose` | 详细五维评分 + RAG 兜底 |
+| `engine -i` | 交互式诊断模式 (E3) |
+| `root-cause <project>` | 构建失败根因分析 (F2) |
+| `root-cause analyze <step> "<err>"` | 直接分析错误根因 |
+| `auto-fix "<error>"` | AI 生成修复建议 (F4) |
+| `auto-fix --status` | 查看 LLM 配置 |
 | `pre-scan <project>` | 预扫描平台兼容性 |
 | `graph list` | 列出 273 条知识图谱条目 |
 | `graph show <id>` | 查看特定知识条目 |
 | `corpus status` | 查看 Corpus RAG 状态 (30 模块) |
 | `corpus sync` | 同步 CangjieCorpus |
 
-### 可观测性 (新增)
+### 可观测性
 
 | 命令 | 说明 |
 |------|------|
 | `metrics` | 构建耗时报告 (平均/最短/最长/占比) |
 | `metrics anomalies` | 异常检测 (>30% 变慢告警) |
 | `metrics history` | 最近 50 次构建历史 |
-| `dashboard [path]` | 生成 HTML 可视化仪表盘 |
+| `metrics predict <project>` | 构建耗时预测 (C3) |
+| `metrics parallel` | 并行效率报告 (F3) |
+| `dashboard [path]` | 生成 HTML 可视化仪表盘 (含 Gantt 图) |
 | `summary` | 自动生成 SUMMARY.md |
+| `serve [--port=8765]` | SSE 实时监控服务 |
+| `kg-health` | 知识图谱健康度量 (A3) |
+| `trace <artifact>` | 构建溯源 (E4) |
 
 ### 多平台
 
@@ -320,24 +352,35 @@ build_in_cangjie/
 | 命令 | 说明 |
 |------|------|
 | `dispatch plan <p1> [p2...]` | 生成批量构建计划 |
-| `dispatch run <p1> [p2...] --parallel N` | 并行批量构建 |
+| `dispatch run <p1> [p2...] --parallel N` | 并行批量构建 (支持 --remote 远程分发) |
+| `dispatch run <p1> [p2...] --remote=host1,host2` | 远程分布式构建 (C2) |
 | `dispatch status` | 批量构建进度 |
 
 ### AI Agent (v2 子Agent协作框架)
 
 | 命令 | 说明 |
 |------|------|
-| `agent gen-prompt <proj> <ver>` | 生成 AI Agent 构建提示词 (v1) |
-| `agent gen-dsl <proj> <ver>` | 生成 CangjieMagic Agent DSL (v1) |
-| `agent spawn <proj> [ver]` | **生成子Agent上下文 (含SKILL铁律+技能注入)** |
-| `agent dispatch <p1> [p2...]` | **委派子Agent并行编译并汇总质量** |
-| `agent report <proj> [ver]` | **子Agent上报构建结果 (G0-G5结构化)** |
-| `agent collect [task-id...]` | **主Agent汇总检查，不合格自动打回** |
-| `agent status` | **查看所有子任务状态** |
-| `atomcode context` | 输出 AtomCode Skill 上下文 |
+| `agent spawn <proj> [ver]` | 生成子Agent上下文 (含SKILL+技能+记忆) |
+| `agent dispatch <p1> [p2...]` | 委派子Agent并行编译并汇总质量 |
+| `agent report <proj> [ver]` | 子Agent上报构建结果 (G0-G5结构化) |
+| `agent collect [task-id...]` | 主Agent汇总检查，不合格自动打回 |
+| `agent status` | 查看所有子任务状态 |
+| `agent topology` | Agent 拓扑视图 (B1) |
+| `agent memory [stats\|recall\|list]` | Agent 记忆持久化 (B3) |
+| `agent super-collect` | 跨分区超级汇总 (B4) |
 | `skills sync/list/use/inject/resolve` | CangjieSkills 管理 + 动态技能解析 |
+| `skills create/export/install/info/search` | 技能市场 (B2) |
 | `workflow-check [project]` | W1-W5 工作流合规检查 (含打回协议) |
 | `track <dir> [snapshot\|scan]` | 源码编辑追踪 |
+
+### 缓存 / 增量 / 补丁
+
+| 命令 | 说明 |
+|------|------|
+| `cache [status\|push\|pull\|check]` | 本地/远程构建缓存管理 (C1) |
+| `incremental check/save/report/graph` | 文件级增量构建 (C4) |
+| `refresh-patch <project> [--auto\|--list\|--apply\|--check]` | 补丁管线管理 |
+| `refresh-patch <project> --conflicts` | 检测补丁冲突 (F5) |
 
 ### 拓扑 / 依赖 / 分发
 
@@ -348,6 +391,20 @@ build_in_cangjie/
 | `install <pkg> [version]` | 从 cj-pkgs 安装预编译包 |
 | `install --list` | 列出所有可用预编译包 |
 | `install <pkg> --source atomgit` | 从 AtomGit Releases 远程下载 |
+
+### 移植 / 插件 / 其他
+
+| 命令 | 说明 |
+|------|------|
+| `port analyze <git-url>` | 分析远程仓库结构 (D2) |
+| `port scaffold <project>` | 生成移植脚手架 |
+| `port plan <project>` | 生成 G5 映射表 |
+| `port list` | 列出移植项目 |
+| `plugin list/info/enable/disable` | 插件市场管理 (D3) |
+| `plugin install/search/create` | 插件安装/搜索/创建 |
+| `auto-learn [list\|drafts]` | 自动学习草稿管理 (A2) |
+| `ci-init` | 生成 GitHub Actions 模板 |
+| `kg-cluster` | 知识聚类与跨项目预加载 (A4) |
 
 ---
 
@@ -512,9 +569,9 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 | 指标 | 数值 |
 |------|------|
-| Python 模块 | **31 个** (已清理 v1 废弃壳) |
-| CLI 命令 | **30 个** (含 v2 子命令) |
-| 测试用例 | **174 个** (10 文件, 0.8s) |
+| Python 模块 | **49 个** (含扩展模块 + 拆分模块) |
+| CLI 命令 | **37 个** (含 v2 子命令 + 扩展命令) |
+| 测试用例 | **367 个** (17 文件, 1.5s) |
 | 知识图谱条目 | **273 条** (index.tsv) |
 | KV 知识文件 | 273 个 |
 | 质量门禁 | **6 道** (G0-G5, 含自动打回) |
@@ -524,10 +581,11 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 | TPC 库清单 | 113 个 |
 | PORTS_PLAN 移植计划 | **188 个** 库 |
 | 仓颉原生模块 | 7 个 (.cj) |
-| 插件模板 | 3 个 |
+| 插件模板 | 3 个 (+ 脚手架生成) |
 | 运维文档 | 5 篇 |
-| 构建缓存 | SHA256 + 增量 hash |
-| 打包签名 | Strip + SHA256 |
+| 构建缓存 | SHA256 + 步骤/文件/符号三级增量 |
+| 打包签名 | Strip + SHA256 + CycloneDX SBOM |
+| 远程缓存 | cj-pkgs / HTTP / 本地文件
 
 ---
 
