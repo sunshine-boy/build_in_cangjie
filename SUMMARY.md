@@ -7,7 +7,7 @@
 | 指标 | 数据 |
 |------|------|
 | 版本 | v11.0 (子Agent协作框架/G5自动化/打回重做闭环) |
-| Python 模块 | 35 个 (driver.py 拆出 cache/parallel/plugin_loader + vector_recall 向量召回) |
+| Python 模块 | 41 个 (含 auto_learn/kg_cluster/kg_health/port/trace/agent_memory 等扩展模块) |
 | 仓颉原生模块 | 7 个 (.cj) |
 | 插件 | 3 个 (validate_manifest/size_report/auto_changelog) |
 | 已收录项目 | 6 个 (hello4cj/pinyin4cj/string-utils-cj/native-module-cj/markdown4cj/mustache4cj) |
@@ -48,6 +48,14 @@
 | 实时服务 | `scripts/cjc/live_server.py` | SSE 实时推送 |
 | CI 生成器 | `scripts/cjc/ci_generator.py` | GitHub Actions 模板 |
 | 插件管理 | `scripts/cjc/plugin_manager.py` | 插件 list/info/enable/disable |
+| 自动学习 | `scripts/cjc/auto_learn.py` | A2: 编译失败自动收集 draft，构建成功后入图谱 |
+| 图谱健康 | `scripts/cjc/kg_health.py` | A3: 覆盖率/衰减率/准确率三类指标 |
+| 知识聚类 | `scripts/cjc/kg_cluster.py` | A4: 错误特征向量聚类，跨项目知识迁移 |
+| Agent 记忆 | `scripts/cjc/agent_memory.py` | B3: 子Agent 经验回写主图谱 |
+| TPC 移植 | `scripts/cjc/port.py` | D2: 自动分析上游模块结构→生成 .cj 框架 |
+| 构建溯源 | `scripts/cjc/trace.py` | E4: 产物反查项目/版本/补丁/commit |
+| 测试运行 | `scripts/cjc/runner.py` | test/lint/cov 统一运行入口 |
+| AtomCode | `scripts/cjc/atomcode_runner.py` | AtomCode 集成入口 |
 | CI 环境 | `ci/cangjie/setup.sh` | 环境初始化 |
 | CI 构建 | `ci/cangjie/build_and_test.sh` | 构建与验证 |
 | CI 上传 | `ci/cangjie/upload.sh` | 产物上传 |

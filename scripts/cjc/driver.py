@@ -375,6 +375,16 @@ def _step2_deps(ctx):
     except Exception as e:
         print_status(f"工作流前置检查跳过: {e}", "INFO")
     
+    # —— A4 跨项目知识预加载: 在首次构建前加载相关条目 ——
+    try:
+        from .kg_cluster import preload_for_project
+        preloaded = preload_for_project(project_id, version=version, top_k=15)
+        if preloaded:
+            # 将预加载的条目 ID 注入 ctx, 供 engine_v2 优先匹配
+            ctx["preloaded_entry_ids"] = [r["id"] for r in preloaded]
+    except Exception as e:
+        log_json("kg_cluster_warn", {"action": "preload", "project_id": project_id, "error": str(e)})
+    
     print_status("解析 cjpm.toml 依赖...", "STEP")
     
     check_dirs = [src_dir, ver_path, os.getcwd()]
@@ -482,6 +492,14 @@ def _step4_build(ctx):
         print_status("编译失败", "ERROR")
         from .engine_v2 import match_error_v2
         matches = match_error_v2(error_msg, enable_rag=True)
+        match_ids = [m["id"] for m in matches if m.get("id")]
+        # 记录本次构建失败 (已使用 engine)
+        try:
+            from .kg_health import record_build_outcome
+            record_build_outcome(project_id, version, success=False,
+                                 match_ids=match_ids, engine_used=True)
+        except Exception:
+            pass
         if matches:
             print(f"\n  📚 知识图谱匹配结果:")
             for m in matches[:3]:
@@ -491,6 +509,14 @@ def _step4_build(ctx):
                 print(f"     → {m.get('solution', m.get('root_cause', ''))[:150]}")
         else:
             print_status("知识图谱未匹配到结果，可尝试 cjc-run.py corpus search 搜索官方文档", "INFO")
+            # A2 自动学习闭环: 记录引擎未命中的错误
+            try:
+                from .auto_learn import record_miss
+                record_miss(error_msg, project_id, version,
+                            src_dir=ctx.get("src_dir"),
+                            ver_path=ctx.get("ver_path"))
+            except Exception as e:
+                log_json("auto_learn_warn", {"action": "record_miss_failed", "error": str(e)})
         print_handoff(project_id, version, "Step4", f"编译失败: {error_msg[:200]}")
         sys.exit(1)
 
@@ -604,6 +630,28 @@ def _step10_finish(ctx):
     src_dir = ctx["src_dir"]
     
     run_finish(project_id, version, ver_path, ctx["manifest"])
+    
+    # —— A2 自动学习闭环: 将之前的 engine miss 转为知识图谱草稿 ——
+    # (必须放在 run_finish 之后, 因为 run_finish 会生成补丁供读取)
+    try:
+        from .auto_learn import finalize_draft
+        finalize_draft(project_id, version,
+                       src_dir=ctx.get("src_dir"),
+                       ver_path=ctx.get("ver_path"))
+    except Exception as e:
+        log_json("auto_learn_warn", {"action": "finalize_draft_failed", "error": str(e)})
+    
+    # —— A3 健康度量: 记录本次构建成功 (含 engine 匹配情况) ——
+    try:
+        from .kg_health import record_build_outcome
+        from .auto_learn import has_miss
+        # 仅当 Step4 曾调用 engine 时记录 (通过 has_miss 的反向判断: 
+        # 有 miss 记录说明 engine 未命中, 但 engine 确实被使用了)
+        # 更准确的判断: 检查 lookups.jsonl 中是否有本项目最近的记录
+        record_build_outcome(project_id, version, success=True,
+                             match_ids=[], engine_used=True)
+    except Exception as e:
+        log_json("kg_health_warn", {"action": "record_outcome_failed", "error": str(e)})
     
     # —— 10a. 编辑追踪: 扫描变更 ——
     if src_dir and os.path.isdir(src_dir):

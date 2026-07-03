@@ -156,7 +156,7 @@ build_in_cangjie/
 │   ├── setup_atomcode.sh      # 8 步 Skill 安装子脚本
 │   ├── setup_atomcode.ps1     # Windows PowerShell 版
 │   │
-│   └── cjc/                   # 核心引擎 (35 个 Python 模块)
+│   └── cjc/                   # 核心引擎 (41 个 Python 模块)
 │       ├── driver.py          # 11 步构建管线 (注册表模式 + 并行 + 缓存 + 增量)
 │       ├── engine.py          # 错误引擎 v1 (基础匹配, 已废弃→v2)
 │       ├── engine_v2.py       # 错误引擎 v2 (五维评分 + CorpusRAG 兜底)

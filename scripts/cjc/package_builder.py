@@ -193,6 +193,13 @@ def build_package(project_id, version, ver_path, manifest, src_dir):
     print_status(f"SHA256: {sha256[:16]}... ({sha_file})", "OK")
     # =====================
     
+    # === D4 SBOM CycloneDX 生成 ===
+    sbom = _generate_sbom(project_id, version, pkg_info, manifest)
+    sbom_file = os.path.join(packaging_dir, pkg_name.replace(".tar.gz", ".sbom.json"))
+    save_text(sbom_file, json.dumps(sbom, ensure_ascii=False, indent=2))
+    print_status(f"SBOM: {sbom_file} ({len(json.dumps(sbom))} bytes)", "OK")
+    # ==============================
+    
     pkg_size = os.path.getsize(output_path)
     print_status(f"打包完成: {pkg_name} ({_format_size(pkg_size)})", "OK")
     
@@ -223,6 +230,106 @@ def _format_size(size):
             return f"{size:.1f} {unit}"
         size /= 1024
     return f"{size:.1f} TB"
+
+
+# ================================================================
+#  D4 SBOM (CycloneDX) 生成
+# ================================================================
+
+def _generate_sbom(project_id, version, pkg_info, manifest):
+    """生成 CycloneDX 格式的 SBOM (Software Bill of Materials)
+
+    CycloneDX v1.4 JSON 格式, 记录:
+      - 包元数据 (名称/版本/许可证)
+      - 依赖树 (从 cjpm.toml / manifest 提取)
+      - 构建环境 (平台/工具链版本)
+      - 哈希校验 (SHA256)
+
+    参数:
+        project_id: 项目 ID
+        version: 版本号
+        pkg_info: build_package 返回的包信息
+        manifest: 项目 manifest
+
+    返回:
+        dict: CycloneDX v1.4 SBOM
+    """
+    from datetime import datetime, timezone
+
+    name = project_id.split("/")[-1]
+    cj_version = manifest.get("cangjie_version", "1.0.5")
+
+    # 从 manifest 提取依赖
+    dependencies = manifest.get("dependencies", [])
+    if not dependencies:
+        # 从 manifest.build_config 中提取
+        dep_config = manifest.get("build_config", {}).get("dependencies", {})
+        if dep_config:
+            dependencies = [{"name": k, "version": v} for k, v in dep_config.items()]
+
+    if not dependencies:
+        # 从 build_config 的其他字段推断
+        for key in ["stdx_version", "cangjie_version"]:
+            val = manifest.get(key) or manifest.get("build_config", {}).get(key)
+            if val:
+                dependencies.append({"name": key.replace("_version", ""), "version": val})
+
+    # 解析组件
+    components = []
+    # 主包作为首个组件
+    components.append({
+        "type": "library",
+        "name": name,
+        "version": version,
+        "purl": f"pkg:cangjie/{project_id}@{version}",
+        "sha256": pkg_info.get("sha256", ""),
+        "author": manifest.get("author", ""),
+        "licenses": [{"license": {"id": manifest.get("license", "MIT")}}],
+    })
+
+    # 依赖组件
+    for dep in dependencies:
+        d_name = dep.get("name", "?") if isinstance(dep, dict) else dep
+        d_ver = dep.get("version", "*") if isinstance(dep, dict) else "*"
+        components.append({
+            "type": "library",
+            "name": d_name,
+            "version": d_ver,
+            "purl": f"pkg:cangjie/{d_name}@{d_ver}",
+        })
+
+    # 构建 CycloneDX SBOM
+    sbom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.4",
+        "version": 1,
+        "metadata": {
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "tools": [{
+                "vendor": "build_in_cangjie",
+                "name": "cjc-run.py",
+                "version": manifest.get("build_config", {}).get("cjc_version", "12.0"),
+            }],
+            "component": components[0] if components else {},
+            "properties": [
+                {"name": "build_in_cangjie:platform", "value": pkg_info.get("platform", "")},
+                {"name": "build_in_cangjie:arch", "value": pkg_info.get("arch", "")},
+                {"name": "build_in_cangjie:cangjie_version", "value": cj_version},
+                {"name": "build_in_cangjie:artifact_count", "value": str(pkg_info.get("artifacts", 0))},
+            ],
+        },
+        "components": components,
+        "dependencies": [],
+    }
+
+    # 依赖关系: 主包 → 所有依赖
+    dep_refs = [c["purl"] for c in components[1:]] if len(components) > 1 else []
+    sbom["dependencies"].append({
+        "ref": components[0]["purl"],
+        "dependsOn": dep_refs,
+    })
+
+    return sbom
 
 
 def cmd_package(args):

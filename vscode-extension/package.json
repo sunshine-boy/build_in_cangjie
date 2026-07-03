@@ -1,0 +1,96 @@
+{
+  "name": "cangjie-builder",
+  "displayName": "Cangjie Build Helper",
+  "description": "build_in_cangjie VS Code 扩展：错误诊断、一键 engine 查询、保存时自动 pre-scan",
+  "version": "1.0.0",
+  "publisher": "build-in-cangjie",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Other"
+  ],
+  "keywords": ["cangjie", "build", "cjc", "cjpm"],
+  "activationEvents": [
+    "onLanguage:cangjie",
+    "onCommand:cangjie-builder.engineDiagnose",
+    "onCommand:cangjie-builder.preScan",
+    "onCommand:cangjie-builder.buildProject",
+    "onSave:*.cj"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "cangjie-builder.engineDiagnose",
+        "title": "Cangjie: 🔍 知识图谱诊断 (engine)"
+      },
+      {
+        "command": "cangjie-builder.preScan",
+        "title": "Cangjie: ⚡ 预扫描当前项目"
+      },
+      {
+        "command": "cangjie-builder.buildProject",
+        "title": "Cangjie: 🏗 构建当前项目"
+      },
+      {
+        "command": "cangjie-builder.quickFixFromKg",
+        "title": "Cangjie: 💡 从知识图谱获取修复建议"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "cangjie-builder.engineDiagnose",
+        "key": "ctrl+shift+e",
+        "when": "editorLangId == cangjie"
+      },
+      {
+        "command": "cangjie-builder.preScan",
+        "key": "ctrl+shift+s",
+        "when": "editorLangId == cangjie"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "cangjie-builder.engineDiagnose",
+          "when": "editorHasSelection",
+          "group": "cangjie@1"
+        },
+        {
+          "command": "cangjie-builder.quickFixFromKg",
+          "when": "editorHasSelection",
+          "group": "cangjie@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "cangjie-builder.buildProject"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Cangjie Build Helper",
+      "properties": {
+        "cangjie-builder.cjcPath": {
+          "type": "string",
+          "default": "",
+          "description": "cjc-run.py 的路径 (留空自动在项目根目录查找)"
+        },
+        "cangjie-builder.autoPreScanOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "保存 .cj 文件时自动运行预扫描"
+        },
+        "cangjie-builder.engineUrl": {
+          "type": "string",
+          "default": "",
+          "description": "engine 诊断 API URL (留空用本地 cjc-run.py)"
+        }
+      }
+    }
+  }
+}

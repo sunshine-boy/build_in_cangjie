@@ -163,6 +163,19 @@ def cmd_graph_metrics(args):
     print(f"\n  最大 KV 文件 (TOP 5):")
     for eid, size in sorted(kv_sizes.items(), key=lambda x: -x[1])[:5]:
         print(f"    {eid}: {size} bytes")
+    
+    # A3 健康度量 (如有数据)
+    print()
+    try:
+        from .kg_health import compute_metrics
+        health = compute_metrics()
+        if health["coverage"]["total_lookups"] > 0:
+            print(f"\n  A3 健康度量 (最近 {health['coverage']['total_lookups']} 次查询):")
+            print(f"    覆盖率: {health['coverage']['rate']*100:.1f}% ({health['coverage']['matched_lookups']}/{health['coverage']['total_lookups']})")
+            print(f"    衰减率: {health['decay']['stagnant_ratio']*100:.1f}% ({health['decay']['stagnant_entries']} 条停滞)")
+            print(f"    准确率: {health['accuracy']['rate']*100:.1f}% ({health['accuracy']['successful_builds']}/{health['accuracy']['total_builds_with_matches']})")
+    except Exception:
+        pass
 
 
 # ============================================================

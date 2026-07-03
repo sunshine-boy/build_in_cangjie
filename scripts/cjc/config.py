@@ -40,6 +40,11 @@ CJFMT_CMD = "cjfmt"
 CJLINT_CMD = "cjlint"
 CJCOV_CMD = "cjcov"
 
+# === 远程构建缓存 (C1) ===
+REMOTE_CACHE_URL = os.environ.get("CJC_REMOTE_CACHE_URL", "")
+REMOTE_CACHE_ENABLED = bool(REMOTE_CACHE_URL)
+CACHE_COMPRESS_LEVEL = 6  # gzip level for cache tarballs"
+
 # === 构建步骤定义 ===
 # 步骤键名即为管线中的显示名，共11步（含Step2.5）
 # Step1: 项目注册 + 源码获取 + 备份 + 自动应用历史补丁 + Skills注入

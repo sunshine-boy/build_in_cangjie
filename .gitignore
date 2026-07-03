@@ -27,6 +27,10 @@ Desktop.ini
 .workbuddy/
 *.swp
 *.swo
+
+# ── VS Code Extension (E2) ──
+vscode-extension/node_modules/
+vscode-extension/*.vsix
 *~
 *.sublime-project
 *.sublime-workspace

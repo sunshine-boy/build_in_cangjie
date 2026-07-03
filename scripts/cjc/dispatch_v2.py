@@ -401,14 +401,16 @@ def cmd_dispatch_v2(args):
       --max-retries <N>  质量不达标最大重试次数 (默认 3, 需 --verify)
       --tasklist         生成 AtomCode 子任务清单
       --tasklist-output <path>  子任务清单输出路径
+      --remote <hosts>   远程主机列表 (逗号分隔), C2 分布式构建
     """
     if not args:
         print("用法: cjc-run.py dispatch plan|run|status <proj1> [proj2...]")
-        print("选项: --parallel=N  --report  --verify  --max-retries=N  --tasklist")
+        print("选项: --parallel=N  --report  --verify  --max-retries=N  --tasklist  --remote=host1,host2")
         print()
         print("示例:")
         print("  cjc-run.py dispatch plan json4cj yaml4cj zip4cj --parallel=2")
         print("  cjc-run.py dispatch run  json4cj yaml4cj --verify --max-retries=3 --report")
+        print("  cjc-run.py dispatch run  json4cj yaml4cj --remote=node1,node2 --parallel=4")
         print("  cjc-run.py dispatch run  json4cj yaml4cj --tasklist --tasklist-output=./tasks.md")
         sys.exit(1)
     
@@ -420,6 +422,7 @@ def cmd_dispatch_v2(args):
     max_retries = 3
     do_tasklist = False
     tasklist_output = None
+    remote_hosts = []  # C2: 远程主机列表
     
     for a in args[1:]:
         if a.startswith("--parallel="):
@@ -435,6 +438,9 @@ def cmd_dispatch_v2(args):
         elif a.startswith("--tasklist-output="):
             tasklist_output = a.split("=", 1)[1]
             do_tasklist = True
+        elif a.startswith("--remote="):
+            hosts_str = a.split("=", 1)[1]
+            remote_hosts = [h.strip() for h in hosts_str.split(",") if h.strip()]
         else:
             projects.append(a)
     
@@ -480,6 +486,27 @@ def cmd_dispatch_v2(args):
             print(f"\n  📋 AtomCode 子任务清单: {output}")
     
     elif cmd == "run":
+        # C2 远程分发模式
+        if remote_hosts:
+            project_status = _exec_remote_dispatch(projects, parallel, remote_hosts)
+            total = len(project_status)
+            success = sum(1 for s in project_status.values() if s.get("status") == "success")
+            failed = sum(1 for s in project_status.values() if s.get("status") == "failed")
+            print(f"\n\n{'='*60}")
+            print(f"  分布式构建完成")
+            print(f"  ✅ {success}/{total} 成功 | ❌ {failed} 失败")
+            print(f"{'='*60}")
+            for pid, s in project_status.items():
+                icon = "✅" if s.get("status") == "success" else "❌"
+                err = s.get("error", "")[:80]
+                print(f"  {icon} {pid} → {s.get('host', '?')} ({s.get('status')})")
+                if err:
+                    print(f"     {err}")
+            if generate_report:
+                report_path = _generate_batch_report(project_status)
+                print(f"\n  📊 批量报告: {report_path}")
+            return
+
         summary_mode = "质量门禁自动检查" if do_verify else "仅构建"
         print(format_step(f"批量构建执行 — {summary_mode}"))
         print(f"  项目数: {len(projects)} | 并行度: {parallel}")
@@ -612,3 +639,109 @@ def cmd_dispatch_v2(args):
         print(f"  3. 每个 sub-agent 复制任务卡片, 加载 build_in_cangjie SKILL.md")
         print(f"  4. sub-agent 完成编译后回报主 Agent")
         print(f"  5. 主 Agent 运行质量门禁检查, 不通过打回重做")
+
+
+# ─── C2 远程构建分发 ──────────────────────────────────────
+
+def _build_remote(project_id, version, remote_host, results_dict):
+    """在远程主机上执行构建 (通过 SSH)
+
+    使用 SSH 连接到远程主机, 在远程执行 cjc-run.py build。
+    结果通过 stdout 回传并解析。
+
+    Args:
+        project_id: 项目 ID
+        version: 版本号
+        remote_host: 主机名或 IP
+        results_dict: 共享结果字典
+    """
+    results_dict[project_id] = {
+        "status": "remote_pending",
+        "host": remote_host,
+        "started": timestamp(),
+    }
+
+    # Step 1: 远程注册项目
+    print_status(f"[{remote_host}] 注册 {project_id} v{version}...", "STEP")
+    init_cmd = (
+        f"ssh {remote_host} "
+        f"\"cd {os.getcwd()} && python3 cjc-run.py init {project_id} {version}\""
+    )
+    result = run_cmd(init_cmd, timeout=60)
+    if not result["success"]:
+        results_dict[project_id] = {
+            "status": "error", "host": remote_host,
+            "error": f"远程注册失败: {result['stderr'][:200]}",
+        }
+        return
+
+    # Step 2: rsync 同步项目目录到远程
+    print_status(f"[{remote_host}] 同步源码...", "STEP")
+    namespace = project_id.split("/")[0] if "/" in project_id else project_id
+    proj_name = project_id.split("/")[-1]
+    remote_base = f"{remote_host}:{os.path.join(os.getcwd(), 'archives', namespace)}"
+    sync_cmd = (
+        f"rsync -az --partial "
+        f"archives/{namespace}/{proj_name}/ {remote_base}/{proj_name}/"
+    )
+    run_cmd(sync_cmd, timeout=120)
+
+    # Step 3: 远程构建
+    print_status(f"[{remote_host}] 构建 {project_id} v{version}...", "STEP")
+    results_dict[project_id] = {"status": "remote_building", "host": remote_host}
+    build_cmd = (
+        f"ssh {remote_host} "
+        f"\"cd {os.getcwd()} && python3 cjc-run.py build {project_id} {version}\""
+    )
+    result = run_cmd(build_cmd, timeout=600)
+
+    if result["success"]:
+        results_dict[project_id] = {
+            "status": "success", "host": remote_host,
+            "completed": timestamp(),
+        }
+    else:
+        results_dict[project_id] = {
+            "status": "failed", "host": remote_host,
+            "error": result["stderr"][:500],
+        }
+
+
+def _exec_remote_dispatch(projects, parallel, remote_hosts):
+    """在远程主机上分发执行构建"""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    project_status = OrderedDict()
+    host_count = len(remote_hosts)
+
+    print(format_step(f"分布式构建 — {len(projects)} 项目 → {host_count} 主机"))
+    print(f"  主机: {', '.join(remote_hosts)}")
+    print()
+
+    # 轮询分配项目到主机
+    assignments = {}
+    for i, p in enumerate(projects):
+        host = remote_hosts[i % host_count]
+        assignments.setdefault(host, []).append(p)
+
+    for host, host_projects in assignments.items():
+        print(f"  📡 {host}: {len(host_projects)} 项目 → {', '.join(host_projects)}")
+
+    for host, host_projects in assignments.items():
+        print(f"\n  🚀 远程主机: {host}")
+        from .registry import _resolve_project_path
+        proj_versions = {}
+        for p in host_projects:
+            pp = _resolve_project_path(p)
+            versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))] if os.path.exists(pp) else []
+            proj_versions[p] = sorted(versions)[-1] if versions else "latest"
+
+        with ThreadPoolExecutor(max_workers=min(parallel, len(host_projects))) as ex:
+            futures = {ex.submit(_build_remote, p, v, host, project_status): p for p, v in proj_versions.items()}
+            for f in as_completed(futures):
+                try:
+                    f.result()
+                except Exception:
+                    pass
+
+    return project_status

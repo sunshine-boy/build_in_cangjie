@@ -6,6 +6,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
 
 用法:
   cjc-run.py init <project> <version>            注册新项目
+  cjc-run.py init <project> <version> --template=lib|cli|ffi  从模板脚手架创建项目 (D1)
   cjc-run.py status <project>                    查看构建状态
   cjc-run.py build <project> [version]           完整 11 步构建
   cjc-run.py build <project> --resume-from=StepN  从中断点恢复
@@ -26,6 +27,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py refresh-patch <project> [version]    补丁管线（--auto/--list/--apply/--check）
   cjc-run.py corpus sync|search|status            CangjieCorpus RAG 知识源管理
   cjc-run.py skills sync|list|use|inject|resolve  CangjieSkills 技能管理 (v2 动态解析)
+  cjc-run.py skills create|export|install|info|search  技能市场: 创建/导出/安装/详情/搜索 (B2)
   cjc-run.py track <work_dir> [snapshot|scan]     源码编辑追踪
   cjc-run.py workflow-check [project] [--skip-rework] W1-W5 工作流合规检查 (v2 含打回协议)
   cjc-run.py summary                              自动生成 SUMMARY.md
@@ -34,6 +36,28 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py serve [--port=8765] [--poll=5]       实时监控服务 (SSE)
   cjc-run.py ci-init [--workflow=ci|release]     生成 GitHub Actions 模板
   cjc-run.py plugin list|info|enable|disable      插件市场管理
+  cjc-run.py plugin install|search|create          插件市场: 安装/搜索/创建 (D3)
+
+  === C1 远程构建缓存 (v12) ===
+  cjc-run.py cache [status|push|pull|check]       本地/远程构建缓存管理
+
+  === C4 文件级增量构建 (v12) ===
+  cjc-run.py incremental check|save|report|graph <project>  文件级增量: 仅重编变更及受影响编译单元
+
+  === D2 TPC 移植自动化 (v12) ===
+  cjc-run.py port analyze|scaffold|plan|list   Java/Kotlin → Cangjie 移植脚手架
+
+  === E4 构建溯源 (v12) ===
+  cjc-run.py trace <artifact> [--sha256|list]  反查产物来源（项目/版本/平台/补丁/manifest）
+
+  === A2 自动学习闭环 (v12) ===
+  cjc-run.py auto-learn [list|drafts]             查看待处理的引擎未命中记录/自动生成的草稿
+
+  === A3 知识图谱健康度量 (v12) ===
+  cjc-run.py kg-health [metrics|lookups|outcomes] 查看知识图谱覆盖率/衰减率/准确率
+
+  === A4 跨项目知识迁移 (v12) ===
+  cjc-run.py kg-cluster [list|info|similar|query|preload]  条目聚类、相似推荐、跨项目预加载
 
   === 子Agent 协作框架 (v2) ===
   cjc-run.py agent spawn <project> [version]     生成子Agent上下文（含SKILL注入+技能解析）
@@ -41,6 +65,9 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py agent report <project> [version]    子Agent结果上报
   cjc-run.py agent collect [task-id...]          主Agent汇总检查 G0-G5，不合格打回
   cjc-run.py agent status                        查看所有子任务状态
+  cjc-run.py agent topology                      Agent 拓扑视图 (B1)
+  cjc-run.py agent memory [stats|recall|list]    Agent 记忆持久化 (B3)
+  cjc-run.py agent super-collect                 跨分区超级汇总 (B4 多主Agent)
 
   === 兼容/旧版 ===
   cjc-run.py atomcode <context>                   AtomCode Agent 上下文注入 (内部命令)
@@ -97,6 +124,20 @@ COMMANDS = {
     # CI / 插件
     "ci-init":        ("cjc.ci_generator",    "cmd_ci_init"),
     "plugin":         ("cjc.plugin_manager",  "cmd_plugin"),
+    # C1 远程构建缓存
+    "cache":          ("cjc.cache",           "cmd_cache"),
+    # C4 文件级增量构建
+    "incremental":    ("cjc.cache",           "cmd_incremental"),
+    # D2 TPC 移植自动化
+    "port":           ("cjc.port",            "cmd_port"),
+    # E4 构建溯源
+    "trace":          ("cjc.trace",           "cmd_trace"),
+    # A2 自动学习闭环
+    "auto-learn":     ("cjc.auto_learn",      "cmd_auto_learn"),
+    # A3 知识图谱健康度量
+    "kg-health":      ("cjc.kg_health",       "cmd_kg_health"),
+    # A4 跨项目知识迁移
+    "kg-cluster":     ("cjc.kg_cluster",      "cmd_kg_cluster"),
 }
 
 

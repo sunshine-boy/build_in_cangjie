@@ -7,6 +7,7 @@ cjc/build_metrics.py — 构建耗时分析与趋势监测
   - record_build(): 记录单次构建耗时数据
   - generate_report(): 生成构建性能报告
   - detect_anomalies(): 检测异常变慢的步骤
+  - predict_duration(): C3 构建耗时预测 (基于历史 + 项目规模)
 """
 
 import os
@@ -187,4 +188,181 @@ def cmd_metrics(args):
             print(f"    {status_icon} {r['project']} v{r['version']} — {r['total_duration']}s ({r['timestamp'][:16]})")
     
     else:  # report
+        generate_report(project_id)
+
+
+# ================================================================
+#  C3 构建耗时预测 — 基于历史 + 项目规模的轻量回归模型
+# ================================================================
+
+def estimate_project_size(project_id, version, src_dir=None):
+    """估算项目规模 (C3)
+
+    返回:
+        dict: { "cj_file_count": N, "total_lines": N, "dep_depth": N, "dep_count": N }
+    """
+    result = {"cj_file_count": 0, "total_lines": 0, "dep_depth": 0, "dep_count": 0}
+    if src_dir and os.path.isdir(src_dir):
+        for root, dirs, files in os.walk(src_dir):
+            dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'target']
+            for f in files:
+                if f.endswith(('.cj', '.cangjie')):
+                    result["cj_file_count"] += 1
+                    try:
+                        result["total_lines"] += len(open(os.path.join(root, f), 'rb').read().splitlines())
+                    except Exception:
+                        pass
+            if "cjpm.toml" in files:
+                try:
+                    content = open(os.path.join(root, "cjpm.toml"), 'r').read()
+                    result["dep_count"] = sum(1 for l in content.split('\n') if 'deps' in l.lower() or 'dependency' in l.lower())
+                except Exception:
+                    pass
+    return result
+
+
+def predict_duration(project_id, version=None, src_dir=None):
+    """预测本次构建的预计耗时
+
+    基于: 同类项目历史平均 + 项目规模 (.cj 文件数) + 依赖深度
+
+    返回:
+        dict: { "predicted_total": s, "step_predictions": {}, "confidence": str, ... }
+    """
+    size = estimate_project_size(project_id, version, src_dir)
+    cj_count = size["cj_file_count"]
+
+    history = _load_history(limit=100)
+    if not history:
+        base = 30.0 + 2.0 * cj_count + 5.0 * size["dep_count"]
+        return {
+            "predicted_total": round(base, 1),
+            "step_predictions": {"Step4": round(base * 0.4, 1)},
+            "confidence": "low", "source": "formula",
+            "project_size": size, "baseline_count": 0,
+        }
+
+    def bucket(c):
+        return "small" if c <= 5 else "medium" if c <= 20 else "large"
+
+    buckets = {"small": [], "medium": [], "large": []}
+    for r in history:
+        sc = r.get("step_count", 5)
+        buckets[bucket(sc)].append(r["total_duration"])
+
+    current = bucket(cj_count)
+    candidates = buckets[current] or buckets.get("medium") or buckets.get("small") or buckets.get("large")
+    source = f"bucket_{current}" if buckets[current] else f"bucket_{current}_fallback"
+
+    if candidates:
+        avg = sum(candidates) / len(candidates)
+        scale = max(0.3, min(3.0, 1.0 + (cj_count - 5) * 0.05))
+        predicted = avg * scale
+
+        step_preds = {}
+        for r in history[-5:]:
+            for s, d in r.get("steps", {}).items():
+                step_preds.setdefault(s, []).append(d)
+        step_preds = {s: round(sum(v) / len(v) * scale, 1) for s, v in step_preds.items()}
+
+        conf = "high" if len(candidates) >= 5 else "medium" if len(candidates) >= 2 else "low"
+        return {
+            "predicted_total": round(predicted, 1),
+            "step_predictions": step_preds,
+            "confidence": conf, "source": source,
+            "project_size": size, "baseline_count": len(candidates),
+        }
+
+    return {"predicted_total": 30.0, "step_predictions": {"Step4": 15.0},
+            "confidence": "low", "source": "default", "project_size": size, "baseline_count": 0}
+
+
+def check_duration_anomaly(project_id, version, actual_duration, src_dir=None):
+    """检查实际耗时与预测的偏差"""
+    pred = predict_duration(project_id, version, src_dir)
+    if pred["baseline_count"] == 0 and pred["source"] == "default":
+        return None
+    predicted = pred["predicted_total"]
+    if predicted <= 0:
+        return None
+    deviation = (actual_duration - predicted) / predicted * 100
+    if abs(deviation) < 15:
+        return {"is_anomaly": False, "deviation_pct": round(deviation)}
+    severity = "critical" if deviation > 100 else "warning" if deviation > 30 else "info"
+    label = "慢" if deviation > 0 else "快"
+    return {
+        "is_anomaly": abs(deviation) >= 15,
+        "predicted": round(predicted, 1),
+        "actual": round(actual_duration, 1),
+        "deviation_pct": round(deviation),
+        "severity": severity,
+        "message": f"比预期{label} {abs(deviation):.0f}% (预期 {predicted:.0f}s, 实际 {actual_duration:.0f}s)",
+    }
+
+
+def _read_manifest_src_dir(project_id, version="latest"):
+    """从 manifest 读取 src_dir"""
+    try:
+        from .registry import _resolve_project_path
+        pp = _resolve_project_path(project_id)
+        if version == "latest":
+            versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))]
+            version = sorted(versions)[-1] if versions else "latest"
+        vp = os.path.join(pp, version)
+        mf = os.path.join(vp, "manifest.yaml")
+        if os.path.exists(mf):
+            m = load_yaml(mf)
+            src = m.get("build_config", {}).get("src_dir", "")
+            if src and os.path.isdir(src):
+                return src
+            src_path = os.path.join(vp, "src")
+            if os.path.isdir(src_path):
+                return src_path
+    except Exception:
+        pass
+    return None
+
+
+def cmd_metrics_prediction(args):
+    """CLI: cjc-run.py metrics predict <project> [version]"""
+    if len(args) < 1:
+        print("用法: cjc-run.py metrics predict <project> [version]")
+        return
+    project_id = args[0]
+    version = args[1] if len(args) > 1 else "latest"
+    src_dir = _read_manifest_src_dir(project_id, version)
+    pred = predict_duration(project_id, version, src_dir)
+    print(f"\n  ⏱  {project_id} v{version} 构建耗时预测")
+    print(f"  {'─' * 50}")
+    print(f"  预计总耗时: {pred['predicted_total']:.0f}s  置信度: {pred['confidence']}")
+    print(f"  基准:       {pred['source']} ({pred['baseline_count']} 次构建)")
+    print(f"  项目规模:   {pred['project_size']['cj_file_count']} .cj 文件, {pred['project_size']['total_lines']} 行, {pred['project_size']['dep_count']} 依赖")
+    if pred["step_predictions"]:
+        print(f"\n  各步骤预计:")
+        for s, d in sorted(pred["step_predictions"].items(), key=lambda x: -x[1]):
+            pct = d / max(pred["predicted_total"], 1) * 100
+            bar = "█" * max(1, int(pct / 5))
+            print(f"    {s:<10} {d:>6.0f}s  {pct:>4.0f}%  {bar}")
+
+
+def cmd_metrics(args):
+    """CLI 入口: cjc-run.py metrics [report|anomalies|history|predict]"""
+    subcmd = args[0] if args else "report"
+    project_id = args[1] if len(args) > 1 else None
+    if subcmd == "predict":
+        cmd_metrics_prediction(args[1:] if len(args) > 1 else [])
+    elif subcmd == "anomalies" or subcmd == "check":
+        anomalies = detect_anomalies(project_id)
+        if not anomalies:
+            print_status("未检测到性能异常", "OK")
+    elif subcmd == "history":
+        records = _load_history(project_id, limit=50)
+        if not records:
+            print_status("无历史数据", "WARN")
+            return
+        print(f"\n  最近 {len(records)} 次构建:")
+        for r in records:
+            icon = "✅" if r.get("status") == "success" else "❌"
+            print(f"    {icon} {r['project']} v{r['version']} — {r['total_duration']}s ({r['timestamp'][:16]})")
+    else:
         generate_report(project_id)

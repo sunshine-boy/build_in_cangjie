@@ -1,0 +1,9 @@
+{
+  "_test_temp_plugin": {
+    "description": "_test_temp_plugin 插件描述",
+    "version": "1.0.0",
+    "author": "",
+    "source": "builtin",
+    "tags": []
+  }
+}

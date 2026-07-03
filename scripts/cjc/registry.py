@@ -52,75 +52,199 @@ def _resolve_project_path(project_id):
 
 def cmd_init(args):
     """注册新项目
-    
-    用法: cjc-run.py init <project_id> <version>
+
+    用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi]
     示例: cjc-run.py init example/http-server 1.0.0
+          cjc-run.py init example/my-cli 1.0.0 --template=cli
+          cjc-run.py init example/mylib 1.0.0 --template=lib
+          cjc-run.py init example/my-ffi 1.0.0 --template=ffi
     """
     if len(args) < 2:
-        print("用法: cjc-run.py init <project_id> <version>")
+        print("用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi]")
         print("示例: cjc-run.py init example/http-server 1.0.0")
+        print("      cjc-run.py init example/my-cli 1.0.0 --template=cli")
+        print("      cjc-run.py init example/mylib 1.0.0 --template=lib")
         sys.exit(1)
 
     project_id = args[0]
     version = args[1]
-    
+    template = None
+    for a in args[2:]:
+        if a.startswith("--template="):
+            template = a.split("=", 1)[1]
+
     print(format_step("Step 1: 项目注册"))
     print_status(f"注册项目: {project_id} v{version}", "STEP")
-    
+
     # 创建项目目录
     project_path = _resolve_project_path(project_id)
     version_path = os.path.join(project_path, version)
-    
+
     if os.path.exists(version_path):
         print_status(f"版本目录已存在: {version_path}", "WARN")
         choice = input("  是否覆盖？(y/N): ").strip().lower()
         if choice != "y":
             print_status("取消注册", "INFO")
             return
-    
+
     # 创建目录
     os.makedirs(version_path, exist_ok=True)
     for subdir in ["patches", "packaging", "reports"]:
         os.makedirs(os.path.join(version_path, subdir), exist_ok=True)
-    
+
     # 创建项目级 manifest
     manifest = dict(MANIFEST_TEMPLATE)
     manifest["id"] = project_id
     manifest["name"] = project_id.split("/")[-1]
     manifest["created_at"] = timestamp()
-    
+
     project_manifest_path = os.path.join(project_path, "manifest.yaml")
     if not os.path.exists(project_manifest_path):
         save_yaml(project_manifest_path, manifest)
     else:
         print_status("项目 manifest 已存在，跳过", "WARN")
-    
+
     # 创建版本级 manifest
     ver_manifest = dict(VERSION_MANIFEST_TEMPLATE)
     ver_manifest["version"] = version
-    
+
     ver_manifest_path = os.path.join(version_path, "manifest.yaml")
     save_yaml(ver_manifest_path, ver_manifest)
-    
-    # 创建 README
+
+    # ─── D1 项目模板脚手架 ─────────────────────────────
+    if template:
+        _scaffold_from_template(project_id, version, version_path, template)
+    else:
+        # 无模板: 创建默认 README 和 notes
+        _create_default_readme(project_id, version, version_path)
+        _create_default_notes(project_id, version, version_path)
+
+    print_status(f"项目注册完成", "OK")
+    print(f"  项目路径: {project_path}")
+    print(f"  版本路径: {version_path}")
+
+
+# ─── D1 项目模板脚手架 ──────────────────────────────────
+
+_TEMPLATE_MAP = {
+    "lib": {
+        "dir": "cjpm-lib",
+        "desc": "Cangjie 库项目模板 (src/ + test/)",
+    },
+    "cli": {
+        "dir": "cjpm-cli",
+        "desc": "Cangjie CLI 命令行工具模板 (src/main.cj + [bin])",
+    },
+    "ffi": {
+        "dir": "cjpm-ffi",
+        "desc": "Cangjie FFI 绑定模板 (src/ + native/)",
+    },
+}
+
+
+def _scaffold_from_template(project_id, version, version_path, template_name):
+    """从模板目录复制文件到项目版本路径"""
+    from .config import TEMPLATES_DIR
+    import shutil
+
+    template_info = _TEMPLATE_MAP.get(template_name)
+    if not template_info:
+        print_status(f"未知模板: {template_name} (可选: {', '.join(_TEMPLATE_MAP.keys())})", "WARN")
+        _create_default_readme(project_id, version, version_path)
+        _create_default_notes(project_id, version, version_path)
+        return
+
+    template_dir = os.path.join(TEMPLATES_DIR, template_info["dir"])
+    if not os.path.isdir(template_dir):
+        print_status(f"模板目录不存在: {template_dir}", "ERROR")
+        return
+
+    project_name = project_id.split("/")[-1]
+    src_target = os.path.join(version_path, "src")
+    os.makedirs(src_target, exist_ok=True)
+    copied = 0
+
+    for root, dirs, files in os.walk(template_dir):
+        # 跳过 .gitkeep
+        if '.gitkeep' in files:
+            files.remove('.gitkeep')
+        for fn in files:
+            fp = os.path.join(root, fn)
+            # 计算相对于模板目录的路径
+            rel = os.path.relpath(fp, template_dir)
+            # 移除顶层模板目录名 (如 cjpm-lib/) 前缀
+            parts = rel.split(os.sep)
+            rel_clean = os.sep.join(parts[1:]) if len(parts) > 1 else parts[0]
+
+            if fn == "cjpm.toml":
+                target = os.path.join(version_path, "cjpm.toml")
+            elif fn.endswith(".cj") or fn.endswith(".cangjie"):
+                target = os.path.join(src_target, rel_clean)
+            else:
+                target = os.path.join(version_path, rel_clean)
+
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(fp, target)
+
+            # 替换占位符
+            if fn in ("cjpm.toml", "README.md") or fn.endswith((".cj", ".cangjie")):
+                _replace_placeholders(target, project_name)
+            copied += 1
+
+    print_status(f"模板 {template_name}: 已生成 {copied} 个文件", "OK")
+    print(f"  描述: {template_info['desc']}")
+    print(f"  使用: cjc-run.py build {project_id} {version}")
+
+    # 更新 manifest src_dir
+    manifest_path = os.path.join(version_path, "manifest.yaml")
+    if os.path.exists(manifest_path):
+        m = load_yaml(manifest_path)
+        m.setdefault("build_config", {})["src_dir"] = src_target
+        m["build_config"]["template"] = template_name
+        save_yaml(manifest_path, m)
+
+    # 创建 notes.md
+    _create_default_notes(project_id, version, version_path)
+
+
+def _replace_placeholders(filepath, project_name):
+    """替换模板文件中的占位符"""
+    try:
+        content = open(filepath, 'r', encoding='utf-8').read()
+        replacements = {
+            "mylib4cj": f"{project_name}4cj",
+            "mycli": project_name,
+            "myffi4cj": f"{project_name}4cj",
+            "TODO: 一句话描述库功能": f"{project_name} — Cangjie 库",
+            "TODO: CLI 工具描述": f"{project_name} — Cangjie CLI 工具",
+            "TODO: FFI 绑定描述 (如 libfoo4cj)": f"{project_name} — Cangjie FFI 绑定",
+        }
+        for old, new in replacements.items():
+            content = content.replace(old, new)
+        with open(filepath, 'w', encoding='utf-8') as f:
+            f.write(content)
+    except Exception:
+        pass
+
+
+def _create_default_readme(project_id, version, version_path):
+    """创建默认 README"""
     readme_path = os.path.join(version_path, "README.md")
     if not os.path.exists(readme_path):
         with open(readme_path, "w", encoding="utf-8") as f:
             f.write(f"# {project_id} v{version}\n\n")
             f.write(f"注册时间: {timestamp()}\n\n")
             f.write("## 构建命令\n\n```bash\ncjc-run.py build {project_id} {version}\n```\n")
-    
-    # 创建适配笔记模板
+
+
+def _create_default_notes(project_id, version, version_path):
+    """创建默认适配笔记"""
     notes_path = os.path.join(version_path, "notes.md")
     if not os.path.exists(notes_path):
         with open(notes_path, "w", encoding="utf-8") as f:
             f.write(f"# {project_id} v{version} 适配笔记\n\n")
             f.write("## 环境信息\n\n- 仓颉版本: \n- 平台: \n- stdx 版本: \n\n")
             f.write("## 踩坑记录\n\n<!-- 编译过程中遇到的问题和解决方案 -->\n\n")
-    
-    print_status(f"项目注册完成", "OK")
-    print(f"  项目路径: {project_path}")
-    print(f"  版本路径: {version_path}")
 
 
 def cmd_status(args):
