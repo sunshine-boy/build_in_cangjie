@@ -609,6 +609,6 @@ cjc-run.py ci-init
 
 ---
 
-> **本文档由 build_in_cangjie v10.0 工程数据生成**  
+> **本文档由 build_in_cangjie v11.0 工程数据生成**  
 > **仓颉编译器版本**: 1.0.5 LTS | **知识图谱**: 274 条 | **测试**: 174 用例  
 > **版权**: Copyright (c) 2026 CodexBai & allincoding | **许可证**: MIT

@@ -1,4 +1,4 @@
-# Code Review 报告 — build_in_cangjie v10.0 全量审计
+# Code Review 报告 — build_in_cangjie v11.0 全量审计
 
 > **审查时间**: 2026-07-03 20:16  
 > **审查范围**: 33 个 Python 模块 +11 测试文件 + 15 根目录文件 ≈ 11,280 行  
@@ -35,7 +35,7 @@
 
 ```yaml
 # 当前值 (错误)              → 应为
-version: "1.0.0"            → "10.0.0"
+version: "1.0.0"            → "11.0.0"
 graph_count: 150            → 274
 python: ">=3.12"            → ">=3.9"  (CI 测试 3.9+3.13)
 ```
@@ -152,7 +152,7 @@ scripts/extract/  # 有 .py 文件, 无 __init__.py
 | 33→27 CLI 路由→模块映射 | ✅ 路由命名规范 (30 命令) |
 | 测试 174/174 全绿 | ✅ 0.58s |
 | LICENSE (MIT) | ✅ 存在 |
-| CHANGELOG.md | ✅ v1→v10 完整 |
+| CHANGELOG.md | ✅ v1→v11 完整 |
 | Dockerfile + DevContainer | ✅ 就绪 |
 | CI workflows (2) | ✅ ci.yml + release.yml |
 | macOS codesign 脚本 | ✅ 存在 |
@@ -163,7 +163,7 @@ scripts/extract/  # 有 .py 文件, 无 __init__.py
 
 ```
 Day 1 (1h) — P1 修复
-  ☐ fix skill.yaml: version → "10.0.0", graph_count → 274, python → ">=3.9"
+  ☐ fix skill.yaml: version → "11.0.0", graph_count → 274, python → ">=3.9"
   ☐ fix SKILL.md: "10步" → "11步" (全局替换)
   ☐ add route_module_map entries: atomcode, engine-v1, refresh-patch, resolve-deps
   ☐ README.md: add CHANGELOG.md link
@@ -184,7 +184,7 @@ Day 3+ (按需) — 测试补充
 ## 五、健康度趋势
 
 ```
-          v1.0  v5.0  v10.0 (当前)
+          v1.0  v5.0  v11.0 (当前)
 安全性     —     100%   100%    ████████████████████
 错误处理   —     90%    98%     ████████████████████
 代码质量   90%   100%   85%     ██████████████████    ← agent_runner膨胀

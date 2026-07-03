@@ -25,7 +25,7 @@
 - 远程仓库统一为 `atomgit.com`
 
 ### 修复 (Code Review P0-P2 清零)
-- `.atomcode/skill.yaml`: version/author/graph_count/python/cangjie 数据刷新到 v10.0
+- `.atomcode/skill.yaml`: version/author/graph_count/python/cangjie 数据刷新到 v11.0
 - `SKILL.md`: "10步"→"11步" / G0-G4→G0-G5
 - `cjc-run.py`: atomcode + engine-v1 补充到 HELP 文档
 - `README.md`: CHANGELOG 链接 + LICENSE badge Apache→MIT

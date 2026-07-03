@@ -5,7 +5,7 @@
 # 能够通过 cjc-run.py 命令行自主完成仓颉项目构建。
 
 name: build_in_cangjie
-version: "10.0.0"
+version: "11.0.0"
 description: "仓颉语言 AI 智能化编译与移植框架。11步构建管线 + 274条错误知识图谱 + engine v2五维评分 + G0-G5质量门禁 + 多平台编译适配 (macOS/Linux/Windows/HarmonyOS)。"
 author: "CodexBai & allincoding"
 license: "MIT"
