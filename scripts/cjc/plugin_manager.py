@@ -25,7 +25,7 @@ DISABLED_DIR = os.path.join(PLUGINS_DIR, ".disabled")
 MANIFEST_FILE = os.path.join(PLUGINS_DIR, "plugin.json")
 
 # 插件注册表 URL (预留)
-_PLUGIN_REGISTRY_URL = "https://atomgit.com/CodexBai/CangjiePluginRegistry"
+_PLUGIN_REGISTRY_URL = "https://atomgit.com/Cangjie-SIG/CangjiePluginRegistry"
 
 # 支持的钩子类型
 PLUGIN_HOOK_TYPES = ["step", "verify", "package"]

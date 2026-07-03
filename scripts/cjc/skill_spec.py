@@ -59,7 +59,7 @@ tags: ["cangjie", "{name}"]
 post_install: ""
 """
 
-_COMMUNITY_REGISTRY_URL = "https://atomgit.com/CodexBai/CangjieSkillsRegistry"
+_COMMUNITY_REGISTRY_URL = "https://atomgit.com/Cangjie-SIG/CangjieSkillsRegistry"
 
 
 def _find_skill_dir(name_or_key):

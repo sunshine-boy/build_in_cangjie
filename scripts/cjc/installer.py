@@ -25,7 +25,7 @@ _DOWNLOAD_SOURCES = {
     "atomgit": "AtomGit Releases (atomgit.com/CodexBai/cj-pkgs)",
 }
 
-_CJ_PKGS_REPO = "https://atomgit.com/CodexBai/cj-pkgs"
+_CJ_PKGS_REPO = "https://atomgit.com/Cangjie-SIG/cj-pkgs"
 
 
 def _detect_platform():
