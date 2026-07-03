@@ -134,36 +134,48 @@ def _extract_context(error_msg):
     return ctx
 
 
-def _coarse_filter_v2(error_msg, index_entries):
-    """阶段 1: 增强版索引粗筛
-    
+def _coarse_filter_v2(error_msg, index_entries, vector_recall_ids=None):
+    """阶段 1: 增强版索引粗筛 (A1 升级: 支持向量召回候选放宽关键词门槛)
+
     评分维度:
       - keyword_match:  关键词匹配数 / 总关键词数 (40%)
       - token_overlap:  词元重叠度 Jaccard 系数 (30%)
       - stage_bonus:    编译阶段权重加成 (15%)
       - severity_bonus: 严重度权重加成 (10%)
       - context_boost:  上下文提取加成 (5%)
+
+    A1 向量召回集成:
+      - vector_recall_ids: 向量召回的 top-K 候选 ID 集合
+      - 若 entry.id 在 vector_recall_ids 中, 即使 kw_matched==0 也保留 (语义近似候选)
+      - 向量召回候选额外获得 vector_score 加成 (0-0.1, 来自召回分数)
     """
     error_tokens = _tokenize(error_msg)
     error_context = _extract_context(error_msg)
     error_lower = error_msg.lower()
-    
+
+    # 向量召回分数查找表 (id → score)
+    vector_scores = {r["id"]: r["score"] for r in (vector_recall_ids or [])}
+    vector_id_set = set(vector_scores.keys())
+
     matches = []
-    
+
     for entry in index_entries:
         keywords = entry.get("match_keywords", "")
-        if not keywords:
+        entry_id = entry.get("id", "")
+        is_vector_candidate = entry_id in vector_id_set
+
+        if not keywords and not is_vector_candidate:
             continue
-        
-        keyword_list = [k.strip().strip('"').lower() for k in keywords.split(",")]
-        
+
+        keyword_list = [k.strip().strip('"').lower() for k in keywords.split(",")] if keywords else []
+
         # === 维度 1: 关键词匹配 (0-1) ===
         kw_matched = sum(1 for kw in keyword_list if kw and kw in error_lower)
         kw_score = kw_matched / max(len(keyword_list), 1) if keyword_list else 0
-        
-        if kw_matched == 0:
-            continue  # 至少一个关键词匹配才进入候选
-        
+
+        if kw_matched == 0 and not is_vector_candidate:
+            continue  # 非向量候选且无关键词匹配, 跳过
+
         # === 维度 2: 词元重叠 (Jaccard) ===
         entry_text = f"{entry.get('title', '')} {keywords}".lower()
         entry_tokens = _tokenize(entry_text)
@@ -184,21 +196,28 @@ def _coarse_filter_v2(error_msg, index_entries):
         # === 维度 4: 严重度加成 ===
         sev = entry.get("severity", "warning")
         severity_bonus = SEVERITY_WEIGHTS.get(sev, 1.0)
-        
-        # === 综合评分 ===
+
+        # === 维度 5: 向量召回加成 (A1) ===
+        # 向量召回候选获得 0-0.1 的额外加成 (来自 char n-gram TF-IDF 余弦相似度)
+        # 这让语义近似但关键词不精确匹配的候选也能获得合理排名
+        vector_score = vector_scores.get(entry_id, 0.0)
+
+        # === 综合评分 (A1: 加 vector_score 维度, 权重 0.10, 其他维度等比缩减) ===
         final_score = (
-            kw_score * 0.40 +
-            jaccard * 0.30 +
-            (stage_bonus / 2.0) * 0.15 +  # 归一化
-            (severity_bonus / 2.0) * 0.10 +
-            error_context["score_boost"] * 0.05
+            kw_score * 0.36 +
+            jaccard * 0.27 +
+            (stage_bonus / 2.0) * 0.135 +  # 归一化
+            (severity_bonus / 2.0) * 0.09 +
+            error_context["score_boost"] * 0.045 +
+            vector_score * 0.10
         )
-        
+
         matches.append({
             "entry": entry,
             "score": round(final_score, 4),
             "kw_score": round(kw_score, 3),
             "jaccard": round(jaccard, 3),
+            "vector_score": round(vector_score, 3),
             "stage_bonus": round(stage_bonus, 2),
             "id": entry.get("id", ""),
             "title": entry.get("title", "").strip('"'),
@@ -395,35 +414,43 @@ def _rag_fallback(error_msg, top_k=3):
 
 
 def match_error_v2(error_msg, platform=None, enable_rag=True):
-    """完整的 Phase 2 五阶段错误匹配 + RAG 兜底"""
+    """完整的 Phase 2 五阶段错误匹配 + RAG 兜底 (A1: 含向量召回)"""
     if not error_msg:
         return []
-    
+
     index = _load_index()
     if not index:
         # 索引不存在时直接走 RAG
         if enable_rag:
             return _rag_fallback(error_msg)
         return []
-    
-    matches = _coarse_filter_v2(error_msg, index)
+
+    # A1: 向量召回 top-30 候选 (char n-gram TF-IDF, 捕获拼写错误+语义近似)
+    # 失败时返回空列表, _coarse_filter_v2 退化为纯关键词匹配 (向后兼容)
+    try:
+        from .vector_recall import vector_recall
+        vector_results = vector_recall(error_msg, top_k=30)
+    except Exception:
+        vector_results = []
+
+    matches = _coarse_filter_v2(error_msg, index, vector_recall_ids=vector_results)
     matches = _fine_rank_v2(matches, error_msg)
     matches = _generate_solutions_v2(matches)
     matches = _principle_filter_v2(matches, platform)
     results = _output_v2(matches)
-    
+
     # 当结果置信度不足时，启用 RAG 兜底
     if enable_rag and results:
         high_conf = sum(1 for r in results if r.get("confidence") == "high")
         medium_conf = sum(1 for r in results if r.get("confidence") == "medium")
-        
+
         if high_conf < 1 and medium_conf < 2:
             rag_results = _rag_fallback(error_msg)
             if rag_results:
                 from .utils import print_status
                 print_status(f"知识图谱匹配度不足，启用 CangjieCorpus RAG 兜底 ({len(rag_results)} 条)", "INFO")
                 results.extend(rag_results)
-    
+
     return results
 
 

@@ -54,6 +54,7 @@ archives/_agents/
 # ── 构建缓存与上下文 ──
 archives/.build-cache/
 archives/.incremental/
+archives/.vector_cache/
 .build-contexts/
 
 # ── 仪表盘与日志 ──

@@ -7,7 +7,7 @@
 | 指标 | 数据 |
 |------|------|
 | 版本 | v11.0 (子Agent协作框架/G5自动化/打回重做闭环) |
-| Python 模块 | 34 个 (driver.py 拆出 cache/parallel/plugin_loader) |
+| Python 模块 | 35 个 (driver.py 拆出 cache/parallel/plugin_loader + vector_recall 向量召回) |
 | 仓颉原生模块 | 7 个 (.cj) |
 | 插件 | 3 个 (validate_manifest/size_report/auto_changelog) |
 | 已收录项目 | 6 个 (hello4cj/pinyin4cj/string-utils-cj/native-module-cj/markdown4cj/mustache4cj) |
@@ -30,6 +30,7 @@
 | 构建缓存 | `scripts/cjc/cache.py` | 步骤级增量 hash + 源码级构建缓存 |
 | 并行调度 | `scripts/cjc/parallel.py` | ThreadPoolExecutor 并行组 (依赖注入 _execute_step) |
 | 插件发现 | `scripts/cjc/plugin_loader.py` | plugins/ 目录外部步骤自动发现 (依赖注入 _STEP_HANDLERS) |
+| 向量召回 | `scripts/cjc/vector_recall.py` | A1: char n-gram TF-IDF 向量召回 (拼写错误容错+语义近似) |
 | 预扫描 | `scripts/cjc/pre_scan.py` | 构建前风险扫描 |
 | 引擎 v2 | `scripts/cjc/engine_v2.py` | 五维评分 + RAG 兜底 (含 _load_index 索引加载) |
 | 打包 | `scripts/cjc/package_builder.py` | 打包 (Strip + SHA256) |
@@ -67,11 +68,11 @@
 
 | 层级 | 文件 | 用例 | 覆盖范围 |
 |------|------|:---:|------|
-| unit | 10 | 108 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15)/verify(16)/patch_pipeline(15)/installer(14) |
+| unit | 11 | 132 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15)/verify(16)/patch_pipeline(15)/installer(14)/vector_recall(24) |
 | integration | 1 | 34 | 管线smoke/缓存/HANDOFF/并行/插件 |
 | regression | 1 | 19 | golden pattern/索引/KV解析/快照 |
 | engine | 1 | 58 | tokenize/context/coarse/fine/solutions/principle/output/RAG |
-| **总计** | **13** | **219** | |
+| **总计** | **14** | **243** | |
 
 ## 项目构建一览
 
