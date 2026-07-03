@@ -53,22 +53,23 @@ class TestPipelineSmoke:
                 f"{step_key} 未找到对应 handler"
 
     def test_pipeline_step_order(self):
-        """管线步骤顺序: Step1→Step2→Step2.5→...→Step10"""
+        """管线内置步骤顺序: Step1→Step2→Step2.5→...→Step10 (允许插件追加)"""
         from cjc.config import BUILD_STEPS
 
         step_keys = list(BUILD_STEPS.keys())
-        expected = [
-            "Step1", "Step2", "Step2.5", "Step3", "Step4",
-            "Step5", "Step6", "Step7", "Step8", "Step9", "Step10"
-        ]
-        assert step_keys == expected, \
-            f"步骤顺序不匹配: {step_keys}"
+        builtin = ["Step1", "Step2", "Step2.5", "Step3", "Step4",
+                   "Step5", "Step6", "Step7", "Step8", "Step9", "Step10"]
+
+        # 验证内置步骤顺序
+        builtin_keys = [k for k in step_keys if k in builtin]
+        assert builtin_keys == builtin, \
+            f"内置步骤顺序不匹配: {builtin_keys}"
 
     def test_pipeline_count(self):
-        """管线共11步"""
+        """管线至少11步 (内置) + 可选插件步骤"""
         from cjc.config import BUILD_STEPS
-        assert len(BUILD_STEPS) == 11, \
-            f"预期11步, 实际{len(BUILD_STEPS)}步"
+        assert len(BUILD_STEPS) >= 11, \
+            f"预期至少11步, 实际{len(BUILD_STEPS)}步"
 
     def test_parallel_groups_are_valid_steps(self):
         """并行组中的步骤必须在 BUILD_STEPS 中"""

@@ -33,6 +33,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py dashboard [output_path]               HTML 构建仪表盘
   cjc-run.py serve [--port=8765] [--poll=5]        实时监控服务 (SSE)
   cjc-run.py ci-init [--workflow=ci|release]      生成 GitHub Actions 模板
+  cjc-run.py plugin list|info|enable|disable       插件市场管理
 """
 
 import sys
@@ -147,6 +148,9 @@ def main():
         elif cmd == "ci-init":
             from cjc.ci_generator import cmd_ci_init
             cmd_ci_init(args)
+        elif cmd == "plugin":
+            from cjc.plugin_manager import cmd_plugin
+            cmd_plugin(args)
         elif cmd in ("--help", "-h", "help"):
             print_usage()
         else:
