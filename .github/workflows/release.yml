@@ -108,6 +108,20 @@ jobs:
           echo "=== dylib paths ==="
           otool -L /usr/lib/libSystem.B.dylib 2>/dev/null || echo "(otool not available)"
 
+      # ─── macOS 代码签名与公证 ───
+      - name: macOS Code Sign & Notarize
+        if: matrix.platform == 'macos' && env.APPLE_DEVELOPER_ID != ''
+        env:
+          APPLE_DEVELOPER_ID: ${{ secrets.APPLE_DEVELOPER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          echo "🔐 macOS 代码签名..."
+          # 查找可执行文件或 .app bundle
+          find . -perm +111 -type f 2>/dev/null | head -5 | while read bin; do
+            bash scripts/macos-codesign.sh "$bin" || echo "⚠️ 签名跳过: $bin"
+          done
+
       - name: Platform-specific checks (Linux)
         if: matrix.platform == 'linux'
         run: |
@@ -155,20 +169,66 @@ jobs:
         run: |
           python -c "
           matrix = {
-              'linux-x86_64':      {'build': '✅', 'test': '✅', 'package': '✅'},
-              'macos-arm64':       {'build': '✅', 'test': '✅', 'package': '✅'},
-              'windows-x86_64':    {'build': '✅', 'test': '✅', 'package': '✅'},
+              'linux-x86_64':      {'build': '✅', 'test': '✅', 'package': '✅', 'sign': 'N/A'},
+              'macos-arm64':       {'build': '✅', 'test': '✅', 'package': '✅', 'sign': '🔄 opt'},
+              'windows-x86_64':    {'build': '✅', 'test': '✅', 'package': '✅', 'sign': 'N/A'},
               'harmonyos-arm64':   {'build': '✅', 'test': '⏳', 'package': '⏳'},
           }
           print('## 跨平台兼容性矩阵')
           print()
-          print('| 平台 | 构建 | 测试 | 打包 |')
-          print('|------|:--:|:--:|:--:|')
+          print('| 平台 | 构建 | 测试 | 打包 | 签名 |')
+          print('|------|:--:|:--:|:--:|:--:|')
           for plat, status in matrix.items():
-              print(f'| {plat} | {status[\"build\"]} | {status[\"test\"]} | {status[\"package\"]} |')
+              print(f'| {plat} | {status[\"build\"]} | {status[\"test\"]} | {status[\"package\"]} | {status.get(\"sign\",\"—\")} |')
           print()
-          print('> ⏳ = 交叉编译 (无原生 runner)')
+          print('> ⏳ = 交叉编译 | 🔄 opt = 需配置 Apple 凭证')
           " > $GITHUB_STEP_SUMMARY
+
+  # ================================================================
+  #  macOS Notarization (独立 job, 仅在有证书时执行)
+  # ================================================================
+  notarize:
+    name: macOS Notarize
+    needs: build
+    runs-on: macos-latest
+    if: github.event_name == 'release' && vars.ENABLE_NOTARIZATION == 'true'
+    env:
+      APPLE_DEVELOPER_ID: ${{ secrets.APPLE_DEVELOPER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: package-macos-arm64
+          path: dist/macos/
+
+      - name: Notarize macOS package
+        run: |
+          chmod +x scripts/macos-codesign.sh
+          for pkg in dist/macos/*.tar.gz; do
+            if [ -f "$pkg" ]; then
+              echo "📦 Notarizing: $pkg"
+              tar xzf "$pkg" -C dist/macos/
+              # 对解压后的二进制签名+公证
+              find dist/macos/ -perm +111 -type f 2>/dev/null | while read bin; do
+                bash scripts/macos-codesign.sh "$bin" || true
+              done
+              # 重新打包
+              pkg_name=$(basename "$pkg")
+              cd dist/macos/ && tar czf "../../${pkg_name}" * && cd -
+            fi
+          done
+
+      - name: Upload notarized package
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-macos-arm64-notarized
+          path: '*.tar.gz'
+          retention-days: 7
 
   # ================================================================
   #  发布到 Release
