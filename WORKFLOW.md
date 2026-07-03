@@ -177,7 +177,7 @@ python3 cjc-run.py workflow-check m/markdown4cj
   W1: 源码最新?          ✅
   W2: PR 原子性?        ✅ (feat/markdown4cj-1.0.0)
   W3: 本地验证?          ✅ (G0-G5 passed)
-  W4: 知识图谱完整?      ✅ (274 KV⇔MD 全部配套)
+  W4: 知识图谱完整?      ✅ (273 KV⇔MD 全部配套)
   W5: 打回协议?          ✅ (无重做记录)
 ```
 

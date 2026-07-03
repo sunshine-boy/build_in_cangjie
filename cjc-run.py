@@ -43,20 +43,73 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py agent status                        查看所有子任务状态
 
   === 兼容/旧版 ===
-  cjc-run.py engine-v1 "<error>"                  v1 引擎 (已废弃, 请用 engine)
   cjc-run.py atomcode <context>                   AtomCode Agent 上下文注入 (内部命令)
 """
 
 import sys
 import os
+import importlib
 
 # Ensure scripts/ is on path
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(SCRIPT_DIR, "scripts"))
 
+# === 命令注册表 ===
+# 格式: "命令名": ("模块路径", "函数名")
+# 新增命令只需在此处加一行，无需改动分发逻辑。
+COMMANDS = {
+    # 项目管理
+    "init":           ("cjc.registry",        "cmd_init"),
+    "status":         ("cjc.registry",        "cmd_status"),
+    "build":          ("cjc.driver",          "cmd_build"),
+    "resolve-deps":   ("cjc.dependency",      "cmd_resolve_deps"),
+    "pre-scan":       ("cjc.pre_scan",        "cmd_pre_scan"),
+    "test":           ("cjc.runner",          "cmd_test"),
+    "lint":           ("cjc.runner",          "cmd_lint"),
+    "cov":            ("cjc.runner",          "cmd_cov"),
+    "package":        ("cjc.package_builder", "cmd_package"),
+    "finish":         ("cjc.finish",          "cmd_finish"),
+    # 智能诊断
+    "engine":         ("cjc.engine_v2",       "cmd_engine_v2"),
+    "graph":          ("cjc.knowledge",       "cmd_graph"),
+    # 多平台
+    "platform":       ("cjc.platform",        "cmd_platform"),
+    "topology":       ("cjc.topology",        "cmd_topology"),
+    # AI Agent
+    "agent":          ("cjc.agent_runner",    "cmd_agent"),
+    "atomcode":       ("cjc.atomcode_runner", "cmd_atomcode"),
+    # 批量调度
+    "dispatch":       ("cjc.dispatch_v2",     "cmd_dispatch_v2"),
+    # 质量门禁
+    "verify-build":   ("cjc.verify",          "cmd_verify_build"),
+    # 补丁 / 依赖 / 分发
+    "install":        ("cjc.installer",       "cmd_install"),
+    "refresh-patch":  ("cjc.patch_pipeline",  "cmd_refresh_patch"),
+    "corpus":         ("cjc.corpus_rag",      "cmd_corpus"),
+    "skills":         ("cjc.skills_manager",  "cmd_skills"),
+    "track":          ("cjc.edit_tracker",    "cmd_track"),
+    "workflow-check": ("cjc.workflow_checks", "cmd_workflow_check"),
+    # 可观测性
+    "summary":        ("cjc.summary",         "cmd_summary"),
+    "metrics":        ("cjc.build_metrics",   "cmd_metrics"),
+    "dashboard":      ("cjc.dashboard",       "cmd_dashboard"),
+    "serve":          ("cjc.live_server",     "cmd_serve"),
+    # CI / 插件
+    "ci-init":        ("cjc.ci_generator",    "cmd_ci_init"),
+    "plugin":         ("cjc.plugin_manager",  "cmd_plugin"),
+}
+
 
 def print_usage():
     print(__doc__)
+
+
+def dispatch(cmd, args):
+    """根据命令名延迟加载模块并调用对应函数。"""
+    module_path, fn_name = COMMANDS[cmd]
+    module = importlib.import_module(module_path)
+    fn = getattr(module, fn_name)
+    fn(args)
 
 
 def main():
@@ -67,107 +120,18 @@ def main():
     cmd = sys.argv[1]
     args = sys.argv[2:]
 
-    # Route to modules
+    if cmd in ("--help", "-h", "help"):
+        print_usage()
+        return
+
+    if cmd not in COMMANDS:
+        print(f"未知命令: {cmd}")
+        print_usage()
+        print(f"\n可用命令 ({len(COMMANDS)} 个): {', '.join(sorted(COMMANDS))}")
+        sys.exit(1)
+
     try:
-        if cmd == "init":
-            from cjc.registry import cmd_init
-            cmd_init(args)
-        elif cmd == "status":
-            from cjc.registry import cmd_status
-            cmd_status(args)
-        elif cmd == "build":
-            from cjc.driver import cmd_build
-            cmd_build(args)
-        elif cmd == "resolve-deps":
-            from cjc.dependency import cmd_resolve_deps
-            cmd_resolve_deps(args)
-        elif cmd == "pre-scan":
-            from cjc.pre_scan import cmd_pre_scan
-            cmd_pre_scan(args)
-        elif cmd == "test":
-            from cjc.runner import cmd_test
-            cmd_test(args)
-        elif cmd == "lint":
-            from cjc.runner import cmd_lint
-            cmd_lint(args)
-        elif cmd == "cov":
-            from cjc.runner import cmd_cov
-            cmd_cov(args)
-        elif cmd == "package":
-            from cjc.package_builder import cmd_package
-            cmd_package(args)
-        elif cmd == "finish":
-            from cjc.finish import cmd_finish
-            cmd_finish(args)
-        elif cmd == "engine":
-            from cjc.engine_v2 import cmd_engine_v2
-            cmd_engine_v2(args)
-        elif cmd == "engine-v1":
-            from cjc.engine import cmd_engine
-            cmd_engine(args)
-        elif cmd == "platform":
-            from cjc.platform import cmd_platform
-            cmd_platform(args)
-        elif cmd == "topology":
-            from cjc.topology import cmd_topology
-            cmd_topology(args)
-        elif cmd == "agent":
-            from cjc.agent_runner import cmd_agent
-            cmd_agent(args)
-        elif cmd == "atomcode":
-            from cjc.atomcode_runner import cmd_atomcode
-            cmd_atomcode(args)
-        elif cmd == "graph":
-            from cjc.knowledge import cmd_graph
-            cmd_graph(args)
-        elif cmd == "dispatch":
-            from cjc.dispatch_v2 import cmd_dispatch_v2
-            cmd_dispatch_v2(args)
-        elif cmd == "verify-build":
-            from cjc.verify import cmd_verify_build
-            cmd_verify_build(args)
-        elif cmd == "install":
-            from cjc.installer import cmd_install
-            cmd_install(args)
-        elif cmd == "refresh-patch":
-            from cjc.patch_pipeline import cmd_refresh_patch
-            cmd_refresh_patch(args)
-        elif cmd == "corpus":
-            from cjc.corpus_rag import cmd_corpus
-            cmd_corpus(args)
-        elif cmd == "skills":
-            from cjc.skills_manager import cmd_skills
-            cmd_skills(args)
-        elif cmd == "track":
-            from cjc.edit_tracker import cmd_track
-            cmd_track(args)
-        elif cmd == "workflow-check":
-            from cjc.workflow_checks import cmd_workflow_check
-            cmd_workflow_check(args)
-        elif cmd == "summary":
-            from cjc.summary import cmd_summary
-            cmd_summary(args)
-        elif cmd == "metrics":
-            from cjc.build_metrics import cmd_metrics
-            cmd_metrics(args)
-        elif cmd == "dashboard":
-            from cjc.dashboard import cmd_dashboard
-            cmd_dashboard(args)
-        elif cmd == "serve":
-            from cjc.live_server import cmd_serve
-            cmd_serve(args)
-        elif cmd == "ci-init":
-            from cjc.ci_generator import cmd_ci_init
-            cmd_ci_init(args)
-        elif cmd == "plugin":
-            from cjc.plugin_manager import cmd_plugin
-            cmd_plugin(args)
-        elif cmd in ("--help", "-h", "help"):
-            print_usage()
-        else:
-            print(f"未知命令: {cmd}")
-            print_usage()
-            sys.exit(1)
+        dispatch(cmd, args)
     except ImportError as e:
         print(f"模块加载失败: {e}")
         print("请确保 scripts/cjc/ 目录完整。")

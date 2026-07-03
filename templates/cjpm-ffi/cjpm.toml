@@ -1,0 +1,12 @@
+[package]
+  cangjie-version = "1.0.5"
+  name = "myffi4cj"
+  version = "0.1.0"
+  description = "TODO: FFI 绑定描述 (如 libfoo4cj)"
+  license = "MIT"
+
+[dependencies]
+
+[ffi]
+  # 原生库链接配置 (参考 SKILL.md FFI 项目规范)
+  # myffi = { path = "native/", link = "myffi" }

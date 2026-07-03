@@ -1,0 +1,11 @@
+[package]
+  cangjie-version = "1.0.5"
+  name = "mycli"
+  version = "0.1.0"
+  description = "TODO: CLI 工具描述"
+  license = "MIT"
+
+[bin]
+  file = "src/main.cj"
+
+[dependencies]

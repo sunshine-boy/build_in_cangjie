@@ -26,16 +26,22 @@ import os
 import sys
 import time
 import json
-import hashlib
 import tempfile
 import tarfile
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR, PROJECT_ROOT
 from .config import CJPM_CMD, CJC_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
 from .utils import (format_step, print_status, print_handoff, timestamp, log_json,
                     save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text)
 from .registry import _resolve_project_path
+
+# 拆分自本模块的子模块 (driver.py 保留为入口与步骤注册中心)
+from .cache import (compute_src_hash, step_incremental_hash,
+                    check_step_incremental, save_step_incremental,
+                    check_cache, save_cache)
+from .parallel import (run_parallel_group, execute_step_safe,
+                       _PARALLEL_GROUPS)
+from .plugin_loader import discover_plugins
 
 
 # ================================================================
@@ -44,215 +50,27 @@ from .registry import _resolve_project_path
 
 _STEP_HANDLERS = {}  # {step_key: handler_fn}
 
-# 可并行执行的步骤组 (组内步骤互不依赖)
-_PARALLEL_GROUPS = {
-    "quality_checks": ["Step5", "Step6", "Step7"],  # test + lint + cov 可并行
-}
 
-# 构建缓存配置
-_CACHE_DIR = os.path.join(ARCHIVES_DIR, ".build-cache")
+# ================================================================
+#  向后兼容别名
+#  - test_driver.py 等历史代码以 _ 前缀从 cjc.driver 导入这些函数
+#  - 拆分后实际实现移至 cache.py / parallel.py / plugin_loader.py
+#  - 这里通过别名保持旧导入路径继续可用
+# ================================================================
 
-# 增量构建: 步骤级文件hash缓存 (更细粒度)
-_INCREMENTAL_DIR = os.path.join(ARCHIVES_DIR, ".incremental")
+_compute_src_hash = compute_src_hash
+_step_incremental_hash = step_incremental_hash
+_check_step_incremental = check_step_incremental
+_save_step_incremental = save_step_incremental
+_check_cache = check_cache
+_save_cache = save_cache
+_run_parallel_group = run_parallel_group
+_execute_step_safe = execute_step_safe
 
 
 def _discover_plugins():
-    """自动发现 plugins/ 目录下的外部步骤插件
-    
-    插件文件格式 (plugins/my_plugin.py):
-        from cjc.driver import step
-        
-        @step("Step11")
-        def my_custom_step(ctx):
-            \"""自定义步骤: ... \"""
-            print_status("执行自定义步骤...", "STEP")
-    
-    发现后自动合并到 _STEP_HANDLERS 和 BUILD_STEPS。
-    """
-    plugins_dir = os.path.join(PROJECT_ROOT, "plugins")
-    if not os.path.isdir(plugins_dir):
-        return
-    
-    discovered = 0
-    for fname in sorted(os.listdir(plugins_dir)):
-        if fname.startswith("_") or not fname.endswith(".py"):
-            continue
-        mod_path = os.path.join(plugins_dir, fname)
-        try:
-            # 动态导入插件模块
-            import importlib.util
-            spec = importlib.util.spec_from_file_location(f"plugins.{fname[:-3]}", mod_path)
-            if spec and spec.loader:
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
-                # 插件中用了 @step 装饰器的函数已自动注册到 _STEP_HANDLERS
-                # 同时更新 BUILD_STEPS
-                for key in list(_STEP_HANDLERS.keys()):
-                    if key not in BUILD_STEPS:
-                        BUILD_STEPS[key] = f"插件: {fname[:-3]}"
-                        discovered += 1
-                        print_status(f"发现插件: {fname} → {key}", "INFO")
-        except Exception as e:
-            print_status(f"插件加载失败 {fname}: {e}", "WARN")
-    
-    return discovered
-
-
-def _step_incremental_hash(step_key, src_dir, project_id, version):
-    """计算单步骤的增量哈希 (用于判断该步骤是否需要重新执行)
-    
-    返回: (hash_string, cache_path)
-    """
-    inc_path = os.path.join(_INCREMENTAL_DIR, project_id.replace('/', '_'), version)
-    os.makedirs(inc_path, exist_ok=True)
-    cache_file = os.path.join(inc_path, f"{step_key}.hash")
-    
-    # 不同步骤依赖不同的输入
-    hasher = hashlib.sha256()
-    hasher.update(step_key.encode())
-    
-    if src_dir and os.path.isdir(src_dir):
-        # 根据步骤选择不同文件集
-        if step_key in ("Step4", "Step5", "Step6", "Step7"):
-            # 编译相关: hash所有源文件
-            for root, dirs, files in os.walk(src_dir):
-                dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'target']
-                for f in sorted(files):
-                    if f.endswith(('.cj', '.toml', '.cangjie')):
-                        try:
-                            hasher.update(open(os.path.join(root, f), 'rb').read())
-                        except Exception:
-                            pass
-        elif step_key == "Step2":
-            # 依赖: hash cjpm.toml
-            for name in ("cjpm.toml", "cjpm.lock"):
-                fp = os.path.join(src_dir, name)
-                if os.path.exists(fp):
-                    try:
-                        hasher.update(open(fp, 'rb').read())
-                    except Exception:
-                        pass
-        elif step_key in ("Step8", "Step9"):
-            # 打包: hash target/ 产物
-            target = os.path.join(src_dir, "target")
-            if os.path.isdir(target):
-                for root, dirs, files in os.walk(target):
-                    for f in sorted(files):
-                        if not f.endswith(('.o', '.d', '.tmp')):
-                            try:
-                                hasher.update(open(os.path.join(root, f), 'rb').read())
-                            except Exception:
-                                pass
-    
-    return hasher.hexdigest(), cache_file
-
-
-def _check_step_incremental(step_key, src_dir, project_id, version):
-    """检查步骤是否可以跳过 (增量构建)"""
-    current_hash, cache_file = _step_incremental_hash(step_key, src_dir, project_id, version)
-    if os.path.exists(cache_file):
-        try:
-            cached_hash = load_text(cache_file).strip()
-            if cached_hash == current_hash:
-                return True
-        except Exception:
-            pass
-    return False
-
-
-def _save_step_incremental(step_key, src_dir, project_id, version):
-    """保存步骤哈希 (标记已完成)"""
-    current_hash, cache_file = _step_incremental_hash(step_key, src_dir, project_id, version)
-    try:
-        save_text(cache_file, current_hash)
-    except Exception:
-        pass
-
-
-def _compute_src_hash(src_dir):
-    """计算源码目录的快速哈希 (仅 .cj/.toml 文件)"""
-    if not src_dir or not os.path.isdir(src_dir):
-        return None
-    hasher = hashlib.sha256()
-    for root, dirs, files in os.walk(src_dir):
-        dirs[:] = [d for d in dirs if not d.startswith('.') and d not in ('target', '__pycache__', 'node_modules')]
-        for f in sorted(files):
-            if f.endswith(('.cj', '.toml', '.cangjie')):
-                fpath = os.path.join(root, f)
-                try:
-                    hasher.update(fpath.encode())
-                    hasher.update(open(fpath, 'rb').read())
-                except Exception:
-                    pass
-    return hasher.hexdigest()
-
-
-def _check_cache(project_id, version, src_dir):
-    """检查是否有可用构建缓存"""
-    cache_path = os.path.join(_CACHE_DIR, project_id.replace('/', '_'), version)
-    cache_file = os.path.join(cache_path, "cache.json")
-    if not os.path.exists(cache_file):
-        return None
-    try:
-        cache = json.loads(load_text(cache_file))
-        current_hash = _compute_src_hash(src_dir)
-        if current_hash and cache.get("src_hash") == current_hash:
-            return cache
-    except Exception:
-        pass
-    return None
-
-
-def _save_cache(project_id, version, src_dir, ctx):
-    """保存构建缓存"""
-    cache_path = os.path.join(_CACHE_DIR, project_id.replace('/', '_'), version)
-    os.makedirs(cache_path, exist_ok=True)
-    cache = {
-        "project_id": project_id,
-        "version": version,
-        "src_hash": _compute_src_hash(src_dir),
-        "cached_at": timestamp(),
-        "build_status": ctx["manifest"].get("build_status", "unknown"),
-    }
-    save_text(os.path.join(cache_path, "cache.json"), json.dumps(cache, indent=2))
-    print_status("构建缓存已保存", "OK")
-
-
-def _run_parallel_group(step_keys, ctx):
-    """并行执行一组独立步骤"""
-    if not step_keys:
-        return {}
-    
-    print(f"\n  ⚡ 并行执行: {', '.join(step_keys)} (预计节省 30% 构建时间)")
-    print(f"{'─' * 50}")
-    
-    results = {}
-    with ThreadPoolExecutor(max_workers=len(step_keys)) as executor:
-        futures = {executor.submit(_execute_step_safe, k, ctx): k for k in step_keys}
-        for future in as_completed(futures):
-            key = futures[future]
-            try:
-                ok, msg = future.result()
-                results[key] = {"ok": ok, "msg": msg}
-                icon = "✅" if ok else "⚠ "
-                print(f"  {icon} {key}: {msg}")
-            except Exception as e:
-                results[key] = {"ok": False, "msg": str(e)}
-                print(f"  ❌ {key}: {e}")
-    
-    print(f"{'─' * 50}")
-    return results
-
-
-def _execute_step_safe(step_key, ctx):
-    """安全执行步骤 (供并行使用，返回结果而非sys.exit)"""
-    try:
-        _execute_step(step_key, ctx)
-        return True, "完成"
-    except SystemExit:
-        return False, "退出"
-    except Exception as e:
-        return False, str(e)
+    """向后兼容包装: 调用 plugin_loader.discover_plugins 并注入 _STEP_HANDLERS"""
+    return discover_plugins(_STEP_HANDLERS)
 
 
 def step(step_key):
@@ -376,7 +194,7 @@ def cmd_build(args):
             log_json("step_start", {"step": "parallel", "group": parallel_group})
             group_start = time.time()
             
-            results = _run_parallel_group(parallel_group, ctx)
+            results = _run_parallel_group(parallel_group, ctx, _execute_step)
             failed = [k for k, r in results.items() if not r["ok"]]
             
             elapsed = time.time() - group_start
@@ -660,12 +478,8 @@ def _step4_build(ctx):
     else:
         error_msg = result["stderr"] or result["stdout"]
         print_status("编译失败", "ERROR")
-        try:
-            from .engine_v2 import match_error_v2
-            matches = match_error_v2(error_msg, enable_rag=True)
-        except ImportError:
-            from .engine import match_error
-            matches = match_error(error_msg)
+        from .engine_v2 import match_error_v2
+        matches = match_error_v2(error_msg, enable_rag=True)
         if matches:
             print(f"\n  📚 知识图谱匹配结果:")
             for m in matches[:3]:

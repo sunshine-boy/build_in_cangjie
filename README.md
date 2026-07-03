@@ -38,7 +38,7 @@
 
 | 痛点 | 解决方案 |
 |------|----------|
-| 仓颉编译错误排障靠口口相传 | 274 条知识图谱 + 五维评分 + RAG 兜底 |
+| 仓颉编译错误排障靠口口相传 | 273 条知识图谱 + 五维评分 + RAG 兜底 |
 | 跨平台构建配置繁琐 | `platform.py` 四平台自动检测 + 预扫描 |
 | 批量构建无从下手 | `dispatch_v2.py` ThreadPoolExecutor 并行调度 |
 | AI Agent 缺乏仓颉上下文 | `agent_runner.py` + AtomCode + Magic-CLI + ACEHarness 三端集成 |
@@ -62,7 +62,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 ├──────────────────────────────────────────────────────────────────┤
 │  CLI     │ 30 个命令: build/engine/agent/spawn/dispatch/collect…│
 │  构建    │ 11 步管线: 注册→补丁→预扫描→编译→测试→Lint→覆盖率    │
-│  知识库  │ 274 条错误模式 (compile/link/platform/dep/toolchain/rt)│
+│  知识库  │ 273 条错误模式 (compile/link/platform/dep/toolchain/rt)│
 │  智能    │ engine_v2: TF-IDF + Jaccard 五维评分 + CorpusRAG 兜底  │
 │  平台    │ macOS / Linux / Windows / HarmonyOS 四平台             │
 │  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入 + 质量汇总      │
@@ -156,7 +156,7 @@ build_in_cangjie/
 │   ├── setup_atomcode.sh      # 8 步 Skill 安装子脚本
 │   ├── setup_atomcode.ps1     # Windows PowerShell 版
 │   │
-│   └── cjc/                   # 核心引擎 (31 个 Python 模块)
+│   └── cjc/                   # 核心引擎 (34 个 Python 模块)
 │       ├── driver.py          # 11 步构建管线 (注册表模式 + 并行 + 缓存 + 增量)
 │       ├── engine.py          # 错误引擎 v1 (基础匹配, 已废弃→v2)
 │       ├── engine_v2.py       # 错误引擎 v2 (五维评分 + CorpusRAG 兜底)
@@ -200,7 +200,7 @@ build_in_cangjie/
 │
 ├── knowledge/
 │   ├── graph/
-│   │   ├── index.tsv          # 274 条错误模式索引
+│   │   ├── index.tsv          # 273 条错误模式索引
 │   │   ├── pre-scan-rules.yaml # 8 条预扫描规则
 │   │   ├── C001-C530.kv       # 知识条目 (KV 格式)
 │   │   └── draft/             # 协作者草稿区
@@ -249,12 +249,14 @@ build_in_cangjie/
 
 | 类别 | 代码范围 | 条目数 | 典型错误 |
 |------|----------|:---:|----------|
-| **编译错误** | C001-C174 | **174** | 泛型推断失败、型变规则违反、模式不穷举、String API 差异 |
-| **链接错误** | C100-C115 | 15 | 符号缺失、库架构不匹配、LTO 失败 |
-| **平台错误** | C200-C221 | 21 | macOS dylib 隔离、HarmonyOS ELF 签名 |
-| **依赖错误** | C300-C316 | 16 | cjpm.lock 冲突、stdx 版本不兼容 |
-| **工具链错误** | C400-C419 | 19 | cjpm.toml 语法错误、ICE 编译器崩溃 |
-| **运行时错误** | C500-C530 | **30** | 死锁、内存泄漏、数据竞争、FFI 损坏 |
+| **编译错误** | C001-C099 | **76** | 泛型推断失败、型变规则违反、模式不穷举、String API 差异 |
+| **链接错误** | C100-C199 | 57 | 符号缺失、库架构不匹配、LTO 失败 |
+| **平台错误** | C200-C299 | 61 | macOS dylib 隔离、HarmonyOS ELF 签名 |
+| **依赖错误** | C300-C399 | 29 | cjpm.lock 冲突、stdx 版本不兼容 |
+| **工具链错误** | C400-C499 | 19 | cjpm.toml 语法错误、ICE 编译器崩溃 |
+| **运行时错误** | C500-C599 | **31** | 死锁、内存泄漏、数据竞争、FFI 损坏 |
+
+> 分类范围与 `scripts/cjc/config.py` 的 `ERROR_CATEGORIES` 保持一致；条目数按 `knowledge/graph/*.kv` 实际统计。
 
 ### 五维评分引擎 (engine_v2)
 
@@ -289,7 +291,7 @@ build_in_cangjie/
 | `engine "<error>" --platform=macos` | 平台感知错误分析 |
 | `engine "<error>" --verbose` | 详细五维评分 + RAG 兜底 |
 | `pre-scan <project>` | 预扫描平台兼容性 |
-| `graph list` | 列出 274 条知识图谱条目 |
+| `graph list` | 列出 273 条知识图谱条目 |
 | `graph show <id>` | 查看特定知识条目 |
 | `corpus status` | 查看 Corpus RAG 状态 (30 模块) |
 | `corpus sync` | 同步 CangjieCorpus |
@@ -510,11 +512,11 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 | 指标 | 数值 |
 |------|------|
-| Python 模块 | **33 个** |
+| Python 模块 | **31 个** (已清理 v1 废弃壳) |
 | CLI 命令 | **30 个** (含 v2 子命令) |
 | 测试用例 | **174 个** (10 文件, 0.8s) |
-| 知识图谱条目 | **274 条** (index.tsv) |
-| KV 知识文件 | 274+ 个 |
+| 知识图谱条目 | **273 条** (index.tsv) |
+| KV 知识文件 | 273 个 |
 | 质量门禁 | **6 道** (G0-G5, 含自动打回) |
 | SKILL 铁律 | 15 条 |
 | 预扫描规则 | 8 条 |

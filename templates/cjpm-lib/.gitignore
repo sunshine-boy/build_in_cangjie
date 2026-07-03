@@ -1,0 +1,22 @@
+# 构建产物
+target/
+build/
+*.cjo
+*.cja
+*.so
+*.dylib
+*.dll
+
+# cjc 缓存
+.cjcache/
+.build-cache/
+.incremental/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

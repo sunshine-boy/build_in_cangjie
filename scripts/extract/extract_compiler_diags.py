@@ -353,7 +353,7 @@ def main():
     print_status(f"现有知识条目: {len(existing_ids)}", "INFO")
     
     # 4. 过滤掉已存在的模式
-    from cjc.engine import _load_index
+    from cjc.engine_v2 import _load_index
     existing_patterns = set()
     try:
         index = _load_index()

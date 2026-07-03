@@ -7,14 +7,14 @@
 | 指标 | 数据 |
 |------|------|
 | 版本 | v11.0 (子Agent协作框架/G5自动化/打回重做闭环) |
-| Python 模块 | 33 个 |
+| Python 模块 | 34 个 (driver.py 拆出 cache/parallel/plugin_loader) |
 | 仓颉原生模块 | 7 个 (.cj) |
 | 插件 | 3 个 (validate_manifest/size_report/auto_changelog) |
-| 已收录项目 | 8 个 (hello4cj/pinyin4cj/string-utils-cj/native-module-cj/markdown4cj/mustache4cj/markwon4cj) |
-| 知识图谱条目 | 274 条 (compile 174 / runtime 30 / platform 21 / toolchain 19 / dependency 16 / link 15) |
+| 已收录项目 | 6 个 (hello4cj/pinyin4cj/string-utils-cj/native-module-cj/markdown4cj/mustache4cj) |
+| 知识图谱条目 | 273 条 (compile 76 / link 57 / platform 61 / dependency 29 / toolchain 19 / runtime 31) |
 | 质量门禁 | G0-G5 (含自动打回重做) |
 | 构建步骤 | 11 步管线 + 6 步收尾 + 3 插件步骤 |
-| 测试用例 | 174 个 (10 文件, unit 48 + integration 34 + regression 19 + engine 58 + verify 15) |
+| 测试用例 | 174 个 (10 文件, unit 63 + integration 34 + regression 19 + engine 58) |
 | CI/CD | 2 workflows (feat→main gate + 4-platform release) |
 | 外部依赖 | pytest + pyyaml |
 
@@ -26,10 +26,12 @@
 | 配置 | `scripts/cjc/config.py` | 全局常量与配置 |
 | 工具 | `scripts/cjc/utils.py` | 通用工具 + 结构化日志 |
 | 注册 | `scripts/cjc/registry.py` | 项目注册与状态管理 |
-| 驱动 | `scripts/cjc/driver.py` | 11 步构建管线 (@step 注册表 + 并行 + 缓存 + 增量) |
+| 驱动 | `scripts/cjc/driver.py` | 11 步构建管线 (@step 注册表 + cmd_build 主控) |
+| 构建缓存 | `scripts/cjc/cache.py` | 步骤级增量 hash + 源码级构建缓存 |
+| 并行调度 | `scripts/cjc/parallel.py` | ThreadPoolExecutor 并行组 (依赖注入 _execute_step) |
+| 插件发现 | `scripts/cjc/plugin_loader.py` | plugins/ 目录外部步骤自动发现 (依赖注入 _STEP_HANDLERS) |
 | 预扫描 | `scripts/cjc/pre_scan.py` | 构建前风险扫描 |
-| 引擎 | `scripts/cjc/engine.py` | 五阶段错误匹配 (Phase 1, 已废弃) |
-| 引擎 v2 | `scripts/cjc/engine_v2.py` | 增强版 + RAG 兜底 (Phase 2) |
+| 引擎 v2 | `scripts/cjc/engine_v2.py` | 五维评分 + RAG 兜底 (含 _load_index 索引加载) |
 | 打包 | `scripts/cjc/package_builder.py` | 打包 (Strip + SHA256) |
 | 收尾 | `scripts/cjc/finish.py` | 6 步收尾（含补丁管线） |
 | 验证 | `scripts/cjc/verify.py` | G0-G5 质量门禁 (v2: 含打回重做) |
@@ -53,23 +55,23 @@
 
 | 类别 | 条目数 |
 |------|:---:|
-| compile | 174 |
-| runtime | 30 |
-| platform | 21 |
-| toolchain | 19 |
-| dependency | 16 |
-| link | 15 |
-| **总计** | **274** |
+| compile (C001-C099) | 76 |
+| link (C100-C199) | 57 |
+| platform (C200-C299) | 61 |
+| dependency (C300-C399) | 29 |
+| toolchain (C400-C499) | 19 |
+| runtime (C500-C599) | 31 |
+| **总计** | **273** |
 
 ## 测试金字塔
 
 | 层级 | 文件 | 用例 | 覆盖范围 |
 |------|------|:---:|------|
-| unit | 6 | 48 | config/utils/driver/package/corpus/knowledge |
+| unit | 7 | 63 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15) |
 | integration | 1 | 34 | 管线smoke/缓存/HANDOFF/并行/插件 |
 | regression | 1 | 19 | golden pattern/索引/KV解析/快照 |
 | engine | 1 | 58 | tokenize/context/coarse/fine/solutions/principle/output/RAG |
-| **总计** | **10** | **159** | |
+| **总计** | **10** | **174** | |
 
 ## 项目构建一览
 

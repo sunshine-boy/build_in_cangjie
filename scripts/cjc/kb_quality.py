@@ -128,7 +128,7 @@ def cmd_graph_metrics(args):
         print_status("❌ index.tsv 不存在", "ERROR")
         return
     
-    from .engine import _load_index
+    from .engine_v2 import _load_index
     entries = _load_index()
     
     # 类别分布

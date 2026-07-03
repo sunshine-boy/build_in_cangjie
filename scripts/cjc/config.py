@@ -3,6 +3,22 @@ cjc/config.py - 全局配置常量
 """
 
 import os
+import sys
+
+# === Python 版本要求 (与 SKILL.md/README.md 保持一致) ===
+PYTHON_MIN = (3, 9)
+
+def check_python_version():
+    """启动时校验 Python 版本，不满足则提示并退出。"""
+    if sys.version_info < PYTHON_MIN:
+        print(f"❌ Python 版本过低: 当前 {sys.version_info.major}.{sys.version_info.minor}，"
+              f"需要 >={'.'.join(map(str, PYTHON_MIN))}+")
+        print("   请升级 Python 后重试。参考 SKILL.md §0.1 环境要求。")
+        sys.exit(1)
+
+# 模块导入时自动校验（覆盖所有 CLI 入口）
+check_python_version()
+
 
 # === 项目路径 ===
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -48,7 +64,7 @@ QUALITY_GATES = {
     "G2": "功能可用性",
     "G3": "可移植性",
     "G4": "档案完整性",
-    "G5": "知识图谱完整性",
+    "G5": "功能完备性",
 }
 
 # === 知识图谱分类 ===

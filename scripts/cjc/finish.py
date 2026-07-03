@@ -73,7 +73,7 @@ def run_finish(project_id, version, ver_path, manifest):
         # 验证 index.tsv 和 KV 文件的配套完整性
         index_path = os.path.join(GRAPH_DIR, "index.tsv")
         if os.path.exists(index_path):
-            from .engine import _load_index
+            from .engine_v2 import _load_index
             entries = _load_index()
             # 检查每个条目是否有对应的 KV 文件
             missing_kv = []
