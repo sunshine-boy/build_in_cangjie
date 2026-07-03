@@ -15,7 +15,7 @@ import json
 import hashlib
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, load_text
+from .utils import print_status, format_step, timestamp, load_yaml, load_text, log_json
 
 
 def _scan_archives():
@@ -49,8 +49,8 @@ def _scan_archives():
                 if os.path.exists(manifest_path):
                     try:
                         manifest = load_yaml(manifest_path)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        log_json("trace_warn", {"action": "load_manifest", "file": manifest_path, "error": str(e)})
 
                 # 读取 patches 信息
                 patches_dir = os.path.join(ver_path, "patches")
@@ -78,8 +78,8 @@ def _scan_archives():
                     if os.path.exists(sha_file):
                         try:
                             sha256 = load_text(sha_file).split()[0]
-                        except Exception:
-                            pass
+                        except Exception as e:
+                            log_json("trace_warn", {"action": "load_sha256", "file": sha_file, "error": str(e)})
 
                     pkg_info = manifest.get("build_config", {}).get("package", {})
                     artifacts.append({

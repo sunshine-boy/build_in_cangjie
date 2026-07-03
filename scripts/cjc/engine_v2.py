@@ -18,7 +18,7 @@ import math
 from collections import Counter
 
 from .config import GRAPH_DIR, DOC_DIR
-from .utils import print_status, format_step, load_yaml
+from .utils import print_status, format_step, load_yaml, log_json
 
 
 def _load_index():
@@ -455,8 +455,8 @@ def match_error_v2(error_msg, platform=None, enable_rag=True):
     try:
         from .kg_health import record_lookup
         record_lookup(error_msg, results)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("engine_warn", {"action": "record_lookup", "error": str(e)})
 
     return results
 

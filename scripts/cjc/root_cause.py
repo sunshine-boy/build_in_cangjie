@@ -178,8 +178,8 @@ def analyze_failure(project_id, version="latest", error_msg=None, step=None):
                     ctx = json.loads(open(ctx_path).read())
                     step = ctx.get("CURRENT_STEP", step)
         result["manifest_status"] = manifest.get("build_status", "unknown")
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("root_cause_warn", {"action": "load_manifest_ctx", "project": project_id, "error": str(e)})
 
     # 2. 分类错误
     if error_msg:

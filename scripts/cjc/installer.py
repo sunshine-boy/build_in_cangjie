@@ -17,7 +17,7 @@ import shutil
 import tarfile
 import tempfile
 
-from .utils import print_status, format_step, run_cmd, timestamp
+from .utils import print_status, format_step, run_cmd, timestamp, _safe_extractall
 
 # 下载源优先级
 _DOWNLOAD_SOURCES = {
@@ -96,7 +96,7 @@ def _install_from_tarball(tarball_path, install_prefix):
     
     with tarfile.open(tarball_path, 'r:gz') as tar:
         members = tar.getmembers()
-        tar.extractall(install_prefix)
+        _safe_extractall(tar, install_prefix)
     
     # 列出安装内容
     new_items = set()

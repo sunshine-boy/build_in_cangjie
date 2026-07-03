@@ -361,8 +361,9 @@ def main():
             keywords = e.get("match_keywords", "").lower()
             for kw in keywords.split(","):
                 existing_patterns.add(kw.strip().strip('"'))
-    except Exception:
-        pass
+    except Exception as e:
+        import sys
+        print(f"[warn] 加载已有索引失败: {e}", file=sys.stderr)
     
     # 对每个提取的条目，检查是否已存在
     new_entries = []

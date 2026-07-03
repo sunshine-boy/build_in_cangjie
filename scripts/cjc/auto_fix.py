@@ -227,8 +227,8 @@ def cmd_auto_fix(args):
         kg_matches = match_error_v2(error_msg, enable_rag=False)[:3]
         if kg_matches:
             print_status(f"知识图谱匹配 {len(kg_matches)} 条做为参考", "INFO")
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("auto_fix_warn", {"action": "kg_match_reference", "error": str(e)})
 
     result = generate_fix(error_msg, context_text, kg_matches)
     print()

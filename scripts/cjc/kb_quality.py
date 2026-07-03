@@ -16,7 +16,7 @@ from datetime import datetime
 from collections import Counter, defaultdict
 
 from .config import GRAPH_DIR, DOC_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text, log_json
 
 
 # ============================================================
@@ -174,8 +174,8 @@ def cmd_graph_metrics(args):
             print(f"    覆盖率: {health['coverage']['rate']*100:.1f}% ({health['coverage']['matched_lookups']}/{health['coverage']['total_lookups']})")
             print(f"    衰减率: {health['decay']['stagnant_ratio']*100:.1f}% ({health['decay']['stagnant_entries']} 条停滞)")
             print(f"    准确率: {health['accuracy']['rate']*100:.1f}% ({health['accuracy']['successful_builds']}/{health['accuracy']['total_builds_with_matches']})")
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("kb_quality_warn", {"action": "print_health", "error": str(e)})
 
 
 # ============================================================

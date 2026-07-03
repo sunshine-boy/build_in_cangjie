@@ -32,7 +32,8 @@ import tarfile
 from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR, PROJECT_ROOT
 from .config import CJPM_CMD, CJC_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
 from .utils import (format_step, print_status, print_handoff, timestamp, log_json,
-                    save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text)
+                    save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text,
+                    _safe_extractall)
 from .registry import _resolve_project_path
 
 # 拆分自本模块的子模块 (driver.py 保留为入口与步骤注册中心)
@@ -498,8 +499,8 @@ def _step4_build(ctx):
             from .kg_health import record_build_outcome
             record_build_outcome(project_id, version, success=False,
                                  match_ids=match_ids, engine_used=True)
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("driver_warn", {"action": "record_build_outcome", "project": project_id, "error": str(e)})
         if matches:
             print(f"\n  📚 知识图谱匹配结果:")
             for m in matches[:3]:
@@ -606,7 +607,7 @@ def _step9_verify(ctx):
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
             with tarfile.open(tarball, 'r:gz') as tar:
-                tar.extractall(tmpdir)
+                _safe_extractall(tar, tmpdir)
             extracted = os.listdir(tmpdir)
             print_status(f"解压成功: {len(extracted)} 个文件/目录", "OK")
             for root, dirs, files in os.walk(tmpdir):
@@ -684,5 +685,5 @@ def _step10_finish(ctx):
         try:
             from .kb_quality import _validate_entry
             print_status("知识图谱快速校验完成", "INFO")
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("driver_warn", {"action": "kb_validate", "error": str(e)})

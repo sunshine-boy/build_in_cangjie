@@ -17,7 +17,7 @@ import json
 import hashlib
 
 from .config import ARCHIVES_DIR, CACHE_DIR, INCREMENTAL_DIR
-from .utils import timestamp, print_status, save_text, load_text
+from .utils import timestamp, print_status, save_text, load_text, log_json
 
 
 # === 缓存目录 ===
@@ -45,28 +45,34 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                 dirs[:] = [d for d in dirs if not d.startswith('.') and d != 'target']
                 for f in sorted(files):
                     if f.endswith(('.cj', '.toml', '.cangjie')):
+                        fp = os.path.join(root, f)
                         try:
-                            hasher.update(open(os.path.join(root, f), 'rb').read())
-                        except Exception:
-                            pass
+                            with open(fp, 'rb') as fh:
+                                for chunk in iter(lambda: fh.read(8192), b''):
+                                    hasher.update(chunk)
+                        except Exception as e:
+                            log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key == "Step2":
             for name in ("cjpm.toml", "cjpm.lock"):
                 fp = os.path.join(src_dir, name)
                 if os.path.exists(fp):
                     try:
-                        hasher.update(open(fp, 'rb').read())
-                    except Exception:
-                        pass
+                        with open(fp, 'rb') as fh:
+                            hasher.update(fh.read())
+                    except Exception as e:
+                        log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key in ("Step8", "Step9"):
             target = os.path.join(src_dir, "target")
             if os.path.isdir(target):
                 for root, dirs, files in os.walk(target):
                     for f in sorted(files):
                         if not f.endswith(('.o', '.d', '.tmp')):
+                            fp = os.path.join(root, f)
                             try:
-                                hasher.update(open(os.path.join(root, f), 'rb').read())
-                            except Exception:
-                                pass
+                                with open(fp, 'rb') as fh:
+                                    hasher.update(fh.read())
+                            except Exception as e:
+                                log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
 
     return hasher.hexdigest(), cache_file
 
@@ -79,8 +85,8 @@ def check_step_incremental(step_key, src_dir, project_id, version):
             cached_hash = load_text(cache_file).strip()
             if cached_hash == current_hash:
                 return True
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("cache_warn", {"action": "step_hash_check", "step": step_key, "error": str(e)})
     return False
 
 
@@ -89,8 +95,8 @@ def save_step_incremental(step_key, src_dir, project_id, version):
     current_hash, cache_file = step_incremental_hash(step_key, src_dir, project_id, version)
     try:
         save_text(cache_file, current_hash)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("cache_warn", {"action": "step_hash_save", "step": step_key, "error": str(e)})
 
 
 # ================================================================
@@ -109,9 +115,11 @@ def compute_src_hash(src_dir):
                 fpath = os.path.join(root, f)
                 try:
                     hasher.update(fpath.encode())
-                    hasher.update(open(fpath, 'rb').read())
-                except Exception:
-                    pass
+                    with open(fpath, 'rb') as fh:
+                        for chunk in iter(lambda: fh.read(8192), b''):
+                            hasher.update(chunk)
+                except Exception as e:
+                    log_json("cache_warn", {"action": "src_hash_read", "file": fpath, "error": str(e)})
     return hasher.hexdigest()
 
 
@@ -126,8 +134,8 @@ def check_cache(project_id, version, src_dir):
         current_hash = compute_src_hash(src_dir)
         if current_hash and cache.get("src_hash") == current_hash:
             return cache
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("cache_warn", {"action": "check_cache", "project": project_id, "version": version, "error": str(e)})
     return None
 
 

@@ -13,7 +13,7 @@ from datetime import datetime
 from collections import Counter, defaultdict
 
 from .config import PROJECT_ROOT, ARCHIVES_DIR, GRAPH_DIR, DOC_DIR, BUILD_CONTEXT_DIR
-from .utils import print_status, format_step, timestamp, load_yaml
+from .utils import print_status, format_step, timestamp, load_yaml, log_json
 
 
 _OUTPUT_PATH = os.path.join(ARCHIVES_DIR, "dashboard.html")
@@ -339,8 +339,8 @@ def _get_project_status(project_id, proj_path):
                     "status": m.get("build_status", "unknown"),
                     "gates": m.get("quality_gates", {}),
                 })
-            except Exception:
-                pass
+            except Exception as e:
+                log_json("dashboard_warn", {"action": "load_manifest_status", "project": pid, "error": str(e)})
     return statuses
 
 

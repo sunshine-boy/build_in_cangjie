@@ -25,7 +25,7 @@ from datetime import datetime
 from .config import ARCHIVES_DIR, BUILD_CONTEXT_DIR
 from .utils import (
     print_status, format_step, timestamp,
-    run_cmd, load_yaml, save_yaml, save_text, load_text,
+    run_cmd, load_yaml, save_yaml, save_text, load_text, log_json,
 )
 from .registry import _resolve_project_path
 
@@ -402,12 +402,13 @@ def detect_patch_conflicts(project_path, version):
         files_in_patch = []
         if os.path.exists(fpath):
             try:
-                content = open(fpath, 'r', encoding='utf-8').read()
+                with open(fpath, 'r', encoding='utf-8') as fh:
+                    content = fh.read()
                 # diff 格式: --- a/path/file  +++ b/path/file
                 for m in re.finditer(r'^\+\+\+\s+b?/(.+)$', content, re.MULTILINE):
                     files_in_patch.append(m.group(1).strip())
-            except Exception:
-                pass
+            except Exception as e:
+                log_json("patch_warn", {"action": "parse_patch_files", "patch": num, "file": fpath, "error": str(e)})
         key = f"patch_{num:03d}"
         all_files[key] = files_in_patch
 

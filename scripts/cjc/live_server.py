@@ -28,7 +28,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
 from .config import PROJECT_ROOT, ARCHIVES_DIR, GRAPH_DIR, DOC_DIR, BUILD_CONTEXT_DIR
-from .utils import timestamp
+from .utils import timestamp, log_json
 
 
 # ================================================================
@@ -78,8 +78,8 @@ def _collect_snapshot():
                 recent_builds.append(record)
                 if record.get("build_status") == "success":
                     builds_success += 1
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("live_server_warn", {"action": "parse_recent_builds", "error": str(e)})
 
     # 构建上下文 (当前进行中的构建)
     active_contexts = []
@@ -95,8 +95,8 @@ def _collect_snapshot():
                                 k, v = line.strip().split("=", 1)
                                 ctx[k.strip()] = v.strip()
                     active_contexts.append(ctx)
-                except Exception:
-                    pass
+                except Exception as e:
+                    log_json("live_server_warn", {"action": "parse_ctx", "file": fname, "error": str(e)})
 
     # 测试统计
     test_passed = 0

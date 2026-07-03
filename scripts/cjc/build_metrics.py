@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from collections import defaultdict
 
 from .config import BUILD_CONTEXT_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml
+from .utils import print_status, format_step, timestamp, load_yaml, log_json
 
 
 _METRICS_DIR = os.path.join(BUILD_CONTEXT_DIR, "metrics")
@@ -208,16 +208,20 @@ def estimate_project_size(project_id, version, src_dir=None):
             for f in files:
                 if f.endswith(('.cj', '.cangjie')):
                     result["cj_file_count"] += 1
+                    fp = os.path.join(root, f)
                     try:
-                        result["total_lines"] += len(open(os.path.join(root, f), 'rb').read().splitlines())
-                    except Exception:
-                        pass
+                        with open(fp, 'rb') as fh:
+                            result["total_lines"] += len(fh.read().splitlines())
+                    except Exception as e:
+                        log_json("metrics_warn", {"action": "count_lines", "file": fp, "error": str(e)})
             if "cjpm.toml" in files:
+                fp = os.path.join(root, "cjpm.toml")
                 try:
-                    content = open(os.path.join(root, "cjpm.toml"), 'r').read()
+                    with open(fp, 'r') as fh:
+                        content = fh.read()
                     result["dep_count"] = sum(1 for l in content.split('\n') if 'deps' in l.lower() or 'dependency' in l.lower())
-                except Exception:
-                    pass
+                except Exception as e:
+                    log_json("metrics_warn", {"action": "parse_cjpm_toml", "file": fp, "error": str(e)})
     return result
 
 
@@ -318,8 +322,8 @@ def _read_manifest_src_dir(project_id, version="latest"):
             src_path = os.path.join(vp, "src")
             if os.path.isdir(src_path):
                 return src_path
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("metrics_warn", {"action": "resolve_src_dir", "project": project_id, "error": str(e)})
     return None
 
 

@@ -17,7 +17,7 @@ import gzip
 import io
 
 from .config import ARCHIVES_DIR, CACHE_DIR, REMOTE_CACHE_URL, REMOTE_CACHE_ENABLED, CACHE_COMPRESS_LEVEL
-from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd
+from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd, _safe_extractall
 
 
 def _remote_cache_key(project_id, version, src_hash):
@@ -136,7 +136,7 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
     try:
         os.makedirs(output_dir, exist_ok=True)
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as tar:
-            tar.extractall(output_dir)
+            _safe_extractall(tar, output_dir)
         size_kb = len(payload) / 1024
         print_status(f"远程缓存命中: {cache_key} ({size_kb:.0f} KB) → {output_dir}", "OK")
         log_json("remote_cache", {"action": "pull_hit", "key": cache_key, "size_kb": round(size_kb)})

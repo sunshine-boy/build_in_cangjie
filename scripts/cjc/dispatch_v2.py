@@ -19,7 +19,7 @@ from collections import OrderedDict
 from datetime import datetime
 
 from .config import ARCHIVES_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd, log_json
 from .topology import topology_sort
 
 
@@ -556,8 +556,11 @@ def cmd_dispatch_v2(args):
                 p = futures[future]
                 try:
                     future.result()
-                except Exception:
-                    pass
+                except Exception as e:
+                    # P1-1: 不再静默吞, 记录到 status + 日志 (内部已捕获的不会到这, 到这的是线程级异常)
+                    if p not in project_status or project_status[p].get("status") not in ("failed", "error"):
+                        project_status[p] = {"status": "failed", "error": f"线程异常: {e}"}
+                    log_json("build_crash", {"project": p, "error": str(e)})
                 
                 _print_progress(project_status)
         
@@ -741,7 +744,11 @@ def _exec_remote_dispatch(projects, parallel, remote_hosts):
             for f in as_completed(futures):
                 try:
                     f.result()
-                except Exception:
-                    pass
+                except Exception as e:
+                    # P1-1: 远程构建线程异常落地
+                    p = futures.get(f)
+                    if p and (p not in project_status or project_status[p].get("status") not in ("failed", "error")):
+                        project_status[p] = {"status": "failed", "error": f"远程构建线程异常: {e}"}
+                    log_json("build_crash", {"project": p, "host": remote_host, "error": str(e)})
 
     return project_status

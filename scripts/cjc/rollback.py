@@ -13,7 +13,7 @@ import sys
 import shutil
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml
+from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, log_json
 
 
 def _list_snapshots(project_id, version="latest"):
@@ -26,8 +26,8 @@ def _list_snapshots(project_id, version="latest"):
         if version == "latest":
             versions = sorted([d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))], reverse=True)
             version = versions[0] if versions else "latest"
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("rollback_warn", {"action": "resolve_latest_version", "project": project_id, "error": str(e)})
 
     ver_path = os.path.join(pp, version)
     if not os.path.isdir(ver_path):

@@ -18,12 +18,13 @@ A1 知识图谱智能化升级: 向量化检索
   - 273 条 × ~2000 维向量矩阵 ~5MB, 纯 numpy 运算, <10ms 查询
 
 缓存策略:
-  - 首次调用时计算 273 条的 TF-IDF 矩阵, pickle 缓存到 archives/.vector_cache/
+  - 首次调用时计算 273 条的 TF-IDF 矩阵, 缓存到 archives/.vector_cache/
   - 知识图谱变更后 (graph add) 自动失效 (基于 index.tsv mtime)
+  - P0-2 修复: 改用 JSON + numpy .npz 替代 pickle, 消除反序列化任意代码执行风险
 """
 
 import os
-import pickle
+import json
 import math
 from collections import Counter
 
@@ -160,8 +161,9 @@ class VectorIndex:
     构建/加载 273 条的 TF-IDF 向量矩阵, 提供召回接口。
 
     缓存策略:
-      - 序列化 vectorizer + matrix + entry_ids 到 pickle
+      - 序列化 vectorizer (vocabulary+idf) 到 JSON, matrix 到 .npz, entry_ids 到 JSON
       - 基于 index.tsv mtime 判断缓存是否失效
+      - P0-2: 弃用 pickle, 消除反序列化任意代码执行风险
     """
 
     def __init__(self):
@@ -170,17 +172,24 @@ class VectorIndex:
         self.entry_ids = []       # ["C001", "C002", ...]
         self._initialized = False
 
-    def _cache_path(self):
-        return os.path.join(CACHE_DIR, "ngram_index.pkl")
+    def _cache_meta_path(self):
+        """vectorizer + entry_ids 的 JSON 缓存路径"""
+        return os.path.join(CACHE_DIR, "ngram_index.json")
+
+    def _cache_matrix_path(self):
+        """TF-IDF 矩阵的 .npz 缓存路径 (numpy 原生格式, 非 pickle)"""
+        return os.path.join(CACHE_DIR, "ngram_matrix.npz")
 
     def _is_cache_valid(self, index_tsv_path):
         """缓存是否有效 (index.tsv 未变更)"""
-        cache = self._cache_path()
-        if not os.path.exists(cache):
+        meta = self._cache_meta_path()
+        matrix = self._cache_matrix_path()
+        if not (os.path.exists(meta) and os.path.exists(matrix)):
             return False
         if not os.path.exists(index_tsv_path):
             return False
-        return os.path.getmtime(cache) >= os.path.getmtime(index_tsv_path)
+        # meta 文件代表整体缓存的写入时间
+        return os.path.getmtime(meta) >= os.path.getmtime(index_tsv_path)
 
     def _build_from_index(self, index_entries):
         """从 index.tsv 条目构建向量矩阵"""
@@ -197,22 +206,40 @@ class VectorIndex:
         self._initialized = True
 
     def _save_cache(self):
-        """保存到 pickle 缓存"""
+        """保存到 JSON + npz 缓存 (P0-2: 弃用 pickle)
+
+        - vectorizer.vocabulary_ (dict[str,int]) + idf_ (ndarray) → JSON (idf 用 list)
+        - matrix (ndarray) → .npz (numpy 原生格式)
+        - entry_ids (list[str]) → JSON
+        所有内容均为纯数据, 反序列化时无任意代码执行风险。
+        """
         os.makedirs(CACHE_DIR, exist_ok=True)
-        with open(self._cache_path(), "wb") as f:
-            pickle.dump({
-                "vectorizer": self.vectorizer,
-                "matrix": self.matrix,
-                "entry_ids": self.entry_ids,
-            }, f)
+        # 元数据 JSON: vocabulary + idf + entry_ids
+        meta = {
+            "ngram_size": self.vectorizer.n,
+            "vocabulary": self.vectorizer.vocabulary_,
+            "idf": self.vectorizer.idf_.tolist() if self.vectorizer.idf_ is not None else None,
+            "entry_ids": self.entry_ids,
+        }
+        with open(self._cache_meta_path(), "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        # 矩阵用 numpy .npz (非 pickle)
+        np.savez(self._cache_matrix_path(), matrix=self.matrix)
 
     def _load_cache(self):
-        """从 pickle 缓存加载"""
-        with open(self._cache_path(), "rb") as f:
-            data = pickle.load(f)
-        self.vectorizer = data["vectorizer"]
-        self.matrix = data["matrix"]
-        self.entry_ids = data["entry_ids"]
+        """从 JSON + npz 缓存加载 (P0-2: 弃用 pickle)"""
+        with open(self._cache_meta_path(), "r", encoding="utf-8") as f:
+            meta = json.load(f)
+        # 重建 vectorizer
+        vec = NGramVectorizer(n=meta.get("ngram_size", NGRAM_SIZE))
+        vec.vocabulary_ = meta["vocabulary"]
+        idf_list = meta.get("idf")
+        vec.idf_ = np.array(idf_list, dtype=np.float64) if idf_list is not None else None
+        self.vectorizer = vec
+        # 加载矩阵
+        with np.load(self._cache_matrix_path()) as data:
+            self.matrix = data["matrix"]
+        self.entry_ids = meta["entry_ids"]
         self._initialized = True
 
     def initialize(self, index_entries=None, force_rebuild=False):

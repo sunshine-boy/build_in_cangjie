@@ -81,7 +81,8 @@ def _update_entry_stats(match_ids):
     if os.path.exists(stats_path):
         try:
             stats = load_yaml(stats_path)  # YAML 兼容 JSON
-        except Exception:
+        except Exception as e:
+            log_json("kg_health_warn", {"action": "load_stats_record_lookup", "error": str(e)})
             stats = {}
     else:
         stats = {}
@@ -137,7 +138,8 @@ def _update_entry_hits(match_ids):
 
     try:
         stats = load_yaml(stats_path)
-    except Exception:
+    except Exception as e:
+        log_json("kg_health_warn", {"action": "load_stats_record_hit", "error": str(e)})
         return
 
     for eid in match_ids:
@@ -283,7 +285,8 @@ def _load_entry_stats():
         return {}
     try:
         return load_yaml(path)
-    except Exception:
+    except Exception as e:
+        log_json("kg_health_warn", {"action": "load_entry_stats", "error": str(e)})
         return {}
 
 

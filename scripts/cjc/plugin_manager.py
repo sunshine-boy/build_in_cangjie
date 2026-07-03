@@ -17,7 +17,7 @@ import sys
 import json
 import re
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, run_cmd, save_text, load_text
+from .utils import print_status, format_step, run_cmd, save_text, load_text, log_json
 
 
 PLUGINS_DIR = os.path.join(PROJECT_ROOT, "plugins")
@@ -67,8 +67,8 @@ def _load_plugin_manifest():
     if os.path.exists(MANIFEST_FILE):
         try:
             return json.loads(load_text(MANIFEST_FILE))
-        except Exception:
-            pass
+        except Exception as e:
+            log_json("plugin_warn", {"action": "load_manifest", "error": str(e)})
     return {}
 
 
@@ -81,12 +81,13 @@ def _extract_hooks(filepath):
     """从插件文件中提取所有钩子: @step / @verify / @package"""
     hooks = {"step": [], "verify": [], "package": []}
     try:
-        content = open(filepath, 'r', encoding='utf-8').read()
+        with open(filepath, 'r', encoding='utf-8') as f:
+            content = f.read()
         for hook_type in PLUGIN_HOOK_TYPES:
             pattern = fr'@{hook_type}\(["\']([^"\']+)["\']\)'
             hooks[hook_type] = re.findall(pattern, content)
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("plugin_warn", {"action": "extract_hooks", "file": filepath, "error": str(e)})
     # 合并非空
     return {k: v for k, v in hooks.items() if v}
 
@@ -100,8 +101,8 @@ def _extract_steps(filepath):
         import re
         for match in re.finditer(r'@step\(["\']([^"\']+)["\']\)', content):
             steps.append(match.group(1))
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("plugin_warn", {"action": "extract_steps", "file": filepath, "error": str(e)})
     return steps
 
 
@@ -119,8 +120,8 @@ def _extract_description(filepath):
         doc = ast.get_docstring(tree)
         if doc:
             return doc.split("\n")[0].strip()
-    except Exception:
-        pass
+    except Exception as e:
+        log_json("plugin_warn", {"action": "extract_description", "file": filepath, "error": str(e)})
     return ""
 
 
@@ -258,14 +259,36 @@ def _update_manifest_for(name, enabled=True):
 
 
 def _cmd_install(src):
-    """从 URL/本地路径安装第三方插件"""
+    """从 URL/本地路径安装第三方插件
+
+    P1-2 安全加固:
+      - 强制 HTTPS (拒绝明文 http://, 防中间人投毒)
+      - 远程安装需用户确认 (第三方插件会被 import 执行, 有任意代码执行风险)
+      - 提示来源与落盘路径
+    """
     if not src:
         print("用法: cjc-run.py plugin install <url_or_path>")
         return
     # 支持: URL 下载, 本地 .py 文件, 本地目录
     if src.startswith(("http://", "https://", "cj-pkgs://")):
+        # P1-2: 强制 HTTPS, 拒绝明文 HTTP (防中间人投毒插件代码)
+        if src.startswith("http://"):
+            print_status("拒绝明文 HTTP 安装源 (插件会被执行, 明文传输可被篡改)", "ERROR")
+            print("  请使用 HTTPS: https://...")
+            print("  如确需信任该源, 可先下载到本地再用本地路径安装")
+            return
+        # P1-2: 远程安装风险确认 (第三方 .py 被导入即执行任意代码)
+        print_status(f"即将从远程安装并执行第三方插件: {src}", "WARN")
+        print_status("插件代码将被 import 执行, 请确认来源可信", "WARN")
+        try:
+            confirm = input("  继续安装? [y/N]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            confirm = ""
+        if confirm not in ("y", "yes"):
+            print_status("已取消安装", "INFO")
+            return
         print_status(f"从 {src} 下载插件...", "STEP")
-        if src.startswith(("http://", "https://")):
+        if src.startswith("https://"):
             import urllib.request
             try:
                 fname = src.rstrip("/").split("/")[-1]
