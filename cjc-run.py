@@ -41,6 +41,10 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
   cjc-run.py agent report <project> [version]    子Agent结果上报
   cjc-run.py agent collect [task-id...]          主Agent汇总检查 G0-G5，不合格打回
   cjc-run.py agent status                        查看所有子任务状态
+
+  === 兼容/旧版 ===
+  cjc-run.py engine-v1 "<error>"                  v1 引擎 (已废弃, 请用 engine)
+  cjc-run.py atomcode <context>                   AtomCode Agent 上下文注入 (内部命令)
 """
 
 import sys
