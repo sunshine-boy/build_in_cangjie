@@ -25,7 +25,8 @@ _DOWNLOAD_SOURCES = {
     "atomgit": "AtomGit Releases (atomgit.com/CodexBai/cj-pkgs)",
 }
 
-_CJ_PKGS_REPO = "https://atomgit.com/Cangjie-SIG/cj-pkgs"
+# 待定: cj-pkgs 仓库 URL (当前使用本地目录)
+_CJ_PKGS_REPO = ""
 
 
 def _detect_platform():

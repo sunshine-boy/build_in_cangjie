@@ -59,7 +59,8 @@ tags: ["cangjie", "{name}"]
 post_install: ""
 """
 
-_COMMUNITY_REGISTRY_URL = "https://atomgit.com/Cangjie-SIG/CangjieSkillsRegistry"
+# 待定: 社区注册表 URL (当前使用本地目录)
+_COMMUNITY_REGISTRY_URL = ""
 
 
 def _find_skill_dir(name_or_key):
