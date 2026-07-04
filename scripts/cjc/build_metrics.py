@@ -167,30 +167,6 @@ def detect_anomalies(project_id=None, threshold_pct=30):
     return anomalies
 
 
-def cmd_metrics(args):
-    """CLI 入口: cjc-run.py metrics [report|anomalies|history]"""
-    subcmd = args[0] if args else "report"
-    project_id = args[1] if len(args) > 1 else None
-    
-    if subcmd == "anomalies" or subcmd == "check":
-        anomalies = detect_anomalies(project_id)
-        if not anomalies:
-            print_status("未检测到性能异常", "OK")
-    
-    elif subcmd == "history":
-        records = _load_history(project_id, limit=50)
-        if not records:
-            print_status("无历史数据", "WARN")
-            return
-        print(f"\n  最近 {len(records)} 次构建:")
-        for r in records:
-            status_icon = "✅" if r.get("status") == "success" else "❌"
-            print(f"    {status_icon} {r['project']} v{r['version']} — {r['total_duration']}s ({r['timestamp'][:16]})")
-    
-    else:  # report
-        generate_report(project_id)
-
-
 # ================================================================
 #  C3 构建耗时预测 — 基于历史 + 项目规模的轻量回归模型
 # ================================================================

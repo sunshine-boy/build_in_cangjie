@@ -36,7 +36,7 @@ jobs:
           fi
 
   # ================================================================
-  #  测试矩阵 (Python 3.9 / 3.13)
+  #  测试矩阵 (Python 3.12 / 3.13) — 与 pyproject.toml requires-python>=3.12 对齐
   # ================================================================
   test:
     name: Test — Python ${{ matrix.python }}
@@ -46,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.9', '3.13']
+        python: ['3.12', '3.13']
 
     steps:
       - uses: actions/checkout@v4

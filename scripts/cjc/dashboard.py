@@ -341,7 +341,7 @@ def _get_project_status(project_id, proj_path):
                     "gates": m.get("quality_gates", {}),
                 })
             except Exception as e:
-                log_json("dashboard_warn", {"action": "load_manifest_status", "project": pid, "error": str(e)})
+                log_json("dashboard_warn", {"action": "load_manifest_status", "project": project_id, "error": str(e)})
     return statuses
 
 

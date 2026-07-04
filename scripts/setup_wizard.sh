@@ -230,11 +230,11 @@ check_env_preflight() {
     py_ver=$(echo "$result" | cut -d'|' -f2)
     if [ "$py_found" = "true" ]; then
         printf "${GREEN}%s${RESET}\n" "$py_ver"
-        # 版本检查 >= 3.7
+        # 版本检查 >= 3.12 (与 pyproject.toml requires-python 对齐)
         py_major=$(echo "$py_ver" | grep -oE '[0-9]+\.[0-9]+' | head -1 | cut -d. -f1)
         py_minor=$(echo "$py_ver" | grep -oE '[0-9]+\.[0-9]+' | head -1 | cut -d. -f2)
-        if [ -n "$py_major" ] && [ "$py_major" -lt 3 ] || { [ "$py_major" -eq 3 ] && [ "${py_minor:-0}" -lt 7 ]; }; then
-            printf "  ${YELLOW}⚠  Python >= 3.7 推荐，当前: %s${RESET}\n" "$py_ver"
+        if [ -n "$py_major" ] && [ "$py_major" -lt 3 ] || { [ "$py_major" -eq 3 ] && [ "${py_minor:-0}" -lt 12 ]; }; then
+            printf "  ${YELLOW}⚠  Python >= 3.12 要求，当前: %s${RESET}\n" "$py_ver"
         fi
     elif $IS_WINDOWS; then
         result_win=$(check_tool python)
