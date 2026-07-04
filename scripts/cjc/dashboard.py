@@ -9,6 +9,7 @@ cjc/dashboard.py — HTML 构建仪表盘生成器
 import os
 import json
 import sys
+import html
 from datetime import datetime
 from collections import Counter, defaultdict
 
@@ -219,7 +220,7 @@ def _build_error_pie_html(error_dist):
         legend.append(
             f'<div style="display:flex;align-items:center;gap:6px;font-size:12px;margin:2px 0;">'
             f'<div style="width:10px;height:10px;border-radius:2px;background:{color};"></div>'
-            f'<span>{cat}: {count} ({pct:.0f}%)</span></div>'
+            f'<span>{html.escape(str(cat))}: {count} ({pct:.0f}%)</span></div>'
         )
         start_deg = end_deg
 
@@ -524,7 +525,7 @@ tr:hover {{ background:#1c2129; }}
     <table>
       <tr><th>状态</th><th>数量</th><th>占比</th></tr>
 """ + "\n".join(
-    f"      <tr><td class=\"status-{s}\">{s}</td><td>{c}</td><td>{c / max(sum(status_counts.values()), 1) * 100:.0f}%</td></tr>"
+    f"      <tr><td class=\"status-{html.escape(str(s))}\">{html.escape(str(s))}</td><td>{c}</td><td>{c / max(sum(status_counts.values()), 1) * 100:.0f}%</td></tr>"
     for s, c in sorted(status_counts.items(), key=lambda x: -x[1])
 ) + f"""
     </table>
@@ -534,7 +535,7 @@ tr:hover {{ background:#1c2129; }}
     <table>
       <tr><th>门禁</th><th>通过</th><th>总检查</th><th>通过率</th></tr>
 """ + "\n".join(
-    f"      <tr><td>{g}</td><td class=\"gate-pass\">{gate_pass.get(g, 0)}</td><td>{gate_total.get(g, 1)}</td><td>{gate_pass.get(g, 0) / max(gate_total.get(g, 1), 1) * 100:.0f}%</td></tr>"
+    f"      <tr><td>{html.escape(str(g))}</td><td class=\"gate-pass\">{gate_pass.get(g, 0)}</td><td>{gate_total.get(g, 1)}</td><td>{gate_pass.get(g, 0) / max(gate_total.get(g, 1), 1) * 100:.0f}%</td></tr>"
     for g in sorted(gate_total.keys())
 ) + """
     </table>
@@ -546,9 +547,9 @@ tr:hover {{ background:#1c2129; }}
   <table>
     <tr><th>项目</th><th>版本</th><th>状态</th><th>G0</th><th>G1</th><th>G2</th><th>G3</th><th>G4</th></tr>
 """ + "\n".join(
-    f"    <tr><td>{p['id']}</td>" + "".join(
-        f"<td>{s['version']}</td><td class=\"status-{s['status']}\">{s['status']}</td>" + 
-        "".join(f"<td class=\"{'gate-pass' if gv in ('pass','passed') else 'gate-fail' if gv in ('fail','failed') else ''}\">{gv}</td>"
+    f"    <tr><td>{html.escape(str(p['id']))}</td>" + "".join(
+        f"<td>{html.escape(str(s['version']))}</td><td class=\"status-{html.escape(str(s['status']))}\">{html.escape(str(s['status']))}</td>" + 
+        "".join(f"<td class=\"{'gate-pass' if gv in ('pass','passed') else 'gate-fail' if gv in ('fail','failed') else ''}\">{html.escape(str(gv))}</td>"
                 for gv in (s.get('gates', {}).get(g, '-') for g in ['G0','G1','G2','G3','G4']))
         for s in p['statuses']
     ) + "</tr>"
