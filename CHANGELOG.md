@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## v12.1 (2026-07-04) — 安全审计 + 单测补齐 (P2/P3)
+
+### 安全修复 (P0-P2)
+- **P0+P1 安全与可靠性** (5 项): 命令注入面、HTTP 工具统一、缓存原子性等
+- **P2-2 port.py 滥用消除**: 移除 subprocess 滥用 + LLM 配置统一
+- **P2-3+P2-4 命令注入面消除**: shell=True → shlex.split 全量替换
+- **P2-3+P2-4 HTTP 工具统一**: 统一 urllib 调用路径
+- **RAG score 归一化 bug**: 相对归一化替代硬编码 /10.0
+
+### 单测补齐 (P3, +93 用例)
+- `test_engine_v2.py` + `test_kg_cluster.py`: 52 个用例 (核心智能模块)
+- `test_registry.py` + `test_kg_health.py`: 27 个用例 (注册表 + KG 健康度量)
+- 其他模块补齐: dispatch_v2/dashboard/corpus_rag/agent_runner 等
+
+### 变更
+- 测试从 367 → **460 个** (+25%, 0 regression)
+- 测试文件从 17 → **27 个**
+- pytest 全量用时 ~12s (460 passed)
+
+---
+
 ## v12.0 (2026-07-04) — 路线图执行: 代码拆分/单测补齐/扩展功能 (15项)
 
 ### 新增

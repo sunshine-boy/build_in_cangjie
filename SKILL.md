@@ -1,8 +1,8 @@
 # build_in_cangjie SKILL.md
 
 > **角色**: 仓颉语言 AI 编译 Agent 契约文档  
-> **版本**: v1.1  
-> **最后更新**: 2026-07-02
+> **版本**: v1.2  
+> **最后更新**: 2026-07-04
 
 ---
 
@@ -14,7 +14,7 @@
 - cjpm 命令可用
 - （可选）clang/gcc 用于 FFI 项目
 
-### 0.2 工作流规程 (W1-W4)
+### 0.2 工作流规程 (W1-W5)
 
 | 规程 | 内容 |
 |------|------|
@@ -22,6 +22,7 @@
 | **W2** | 一个项目一个版本 = 一次完整构建 |
 | **W3** | 本地验证通过后再提交 PR |
 | **W4** | 构建完成必须检查知识图谱完整性 (KV+MD 配套) |
+| **W5** | 打回重做协议可追溯：`rework_count`/`rework_history`/notes.md 打回记录一致 |
 
 ---
 
@@ -197,4 +198,4 @@ principles: [...]    # 相关原则编号
 - [KNOW_YOUR_WHY.md](./KNOW_YOUR_WHY.md) — 项目哲学
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — 贡献指南
 - [knowledge/operations/](./knowledge/operations/) — 运维知识
-- [references/](./references/) — 参考资料
+- [references/](./references/) — 参考资料 (含 cangjie-corpus 语料库)

@@ -1,12 +1,12 @@
 # SUMMARY.md — build_in_cangjie
 
-**自动生成时间**: 2026-07-04 03:12
+**自动生成时间**: 2026-07-04 12:35
 
 ## 项目概览
 
 | 指标 | 数据 |
 |------|------|
-| 版本 | v12.0 (路线图执行: 15项 / 代码拆分 / 单测补齐 / 扩展功能) |
+| 版本 | v12.1 (安全审计 P0-P2 + 单测补齐 P3, +93 用例) |
 | Python 模块 | 49 个 (含 agent_task/agent_topology/skill_spec/root_cause/rollback/auto_fix 等新模块) |
 | 仓颉原生模块 | 7 个 (.cj) |
 | 插件 | 3 个 + 脚手架生成 (validate_manifest/size_report/auto_changelog) |
@@ -14,10 +14,11 @@
 | 知识图谱条目 | 273 条 (compile 76 / link 57 / platform 61 / dependency 29 / toolchain 19 / runtime 31) |
 | 质量门禁 | G0-G5 (含自动打回重做) |
 | 构建步骤 | 11 步管线 + 6 步收尾 + 3 插件步骤 |
-| 测试用例 | 367 个 (17 文件, 1.5s) |
+| 测试用例 | 460 个 (27 文件, 12s) |
 | CLI 命令 | 37 个 |
 | CI/CD | 2 workflows (feat→main gate + 4-platform release) |
 | 外部依赖 | pytest + pyyaml |
+| 语料库 | references/cangjie-corpus (manual/libs/ohos/tools) |
 
 ## 模块清单
 
@@ -85,11 +86,11 @@
 
 | 层级 | 文件 | 用例 | 覆盖范围 |
 |------|------|:---:|------|
-| unit | 17 | 297 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(6)/verify(16)/patch_pipeline(15)/installer(14)/vector_recall(24)/agent_task(7)/incremental_cache(21)/remote_cache(13)/dispatch_v2(18)/dashboard(23)/corpus_rag(16)/agent_runner(13) |
+| engine | 2 | 89 | engine v1(58) + engine_v2_core(31) |
 | integration | 1 | 34 | 管线smoke/缓存/HANDOFF/并行/插件 |
 | regression | 1 | 19 | golden pattern/索引/KV解析/快照 |
-| engine | 1 | 58 | tokenize/context/coarse/fine/solutions/principle/output/RAG |
-| **总计** | **20** | **367** | |
+| unit | 23 | 318 | config(5)/utils(14)/driver(10)/package(6)/corpus(6)/knowledge(7)/agent(15)/verify(18)/patch_pipeline(14)/installer(13)/vector_recall(24)/agent_task(21)/incremental_cache(21)/remote_cache(12)/dispatch_v2(18)/dashboard(23)/corpus_rag(16)/agent_runner(13)/kg_cluster(21)/kg_health(16)/registry(11)/http_utils(9)/safe_extractall(5) |
+| **总计** | **27** | **460** | |
 
 ## 项目构建一览
 
@@ -104,4 +105,4 @@
 
 ---
 
-*自动生成 by cjc-run.py summary*
+*自动生成 by cjc-run.py summary* · [项目哲学](./KNOW_YOUR_WHY.md) · [Agent契约](./SKILL.md) · [工作流手册](./WORKFLOW.md)

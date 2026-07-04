@@ -7,7 +7,7 @@
 
 ## 0. 基本认知
 
-`cjc-run.py build` 会自动执行 **全部 11 个步骤**（含 Step 2.5），并输出每一步的状态。  
+`cjc-run.py build` 会自动执行 **全部 11 个步骤**（含 Step 2.5），并输出每一步的状态。
 直接执行 `cjpm build` **跳过了一半以上的关键步骤**，属于严重违规。
 
 ```
@@ -67,7 +67,7 @@ mkdir -p archives/m/markdown4cj/1.0.0/src/markdown4cj-parser/src
 ### 步骤 C: 执行完整管线
 
 ```bash
-# 一次性执行全部 10 步
+# 一次性执行全部 11 步
 python3 cjc-run.py build m/markdown4cj 1.0.0
 ```
 

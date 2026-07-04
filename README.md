@@ -8,7 +8,7 @@
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
 [![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
-[![Tests](https://img.shields.io/badge/tests-367_passed-success)]()
+[![Tests](https://img.shields.io/badge/tests-460_passed-success)]()
 
 ---
 
@@ -76,7 +76,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 │  诊断    │ root-cause 根因分析 + auto-fix AI 修复建议              │
 │  插件    │ @step/@verify/@package 钩子 + plugins/ 动态发现         │
 │  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘 + Gantt   │
-│  测试    │ pytest: 367 用例 / 17 文件 / 1.5s                       │
+│  测试    │ pytest: 460 用例 / 27 文件 / 12s                        │
 │  CI/CD   │ setup.sh + build_and_test.sh + upload.sh               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -211,14 +211,26 @@ build_in_cangjie/
 ├── plugins/                   # ★ 插件系统
 │   └── __init__.py            # @step 装饰器模板 + 自动发现
 │
-├── tests/                     # ★ 测试套件
+├── tests/                     # ★ 测试套件 (27 文件 / 460 用例)
 │   ├── conftest.py            # 共享夹具
-│   ├── test_config.py         # 配置: 5 个测试
-│   ├── test_utils.py          # 工具: 15 个测试
-│   ├── test_driver.py         # 管线: 10 个测试
-│   ├── test_package.py        # 打包: 6 个测试
-│   ├── test_corpus.py         # RAG: 6 个测试
-│   └── test_knowledge.py      # 图谱: 7 个测试
+│   ├── test_config.py         # 配置
+│   ├── test_utils.py          # 工具
+│   ├── test_driver.py         # 管线
+│   ├── test_package.py        # 打包
+│   ├── test_corpus.py         # RAG
+│   ├── test_knowledge.py      # 图谱
+│   ├── test_engine_v2.py      # 错误引擎 v2
+│   ├── test_kg_cluster.py     # 知识聚类 (A4)
+│   ├── test_registry.py       # 项目注册 (D1)
+│   ├── test_kg_health.py      # KG 健康度量 (A3)
+│   ├── test_dispatch_v2.py    # 并行调度
+│   ├── test_dashboard.py      # 仪表盘
+│   ├── test_corpus_rag.py     # Corpus RAG
+│   ├── test_agent_runner.py   # Agent 框架
+│   ├── test_agent_task.py     # Agent 任务
+│   ├── test_incremental_cache.py # 文件级增量 (C4)
+│   ├── test_remote_cache.py   # 远程缓存 (C1)
+│   └── ...                    # 共 27 个测试文件
 │
 ├── knowledge/
 │   ├── graph/
@@ -232,9 +244,7 @@ build_in_cangjie/
 │   ├── WORKFLOW.md            # 构建工作流手册
 │   └── operations/            # 运维分析文档
 │       ├── integration-guide.md
-│       ├── build_in_harmonyos流程差异分析.md
-│       ├── runtime_api_reference.md
-│       └── 优化与扩展分析.md
+│       └── runtime_api_reference.md
 │
 ├── archives/                  # 构建档案 (TPC 三方库目录结构)
 │   ├── TPC_DIRECTORY_SPEC.md  # 113 库清单 + 规范
@@ -260,7 +270,8 @@ build_in_cangjie/
 ├── run.bat                    # Windows 启动器
 │
 ├── references/                # 参考资料
-└── templates/                 # 项目模板
+│   └── cangjie-corpus/        # 仓颉语言语料库 (manual/libs/ohos/tools)
+└── templates/                 # 项目模板 (lib/cli/ffi)
 ```
 
 ---
@@ -571,7 +582,7 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 |------|------|
 | Python 模块 | **49 个** (含扩展模块 + 拆分模块) |
 | CLI 命令 | **37 个** (含 v2 子命令 + 扩展命令) |
-| 测试用例 | **367 个** (17 文件, 1.5s) |
+| 测试用例 | **460 个** (27 文件, 12s) |
 | 知识图谱条目 | **273 条** (index.tsv) |
 | KV 知识文件 | 273 个 |
 | 质量门禁 | **6 道** (G0-G5, 含自动打回) |
@@ -582,7 +593,7 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 | PORTS_PLAN 移植计划 | **188 个** 库 |
 | 仓颉原生模块 | 7 个 (.cj) |
 | 插件模板 | 3 个 (+ 脚手架生成) |
-| 运维文档 | 5 篇 |
+| 运维文档 | 2 篇 |
 | 构建缓存 | SHA256 + 步骤/文件/符号三级增量 |
 | 打包签名 | Strip + SHA256 + CycloneDX SBOM |
 | 远程缓存 | cj-pkgs / HTTP / 本地文件
@@ -605,4 +616,4 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 > Copyright (c) 2026 CodexBai & allincoding
 >
-> [项目仓库](https://atomgit.com/CodexBai/build_in_cangjie) · [使用指南](./build_in_cangjie使用指南.md) · [预编译包](https://atomgit.com/CodexBai/cj-pkgs) · [版本变更](./CHANGELOG.md) · [工作流手册](./knowledge/WORKFLOW.md) · [优化分析](./knowledge/operations/优化与扩展分析.md)
+> [项目仓库](https://atomgit.com/CodexBai/build_in_cangjie) · [预编译包](https://atomgit.com/CodexBai/cj-pkgs) · [版本变更](./CHANGELOG.md) · [工作流手册](./knowledge/WORKFLOW.md) · [项目哲学](./KNOW_YOUR_WHY.md) · [Agent契约](./SKILL.md) · [统计仪表盘](./SUMMARY.md)
