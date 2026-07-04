@@ -20,33 +20,8 @@ from collections import Counter
 from .config import GRAPH_DIR, DOC_DIR
 from .utils import print_status, format_step, load_yaml, log_json
 
-
-def _load_index():
-    """加载知识图谱主索引
-    
-    此函数定义在 engine_v2 而非 engine 中，以避免 engine.py 和 engine_v2.py
-    之间的循环导入。其他模块通过 `from .engine import _load_index` 导入，
-    engine.py 现为 engine_v2 的薄包装。
-    """
-    index_path = os.path.join(GRAPH_DIR, "index.tsv")
-    if not os.path.exists(index_path):
-        return []
-    
-    entries = []
-    with open(index_path, "r", encoding="utf-8") as f:
-        lines = f.read().strip().split("\n")
-        if len(lines) < 2:
-            return []
-        
-        headers = lines[0].split("\t")
-        for line in lines[1:]:
-            if not line.strip():
-                continue
-            values = line.split("\t")
-            entry = dict(zip(headers, values))
-            entries.append(entry)
-    
-    return entries
+# 知识图谱索引加载已抽离至 kg_index.py (P3-6)
+from .kg_index import load_index as _load_index
 
 
 # === 编译阶段关键词权重 ===

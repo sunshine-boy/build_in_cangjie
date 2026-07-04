@@ -51,7 +51,7 @@ def _get_vector_index(force_rebuild=False):
 def _load_index_entries():
     """加载 index.tsv 条目 (含 category, title, severity 等字段)"""
     try:
-        from .engine_v2 import _load_index
+        from .kg_index import load_index as _load_index
         return _load_index()
     except Exception:
         return []

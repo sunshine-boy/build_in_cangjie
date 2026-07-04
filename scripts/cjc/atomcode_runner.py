@@ -31,7 +31,7 @@ def get_atomcode_skill_context():
         dict: 包含知识图谱统计、平台信息、工具速查表
     """
     from .platform import detect_platform
-    from .engine_v2 import _load_index
+    from .kg_index import load_index as _load_index
     
     plat = detect_platform()
     index = _load_index()

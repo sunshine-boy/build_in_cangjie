@@ -127,7 +127,7 @@ def _load_error_distribution():
         dict: {"compile": 99, "link": 15, ...}
     """
     try:
-        from .engine_v2 import _load_index
+        from .kg_index import load_index as _load_index
         entries = _load_index()
         dist = Counter(e.get("category", "unknown") for e in entries)
         return dict(dist.most_common())
