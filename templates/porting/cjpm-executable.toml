@@ -1,0 +1,19 @@
+# 可执行 demo 子包 cjpm.toml 模板 (移植范式 — demo 作构建入口)
+# 复制到 archives/{letter}/{name}4cj/{version}/src/{name}4cj-demo/cjpm.toml
+[package]
+name = "{name}4cj_demo"                 # 包名用下划线, 如 cjson4cj_demo
+version = "1.0.0"
+description = "{上游库} end-to-end demo (port of {上游 test 文件})"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "executable"              # 可执行: demo 用 executable
+
+[dependencies]
+# demo 通过 path 依赖静态库子包, 构建时连带编译
+{name}4cj_core = { path = "../{name}4cj-core" }
+{name}4cj_utils = { path = "../{name}4cj-utils" }   # 若有 utils 子包
+
+[package.build-options]
+compile-option = ""
+link-option = ""

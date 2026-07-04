@@ -1,0 +1,12 @@
+# {name}4cj 移植归档模板 — 项目级 manifest
+# 复制后替换 {占位符}, 删除注释行 (以 # 开头)
+name: {name}4cj                          # 必须: {library}4cj 命名 (SKILL.md R11)
+id: {letter}/{name}4cj                   # 必须: 首字母目录/项目名, 如 c/cjson4cj
+description: '{上游库} v{版本} 的仓颉语言移植版 ({一句话功能描述})'
+license: {上游许可证}                     # MIT / Apache-2.0 / BSD-3-Clause 等
+cangjie_version: '1.0.5'                 # 统一 1.0.5 LTS
+platforms: [macos, linux, windows, harmonyos]  # 按上游支持平台填写
+repo_url: '{上游真实 repo URL}'           # 如 https://github.com/DaveGamble/cJSON
+tags: [cangjie, {领域标签}, ported]       # 如 [cangjie, json, parser, ported]
+category: {分类}                          # 数据解析/网络通信/开发者类/...
+build_status: registered                 # registered → building → built
