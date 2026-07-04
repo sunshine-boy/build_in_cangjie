@@ -22,6 +22,7 @@ import re
 
 from .config import QUALITY_GATES, ARCHIVES_DIR
 from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd
+from .cache import compute_src_hash
 
 
 # ─── G5: 功能完备性检查 ────────────────────────────────────────
@@ -169,13 +170,41 @@ def run_verify(project_id, version, ver_path, manifest, check_g5=True):
     """
     results = {}
 
-    # G0: 干净构建验证
+    # G0: 干净构建验证 — 增量安全版 (P3-5)
+    # 不直接 --clean 全量重建，而是比较 src_hash 决定是否需要重编
     print_status("G0: 干净构建验证...", "STEP")
     build_dir = manifest.get("build_config", {}).get("src_dir") or ver_path
-    result = run_cmd("cjpm build --clean", cwd=build_dir, timeout=300)
-    results["G0"] = {"status": "pass" if result["success"] else "fail"}
-    print_status(f"G0 结果: {results['G0']['status']}",
-                 "OK" if results["G0"]["status"] == "pass" else "ERROR")
+    target_dir = os.path.join(build_dir, "target")
+    last_hash = manifest.get("build_config", {}).get("last_build_hash", "")
+    src_hash = compute_src_hash(build_dir) if build_dir else None
+    artifacts_exist = (
+        os.path.exists(os.path.join(target_dir, "release"))
+        and any(
+            f for f in os.listdir(os.path.join(target_dir, "release"))
+            if not f.endswith((".o", ".d", ".tmp"))
+        )
+    ) if os.path.isdir(os.path.join(target_dir, "release")) else False
+
+    if src_hash and last_hash == src_hash and artifacts_exist:
+        print_status("G0: src_hash 未变化 + 产物存在，跳过构建", "OK")
+        results["G0"] = {"status": "pass", "detail": {"cached": True, "src_hash": src_hash}}
+    else:
+        reason = []
+        if not src_hash:
+            reason.append("无法计算 src_hash")
+        elif last_hash != src_hash:
+            reason.append(f"源码变更 ({last_hash[:12] if last_hash else '无'} → {src_hash[:12]})")
+        if not artifacts_exist:
+            reason.append("产物缺失")
+        print_status(f"G0: {'; '.join(reason)}，执行干净构建...", "INFO")
+        result = run_cmd("cjpm build --clean", cwd=build_dir, timeout=300)
+        passed = result["success"]
+        results["G0"] = {"status": "pass" if passed else "fail"}
+        if passed and src_hash:
+            manifest.setdefault("build_config", {})["last_build_hash"] = src_hash
+            save_yaml(os.path.join(ver_path, "manifest.yaml"), manifest)
+        print_status(f"G0 结果: {results['G0']['status']}",
+                     "OK" if results["G0"]["status"] == "pass" else "ERROR")
 
     # G1: 产物完整性
     print_status("G1: 产物完整性...", "STEP")
