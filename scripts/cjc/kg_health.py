@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from collections import Counter, defaultdict
 
 from .config import BUILD_CONTEXT_DIR, GRAPH_DIR
-from .utils import print_status, format_step, timestamp, log_json, load_yaml, save_json
+from .utils import print_status, format_step, timestamp, log_json, load_yaml, save_json, atomic_append_jsonl
 
 
 # ================================================================
@@ -66,8 +66,7 @@ def record_lookup(error_msg, matches, project=None):
 
     _ensure_dir()
     path = os.path.join(_HEALTH_DIR, "lookups.jsonl")
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    atomic_append_jsonl(path, json.dumps(entry, ensure_ascii=False))
 
     # 更新逐条目统计
     _update_entry_stats(match_ids)
@@ -122,8 +121,7 @@ def record_build_outcome(project_id, version, success, match_ids=None, engine_us
 
     _ensure_dir()
     path = os.path.join(_HEALTH_DIR, "outcomes.jsonl")
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    atomic_append_jsonl(path, json.dumps(entry, ensure_ascii=False))
 
     # 如果构建成功且有关联匹配条目 → 增加条目的 hit_count
     if success and match_ids:

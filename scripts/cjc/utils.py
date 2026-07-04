@@ -8,6 +8,7 @@ import time
 import shlex
 import json
 import shutil
+import threading
 import yaml
 import subprocess
 import tarfile
@@ -176,6 +177,31 @@ def print_status(msg, level="INFO"):
         log_json("status", {"message": msg, "level": level})
 
 
+# P1 并发写入竞态修复: JSONL 追加用 Lock + os.write 单次系统调用
+# POSIX 下对 O_APPEND fd 的单次 os.write 原子, Lock 保证多线程序列化
+_jsonl_lock = threading.Lock()
+
+
+def atomic_append_jsonl(path, line):
+    """原子追加一行到 JSONL 文件 (线程安全)。
+
+    用 threading.Lock 序列化 + os.write(fd, bytes) 单次系统调用。
+    相比 open(path,'a').write(line+'\\n') 的两次用户态 write 调用,
+    本实现避免长行交错产生损坏的 JSON 行。
+
+    Args:
+        path: JSONL 文件路径
+        line: 已序列化的 JSON 字符串 (不含末尾换行)
+    """
+    data = (line + "\n").encode("utf-8")
+    with _jsonl_lock:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        try:
+            os.write(fd, data)
+        finally:
+            os.close(fd)
+
+
 def log_json(event, data=None):
     """输出 JSON Lines 结构化日志 (用于仪表盘/监控消费)
     
@@ -194,8 +220,7 @@ def log_json(event, data=None):
         entry.update(data)
     line = json.dumps(entry, ensure_ascii=False)
     if _JSON_LOG_FILE:
-        with open(_JSON_LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        atomic_append_jsonl(_JSON_LOG_FILE, line)
     else:
         print(f"  [json] {line}")
 
