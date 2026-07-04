@@ -246,6 +246,9 @@ build_in_cangjie/
 │       ├── integration-guide.md
 │       └── runtime_api_reference.md
 │
+├── docs/                      # Python API 参考
+│   └── api.md                 # pydoc 风格 API 文档
+│
 ├── archives/                  # 构建档案 (TPC 三方库目录结构)
 │   ├── TPC_DIRECTORY_SPEC.md  # 113 库清单 + 规范
 │   ├── a/ ... z/              # 26 字母分组目录
