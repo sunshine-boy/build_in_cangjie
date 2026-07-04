@@ -1,0 +1,11 @@
+[package]
+name = "cjson4cj_core"
+version = "1.0.0"
+description = "cJSON core: JSON type tree / parse / print / build / mutate / compare / memory"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+[package.build-options]
+compile-option = ""
+link-option = ""
