@@ -53,20 +53,11 @@ _STEP_HANDLERS = {}  # {step_key: handler_fn}
 
 
 # ================================================================
-#  向后兼容别名
-#  - test_driver.py 等历史代码以 _ 前缀从 cjc.driver 导入这些函数
-#  - 拆分后实际实现移至 cache.py / parallel.py / plugin_loader.py
-#  - 这里通过别名保持旧导入路径继续可用
+#  向后兼容说明
+#  - 此前此处保留了 10 个 _xxx = xxx 别名 (P3-4 过渡期)
+#  - 随着 steps/ 子包 + kg_index 拆分的完成，别名已移除
+#  - 测试代码若需导入这些函数，请从 cjc.cache / cjc.parallel 直接导入
 # ================================================================
-
-_compute_src_hash = compute_src_hash
-_step_incremental_hash = step_incremental_hash
-_check_step_incremental = check_step_incremental
-_save_step_incremental = save_step_incremental
-_check_cache = check_cache
-_save_cache = save_cache
-_run_parallel_group = run_parallel_group
-_execute_step_safe = execute_step_safe
 
 
 def _discover_plugins():
@@ -195,7 +186,7 @@ def cmd_build(args):
             log_json("step_start", {"step": "parallel", "group": parallel_group})
             group_start = time.time()
             
-            results = _run_parallel_group(parallel_group, ctx, _execute_step)
+            results = run_parallel_group(parallel_group, ctx, _execute_step)
             failed = [k for k, r in results.items() if not r["ok"]]
             
             elapsed = time.time() - group_start
@@ -210,7 +201,7 @@ def cmd_build(args):
         
         # — 缓存检查 (Step4 build) —
         if step_key == "Step4" and not resume_from:
-            cache = _check_cache(ctx["project_id"], ctx["version"], ctx["src_dir"])
+            cache = check_cache(ctx["project_id"], ctx["version"], ctx["src_dir"])
             if cache:
                 print_status(f"缓存命中 (src_hash: {cache['src_hash'][:12]}...)，跳过构建", "INFO")
                 ctx["manifest"]["build_status"] = "success"
@@ -224,7 +215,7 @@ def cmd_build(args):
         step_name = BUILD_STEPS[step_key]
         
         # 增量构建: 跳过未变更的步骤
-        if not resume_from and _check_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"]):
+        if not resume_from and check_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"]):
             print(format_step(f"{step_key}: {step_name} (⏭ 增量跳过)"))
             log_json("metric", {"metric": "incremental_skip", "step": step_key})
             save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_STEP_TIME=timestamp())
@@ -252,14 +243,14 @@ def cmd_build(args):
         log_json("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000)})
         
         # 保存增量构建标记
-        _save_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"])
+        save_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"])
         save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_STEP_TIME=timestamp())
         ctx["src_dir"] = ctx["manifest"].get("build_config", {}).get("src_dir", ctx["src_dir"])
         idx += 1
     
     # 保存构建缓存
     try:
-        _save_cache(ctx["project_id"], ctx["version"], ctx["src_dir"], ctx)
+        save_cache(ctx["project_id"], ctx["version"], ctx["src_dir"], ctx)
     except Exception as e:
         log_json("error", {"phase": "post_build", "action": "save_cache", "error": str(e)})
         print_status(f"构建缓存保存失败 (不影响产物): {e}", "WARN")

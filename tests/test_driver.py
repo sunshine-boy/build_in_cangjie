@@ -36,13 +36,13 @@ class TestCacheFunctions:
     
     def test_compute_src_hash_empty(self):
         """空目录返回None"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
         result = _compute_src_hash("/nonexistent/path")
         assert result is None
     
     def test_compute_src_hash_files(self, tmp_path):
         """有文件时返回有效hash"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
         # 创建测试文件
         src = tmp_path / "test.cj"
         src.write_text("func main() {}")
@@ -55,7 +55,7 @@ class TestCacheFunctions:
     
     def test_hash_deterministic(self, tmp_path):
         """相同内容产生相同hash"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
         src = tmp_path / "test.cj"
         src.write_text("let x = 1")
         
@@ -65,7 +65,7 @@ class TestCacheFunctions:
     
     def test_hash_different_content(self, tmp_path):
         """不同内容产生不同hash"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
         src1 = tmp_path / "a.cj"
         src1.write_text("let a = 1")
         
@@ -84,7 +84,7 @@ class TestIncrementalBuild:
     
     def test_step_incremental_hash(self, tmp_path):
         """步骤增量hash"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
         
         # 创建源码
         src = tmp_path / "test.cj"
@@ -97,9 +97,8 @@ class TestIncrementalBuild:
     def test_incremental_detection(self, tmp_path):
         """增量检测"""
         import hashlib
-        from cjc.driver import (
-            _check_step_incremental, _save_step_incremental
-        )
+        from cjc.cache import (check_step_incremental as _check_step_incremental,
+                      save_step_incremental as _save_step_incremental)
         
         # 使用唯一project ID避免与其他测试冲突
         pid = f"test-{hashlib.md5(str(tmp_path).encode()).hexdigest()[:8]}"

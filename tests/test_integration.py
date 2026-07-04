@@ -166,7 +166,7 @@ class TestBuildCache:
 
     def test_compute_src_hash_deterministic(self, mock_src_dir):
         """同一目录哈希值一致"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
 
         h1 = _compute_src_hash(str(mock_src_dir))
         h2 = _compute_src_hash(str(mock_src_dir))
@@ -175,7 +175,7 @@ class TestBuildCache:
 
     def test_compute_src_hash_changes_on_modify(self, mock_src_dir):
         """修改源文件后哈希值变化"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
 
         h1 = _compute_src_hash(str(mock_src_dir))
         (mock_src_dir / "main.cj").write_text("main() { println(\"changed\") }\n")
@@ -184,7 +184,7 @@ class TestBuildCache:
 
     def test_compute_src_hash_new_file(self, mock_src_dir):
         """添加新 .cj 文件后哈希值变化"""
-        from cjc.driver import _compute_src_hash
+        from cjc.cache import compute_src_hash as _compute_src_hash
 
         h1 = _compute_src_hash(str(mock_src_dir))
         (mock_src_dir / "extra.cj").write_text("let x = 42\n")
@@ -193,7 +193,7 @@ class TestBuildCache:
 
     def test_cache_miss_on_first_build(self, mock_src_dir):
         """首次构建: 缓存未命中 (返回 None)"""
-        from cjc.driver import _check_cache
+        from cjc.cache import check_cache as _check_cache
 
         result = _check_cache("test/nonexist", "0.0.0", str(mock_src_dir))
         assert result is None, \
@@ -201,7 +201,7 @@ class TestBuildCache:
 
     def test_cache_lifecycle_write_hit_modify_miss(self, mock_src_dir):
         """缓存写入→命中→变更→失效 完整生命周期"""
-        from cjc.driver import _check_cache, _save_cache
+        from cjc.cache import check_cache as _check_cache, save_cache as _save_cache
 
         pid = "test/cache-lifecycle-test"
         ver = "0.1.0"
@@ -233,7 +233,7 @@ class TestIncrementalBuild:
 
     def test_incremental_hash_returns_tuple(self, mock_src_dir):
         """_step_incremental_hash 返回 (hash_string, cache_path) 元组"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
 
         result = _step_incremental_hash("Step4", str(mock_src_dir), "test/p", "1.0")
         assert isinstance(result, tuple), f"预期tuple, 实际{type(result)}"
@@ -244,7 +244,7 @@ class TestIncrementalBuild:
 
     def test_incremental_hash_stable(self, mock_src_dir):
         """同一目录同一版本同一文件: hash 稳定"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
 
         h1, _ = _step_incremental_hash("Step4", str(mock_src_dir), "test/p", "1.0")
         h2, _ = _step_incremental_hash("Step4", str(mock_src_dir), "test/p", "1.0")
@@ -252,7 +252,7 @@ class TestIncrementalBuild:
 
     def test_incremental_hash_changes_on_file_change(self, mock_src_dir):
         """修改源文件后 step hash 变化"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
 
         h1, _ = _step_incremental_hash("Step4", str(mock_src_dir), "test/p", "1.0")
         (mock_src_dir / "main.cj").write_text("main() { println(\"v3\") }\n")
@@ -261,7 +261,7 @@ class TestIncrementalBuild:
 
     def test_step2_hash_uses_cjpm_toml(self, mock_src_dir):
         """Step2 hash 基于 cjpm.toml"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
 
         h1, _ = _step_incremental_hash("Step2", str(mock_src_dir), "test/p", "1.0")
         (mock_src_dir / "cjpm.toml").write_text(
@@ -272,7 +272,7 @@ class TestIncrementalBuild:
 
     def test_step8_hash_uses_target(self, mock_src_dir):
         """Step8 hash 可使用 target/ 目录"""
-        from cjc.driver import _step_incremental_hash
+        from cjc.cache import step_incremental_hash as _step_incremental_hash
 
         # 创建模拟 target/
         target_dir = mock_src_dir / "target"
@@ -292,7 +292,8 @@ class TestParallelExecution:
 
     def test_parallel_group_all_success(self):
         """并行组: 全部成功"""
-        from cjc.driver import step, _run_parallel_group, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:Par1", "Test:Par2", "Test:Par3"]:
             _STEP_HANDLERS.pop(k, None)
@@ -322,7 +323,8 @@ class TestParallelExecution:
 
     def test_parallel_group_error_isolation(self):
         """并行组: 某步骤失败不影响其他步骤"""
-        from cjc.driver import step, _run_parallel_group, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"]:
             _STEP_HANDLERS.pop(k, None)
@@ -353,7 +355,8 @@ class TestParallelExecution:
 
     def test_parallel_single_step(self):
         """并行组: 单步骤正常完成"""
-        from cjc.driver import step, _run_parallel_group, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.parallel import run_parallel_group as _run_parallel_group
 
         _STEP_HANDLERS.pop("Test:Single", None)
 
