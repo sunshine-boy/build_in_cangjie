@@ -372,6 +372,10 @@ def _exec_remote_dispatch(projects, parallel, remote_hosts):
     project_status = OrderedDict()
     host_count = len(remote_hosts)
 
+    if host_count == 0:
+        print_status("未指定远程主机，跳过分发", "WARN")
+        return project_status
+
     print(format_step(f"分布式构建 — {len(projects)} 项目 → {host_count} 主机"))
     print(f"  主机: {', '.join(remote_hosts)}")
     print()
@@ -404,6 +408,6 @@ def _exec_remote_dispatch(projects, parallel, remote_hosts):
                     p = futures.get(f)
                     if p and (p not in project_status or project_status[p].get("status") not in ("failed", "error")):
                         project_status[p] = {"status": "failed", "error": f"远程构建线程异常: {e}"}
-                    log_json("build_crash", {"project": p, "host": remote_host, "error": str(e)})
+                    log_json("build_crash", {"project": p, "host": host, "error": str(e)})
 
     return project_status
