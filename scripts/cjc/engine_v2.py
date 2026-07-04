@@ -390,12 +390,18 @@ def _rag_fallback(error_msg, top_k=3):
         if not rag_results:
             return []
         
+        # 相对归一化: 以结果集最大 score 为分母, 保证落在 [0,1]
+        # (旧实现硬编码 /10.0, 但 search_corpus 的 score 无固定上界:
+        #  短语命中20 + 关键词累加 + 分类加权, 可达 17.5+)
+        max_score = max(r["score"] for r in rag_results)
+        denom = max_score if max_score > 0 else 1.0
+        
         fallback_matches = []
         for r in rag_results[:top_k]:
             fallback_matches.append({
                 "id": "RAG-" + r["section"].upper(),
                 "title": r["title"],
-                "score": r["score"] / 10.0,  # 归一化到 0-1
+                "score": round(r["score"] / denom, 4),  # 相对归一化到 [0,1]
                 "confidence": "medium",
                 "rag_source": r["path"],
                 "rag_snippet": r.get("snippet", "")[:300],
