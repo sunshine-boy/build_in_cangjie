@@ -36,6 +36,21 @@ echo " 时间: $(date '+%Y-%m-%d %H:%M:%S')" | tee -a "${CICD_LOG}"
 echo "============================================" | tee -a "${CICD_LOG}"
 
 # --------------------------------------------------
+# G0: Python 测试套件 — 460 个用例门禁
+# --------------------------------------------------
+echo "" | tee -a "${CICD_LOG}"
+echo "[G0] Python 测试套件..." | tee -a "${CICD_LOG}"
+
+cd "${CI_DIR}"
+python3 -m pytest tests/ --tb=short -q 2>&1 | tee -a "${CICD_LOG}"
+PYTEST_EXIT=$?
+if [ ${PYTEST_EXIT} -ne 0 ]; then
+    echo "  ❌ Python 测试套件失败 (退出码: ${PYTEST_EXIT})" | tee -a "${CICD_LOG}"
+    exit "${PYTEST_EXIT}"
+fi
+echo "  ✅ Python 测试套件全部通过" | tee -a "${CICD_LOG}"
+
+# --------------------------------------------------
 # G0: 预构建检查 — 确认项目注册或注册新项目
 # --------------------------------------------------
 echo "" | tee -a "${CICD_LOG}"
