@@ -13,6 +13,7 @@ import os
 import sys
 import json
 import hashlib
+import yaml
 
 from .config import ARCHIVES_DIR
 from .utils import print_status, format_step, timestamp, load_yaml, load_text, log_json
@@ -49,7 +50,7 @@ def _scan_archives():
                 if os.path.exists(manifest_path):
                     try:
                         manifest = load_yaml(manifest_path)
-                    except Exception as e:
+                    except (OSError, yaml.YAMLError) as e:
                         log_json("trace_warn", {"action": "load_manifest", "file": manifest_path, "error": str(e)})
 
                 # 读取 patches 信息

@@ -10,6 +10,7 @@ import os
 import json
 import sys
 import html
+import yaml
 from datetime import datetime
 from collections import Counter, defaultdict
 
@@ -349,7 +350,7 @@ def _get_project_status(project_id, proj_path):
                     "status": m.get("build_status", "unknown"),
                     "gates": m.get("quality_gates", {}),
                 })
-            except Exception as e:
+            except (OSError, yaml.YAMLError) as e:
                 log_json("dashboard_warn", {"action": "load_manifest_status", "project": project_id, "error": str(e)})
     return statuses
 

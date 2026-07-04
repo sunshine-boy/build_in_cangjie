@@ -15,6 +15,7 @@ cjc/kg_health.py — A3 知识图谱健康度量
 import os
 import sys
 import json
+import yaml
 from datetime import datetime, timezone
 from collections import Counter, defaultdict
 
@@ -80,7 +81,7 @@ def _update_entry_stats(match_ids):
     if os.path.exists(stats_path):
         try:
             stats = load_yaml(stats_path)  # YAML 兼容 JSON
-        except Exception as e:
+        except (OSError, yaml.YAMLError) as e:
             log_json("kg_health_warn", {"action": "load_stats_record_lookup", "error": str(e)})
             stats = {}
     else:
@@ -136,7 +137,7 @@ def _update_entry_hits(match_ids):
 
     try:
         stats = load_yaml(stats_path)
-    except Exception as e:
+    except (OSError, yaml.YAMLError) as e:
         log_json("kg_health_warn", {"action": "load_stats_record_hit", "error": str(e)})
         return
 
@@ -283,7 +284,7 @@ def _load_entry_stats():
         return {}
     try:
         return load_yaml(path)
-    except Exception as e:
+    except (OSError, yaml.YAMLError) as e:
         log_json("kg_health_warn", {"action": "load_entry_stats", "error": str(e)})
         return {}
 

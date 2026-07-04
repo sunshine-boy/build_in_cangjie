@@ -138,7 +138,7 @@ def run_cmd(cmd, cwd=None, timeout=None, capture=True):
             "stdout": "",
             "stderr": f"命令超时: {cmd}",
         }
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, TimeoutError) as e:
         return {
             "success": False,
             "returncode": -1,

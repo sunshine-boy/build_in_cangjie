@@ -15,6 +15,7 @@ cjc/kg_cluster.py — A4 跨项目知识迁移
 
 import os
 import sys
+import yaml
 
 import numpy as np
 
@@ -361,7 +362,7 @@ def _build_project_query(project_id, version=None):
                 repo_name = repo.rstrip("/").split("/")[-1]
                 if repo_name:
                     parts.append(repo_name)
-        except Exception as e:
+        except (OSError, yaml.YAMLError) as e:
             log_json("kg_cluster_warn", {"action": "parse_project_manifest", "project": project_id, "error": str(e)})
 
     # 版本级 manifest (已知错误信息)
@@ -374,7 +375,7 @@ def _build_project_query(project_id, version=None):
                 notes = m.get("notes", "")
                 if notes:
                     parts.append(notes)
-            except Exception as e:
+            except (OSError, yaml.YAMLError) as e:
                 log_json("kg_cluster_warn", {"action": "parse_version_manifest", "project": project_id, "version": version, "error": str(e)})
 
     # 项目名中的特殊关键词 (如 markdown → md, string → str)
