@@ -87,7 +87,7 @@ def analyze_repo(repo_url, output_dir=None):
         print_status(f"分析目录已存在: {output_dir}", "INFO")
     else:
         print_status(f"克隆仓库: {repo_url}", "STEP")
-        result = run_cmd(f"git clone --depth 1 {repo_url} {output_dir}", timeout=120)
+        result = run_cmd(["git", "clone", "--depth", "1", repo_url, output_dir], timeout=120)
         if not result["success"]:
             print_status(f"克隆失败: {result['stderr'][:200]}", "ERROR")
             return None

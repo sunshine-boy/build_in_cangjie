@@ -41,14 +41,14 @@ def check_git_sync(blocking=False):
     branch = out.get("stdout", "main").strip()
 
     # 尝试 fetch
-    fetch = run_cmd(f"git fetch origin {branch}", capture=True, timeout=30)
+    fetch = run_cmd(["git", "fetch", "origin", branch], capture=True, timeout=30)
     if not fetch["success"]:
         print_status("  git fetch 失败（网络问题？），跳过 W1", "WARN")
         return 0
 
     # 比较本地 vs 远程
-    local = run_cmd("git rev-parse HEAD", capture=True)
-    remote = run_cmd(f"git rev-parse origin/{branch}", capture=True)
+    local = run_cmd(["git", "rev-parse", "HEAD"], capture=True)
+    remote = run_cmd(["git", "rev-parse", f"origin/{branch}"], capture=True)
 
     if local["success"] and remote["success"]:
         local_sha = local["stdout"].strip()

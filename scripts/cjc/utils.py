@@ -4,6 +4,7 @@ cjc/utils.py - 通用工具函数 (含结构化日志)
 
 import os
 import sys
+import time
 import shlex
 import json
 import shutil
@@ -271,3 +272,116 @@ def save_build_context(project, version, **kwargs):
 
     with open(ctx_file, "w", encoding="utf-8") as f:
         json.dump(ctx, f, ensure_ascii=False, indent=2)
+
+
+# ================================================================
+#  HTTP 工具函数 (P2-4: 统一超时 + 重试 + User-Agent)
+# ================================================================
+
+_HTTP_TIMEOUT = 30          # 默认超时 (秒)
+_HTTP_TIMEOUT_LONG = 60     # 大文件/上传超时 (秒)
+_HTTP_RETRIES = 1           # 失败重试次数 (总尝试 = 1 + retries)
+_HTTP_UA = "build_in_cangjie/1.0"
+
+
+def http_get(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None):
+    """HTTP GET (P2-4: 统一超时/重试/UA)
+
+    Args:
+        url: http(s) URL
+        timeout: 超时秒数
+        retries: 失败重试次数 (网络抖动/5xx)
+        headers: 额外请求头
+
+    Returns:
+        dict: {"success": bool, "status": int, "data": bytes, "error": str}
+    """
+    import urllib.request
+    import urllib.error
+    hdrs = {"User-Agent": _HTTP_UA}
+    if headers:
+        hdrs.update(headers)
+    last_err = ""
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=hdrs, method="GET")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return {"success": True, "status": resp.status, "data": resp.read(), "error": ""}
+        except urllib.error.HTTPError as e:
+            # 5xx 重试, 4xx 不重试
+            last_err = f"HTTP {e.code}: {e.reason}"
+            if e.code < 500 or attempt == retries:
+                return {"success": False, "status": e.code, "data": b"", "error": last_err}
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = str(e)
+            if attempt == retries:
+                return {"success": False, "status": 0, "data": b"", "error": last_err}
+        time.sleep(0.5 * (attempt + 1))  # 简单退避
+    return {"success": False, "status": 0, "data": b"", "error": last_err}
+
+
+def http_put(url, data, timeout=_HTTP_TIMEOUT_LONG, retries=_HTTP_RETRIES, headers=None):
+    """HTTP PUT (P2-4: 统一超时/重试, 用于远程缓存上传)
+
+    Args:
+        url: http(s) URL
+        data: bytes 请求体
+        timeout: 超时秒数 (上传默认 60s)
+        retries: 失败重试次数
+        headers: 额外请求头
+
+    Returns:
+        dict: {"success": bool, "status": int, "error": str}
+    """
+    import urllib.request
+    import urllib.error
+    hdrs = {"User-Agent": _HTTP_UA, "Content-Type": "application/octet-stream"}
+    if headers:
+        hdrs.update(headers)
+    last_err = ""
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, data=data, method="PUT", headers=hdrs)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return {"success": resp.status == 200, "status": resp.status, "error": ""}
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}: {e.reason}"
+            if e.code < 500 or attempt == retries:
+                return {"success": False, "status": e.code, "error": last_err}
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = str(e)
+            if attempt == retries:
+                return {"success": False, "status": 0, "error": last_err}
+        time.sleep(0.5 * (attempt + 1))
+    return {"success": False, "status": 0, "error": last_err}
+
+
+def http_head(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES):
+    """HTTP HEAD (P2-4: 统一超时/重试, 用于远程缓存存在性检查)
+
+    Returns:
+        dict: {"success": bool, "status": int, "exists": bool, "error": str}
+    """
+    import urllib.request
+    import urllib.error
+    hdrs = {"User-Agent": _HTTP_UA}
+    last_err = ""
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, method="HEAD", headers=hdrs)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return {"success": True, "status": resp.status,
+                        "exists": resp.status == 200, "error": ""}
+        except urllib.error.HTTPError as e:
+            # 404 表示不存在, 非 4xx 重试
+            last_err = f"HTTP {e.code}: {e.reason}"
+            if e.code == 404:
+                return {"success": True, "status": 404, "exists": False, "error": ""}
+            if e.code < 500 or attempt == retries:
+                return {"success": False, "status": e.code, "exists": False, "error": last_err}
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = str(e)
+            if attempt == retries:
+                return {"success": False, "status": 0, "exists": False, "error": last_err}
+        time.sleep(0.5 * (attempt + 1))
+    return {"success": False, "status": 0, "exists": False, "error": last_err}

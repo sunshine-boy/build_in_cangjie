@@ -216,7 +216,7 @@ def _cmd_corpus_sync():
         # 首次克隆
         os.makedirs(os.path.dirname(CORPUS_DIR), exist_ok=True)
         print_status("正在首次克隆 CangjieCorpus...", "STEP")
-        result = run_cmd(f"git clone --depth=1 {CORPUS_GIT_URL} {CORPUS_DIR}", timeout=300, capture=True)
+        result = run_cmd(["git", "clone", "--depth=1", CORPUS_GIT_URL, CORPUS_DIR], timeout=300, capture=True)
         if result["success"]:
             print_status("Corpus 下载完成", "OK")
         else:

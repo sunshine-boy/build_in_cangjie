@@ -17,7 +17,7 @@ import sys
 import json
 import re
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, run_cmd, save_text, load_text, log_json
+from .utils import print_status, format_step, run_cmd, save_text, load_text, log_json, http_get
 
 
 PLUGINS_DIR = os.path.join(PROJECT_ROOT, "plugins")
@@ -289,14 +289,16 @@ def _cmd_install(src):
             return
         print_status(f"从 {src} 下载插件...", "STEP")
         if src.startswith("https://"):
-            import urllib.request
             try:
                 fname = src.rstrip("/").split("/")[-1]
                 if not fname.endswith(".py"):
                     fname += ".py"
                 dest = os.path.join(PLUGINS_DIR, fname)
-                with urllib.request.urlopen(src, timeout=30) as resp:
-                    content = resp.read().decode("utf-8")
+                r = http_get(src, timeout=30)
+                if not r["success"]:
+                    print_status(f"下载失败: {r['error']}", "ERROR")
+                    return
+                content = r["data"].decode("utf-8")
                 save_text(dest, content)
                 print_status(f"插件已安装: {fname}", "OK")
             except Exception as e:

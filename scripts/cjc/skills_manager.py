@@ -234,7 +234,7 @@ def _cmd_skills_sync():
 
     # 尝试从远程同步
     repo_url = "https://atomgit.com/Cangjie-SIG/CangjieSkills"
-    result = run_cmd(f"git clone --depth 1 {repo_url} {SKILLS_DIR}/.tmp_skills", timeout=60)
+    result = run_cmd(["git", "clone", "--depth", "1", repo_url, f"{SKILLS_DIR}/.tmp_skills"], timeout=60)
 
     if result["success"]:
         # 移动技能文件

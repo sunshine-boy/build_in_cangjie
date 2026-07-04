@@ -301,7 +301,7 @@ def apply_patches(src_dir, project_path, version, patch_numbers=None):
             
             if is_git:
                 # 尝试 git apply --reject
-                run_cmd(f"git apply --reject {patch_path}", cwd=src_dir, capture=True)
+                run_cmd(["git", "apply", "--reject", patch_path], cwd=src_dir, capture=True)
                 print_status("已尝试 --reject 模式，请手动检查 .rej 文件", "WARN")
             
             return False

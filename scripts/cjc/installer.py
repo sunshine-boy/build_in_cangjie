@@ -17,7 +17,7 @@ import shutil
 import tarfile
 import tempfile
 
-from .utils import print_status, format_step, run_cmd, timestamp, _safe_extractall
+from .utils import print_status, format_step, run_cmd, timestamp, _safe_extractall, http_get
 
 # 下载源优先级
 _DOWNLOAD_SOURCES = {
@@ -193,22 +193,22 @@ def cmd_install(args):
             tmp_path = tmp.name
         
         try:
-            import urllib.request
-            import urllib.error
-            
-            req = urllib.request.Request(release_url, headers={"User-Agent": "build_in_cangjie"})
-            try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    with open(tmp_path, 'wb') as f:
-                        f.write(resp.read())
+            r = http_get(release_url, timeout=30)
+            if r["success"]:
+                with open(tmp_path, 'wb') as f:
+                    f.write(r["data"])
                 print_status(f"下载完成 ({os.path.getsize(tmp_path):,} bytes)", "OK")
                 
                 if _verify_sha256(tmp_path):
                     _install_from_tarball(tmp_path, prefix)
-            except urllib.error.HTTPError as e:
-                print_status(f"下载失败 (HTTP {e.code}): 包不存在或未发布", "ERROR")
-                print(f"  请确认包名和版本正确: {pkg} v{version}")
-                print(f"  查看可用包: cjc-run.py install --list")
+            else:
+                # 区分 404 (包不存在) 与网络错误
+                if r["status"] == 404:
+                    print_status(f"下载失败 (HTTP 404): 包不存在或未发布", "ERROR")
+                    print(f"  请确认包名和版本正确: {pkg} v{version}")
+                    print(f"  查看可用包: cjc-run.py install --list")
+                else:
+                    print_status(f"下载失败: {r['error']}", "ERROR")
                 sys.exit(1)
         finally:
             if os.path.exists(tmp_path):

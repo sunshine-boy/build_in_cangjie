@@ -300,7 +300,7 @@ def _step1_register(ctx):
         clone_dir = os.path.join(ver_path, "src")
         if not os.path.exists(clone_dir):
             print_status(f"克隆源码: {repo_url}", "STEP")
-            result = run_cmd(f"git clone {repo_url} {clone_dir}")
+            result = run_cmd(["git", "clone", repo_url, clone_dir])
             if result["success"]:
                 print_status("源码获取完成", "OK")
                 ctx["manifest"]["build_config"]["src_dir"] = clone_dir
@@ -309,7 +309,7 @@ def _step1_register(ctx):
                 print_status(f"克隆失败: {result['stderr']}", "WARN")
         else:
             print_status("源码目录已存在，执行 git pull", "INFO")
-            run_cmd(f"git -C {clone_dir} pull")
+            run_cmd(["git", "-C", clone_dir, "pull"])
     
     # —— 1b. 备份源码 ——
     project_path = ctx["project_path"]

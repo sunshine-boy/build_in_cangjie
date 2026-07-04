@@ -70,7 +70,9 @@ def _do_rollback(snapshot):
             head_commit = open(head_file).read().strip()
             if head_commit and head_commit != "unknown":
                 from .utils import run_cmd
-                result = run_cmd(f"git checkout -- . && git clean -fd", cwd=src_dir)
+                # P2-3: 拆成两条命令, 避免 && 被 shlex.split 当参数传给 git
+                run_cmd(["git", "checkout", "--", "."], cwd=src_dir)
+                result = run_cmd(["git", "clean", "-fd"], cwd=src_dir)
                 if not result["success"]:
                     print_status(f"git 恢复失败: {result['stderr']}", "WARN")
         print_status(f"源码已通过 git 恢复", "OK")

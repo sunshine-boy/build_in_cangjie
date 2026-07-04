@@ -17,7 +17,7 @@ import gzip
 import io
 
 from .config import ARCHIVES_DIR, CACHE_DIR, REMOTE_CACHE_URL, REMOTE_CACHE_ENABLED, CACHE_COMPRESS_LEVEL
-from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd, _safe_extractall
+from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd, _safe_extractall, http_get, http_put, http_head
 
 
 def _remote_cache_key(project_id, version, src_hash):
@@ -62,15 +62,11 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
         except Exception as e:
             log_json("remote_cache_warn", {"action": "cj-pkgs_push", "error": str(e)})
     elif url.startswith(("http://", "https://")):
-        try:
-            import urllib.request
-            req = urllib.request.Request(
-                f"{url}/{cache_key}", data=payload, method="PUT",
-                headers={"Content-Type": "application/gzip"})
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                success = resp.status == 200
-        except Exception as e:
-            log_json("remote_cache_warn", {"action": "http_put", "error": str(e)})
+        r = http_put(f"{url}/{cache_key}", payload,
+                     headers={"Content-Type": "application/gzip"})
+        success = r["success"]
+        if not success:
+            log_json("remote_cache_warn", {"action": "http_put", "error": r["error"]})
     else:
         local_path = os.path.join(url, cache_key)
         try:
@@ -113,13 +109,11 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
         except Exception as e:
             log_json("remote_cache_warn", {"action": "cj-pkgs_pull", "error": str(e)})
     elif url.startswith(("http://", "https://")):
-        try:
-            import urllib.request
-            with urllib.request.urlopen(f"{url}/{cache_key}", timeout=60) as resp:
-                if resp.status == 200:
-                    payload = resp.read()
-        except Exception as e:
-            log_json("remote_cache_warn", {"action": "http_get", "error": str(e)})
+        r = http_get(f"{url}/{cache_key}")
+        if r["success"] and r["status"] == 200:
+            payload = r["data"]
+        elif not r["success"]:
+            log_json("remote_cache_warn", {"action": "http_get", "error": r["error"]})
     else:
         local_path = os.path.join(url, cache_key)
         if os.path.exists(local_path):
@@ -154,18 +148,14 @@ def check_remote_cache(project_id, version, src_hash):
     url = REMOTE_CACHE_URL.rstrip("/")
 
     if url.startswith(("http://", "https://")):
-        try:
-            import urllib.request
-            req = urllib.request.Request(f"{url}/{cache_key}", method="HEAD")
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return resp.status == 200
-        except Exception:
-            return False
+        r = http_head(f"{url}/{cache_key}")
+        return r["success"] and r["exists"]
     elif url.startswith("cj-pkgs://"):
         try:
-            result = run_cmd(f"cj-pkgs exists {url}/{cache_key}", timeout=30)
+            result = run_cmd(["cj-pkgs", "exists", f"{url}/{cache_key}"], timeout=30)
             return result["success"]
-        except Exception:
+        except Exception as e:
+            log_json("remote_cache_warn", {"action": "cj-pkgs_exists", "error": str(e)})
             return False
     else:
         return os.path.exists(os.path.join(url, cache_key))
