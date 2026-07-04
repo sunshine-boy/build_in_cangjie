@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from collections import defaultdict
 
 from .config import BUILD_CONTEXT_DIR
-from .utils import print_status, format_step, timestamp, log_json, load_json, save_json
+from .utils import print_status, format_step, timestamp, log_json, load_json, save_json, atomic_append_jsonl
 
 
 # ================================================================
@@ -107,8 +107,7 @@ def record_experience(project_id, version, build_success=True, error_patterns=No
     }
 
     # 追加到 memories.jsonl
-    with open(_MEMORY_FILE, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    atomic_append_jsonl(_MEMORY_FILE, json.dumps(entry, ensure_ascii=False))
 
     # 更新索引
     _update_index(entry)

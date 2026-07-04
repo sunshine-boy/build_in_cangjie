@@ -1,0 +1,9 @@
+name: httpclient4cj
+id: h/httpclient4cj
+description: 'httpclient4cj — 仓颉语言原生 HTTP 客户端 (支持 HTTP/2, 连接池, 响应缓存, 参考 okhttp 3.14.9)'
+license: Apache-2.0
+platforms: [harmonyos, linux, windows]
+repo_url: 'https://gitcode.com/Cangjie-TPC/httpclient4cj'
+tags: [cangjie, http, http2, client, native]
+category: 网络通信
+build_status: registered

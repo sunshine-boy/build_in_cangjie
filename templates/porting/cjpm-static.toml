@@ -1,0 +1,17 @@
+# 静态库子包 cjpm.toml 模板 (移植范式 — core/utils/fuzz)
+# 复制到 archives/{letter}/{name}4cj/{version}/src/{name}4cj-core/cjpm.toml
+[package]
+name = "{name}4cj_core"                 # 包名用下划线 (cjpm 规范), 如 cjson4cj_core
+version = "1.0.0"
+description = "{上游库} core: {功能描述}"
+cjc-version = "1.0.5"
+src-dir = ""                            # 源码在子包根的 src/, 非此字段指向
+target-dir = "build"
+output-type = "static"                  # 静态库: core/utils/fuzz 用 static
+
+[dependencies]
+# 静态库子包通常无外部依赖; 若依赖其它自建子包用 path = "../{name}4cj-{other}"
+
+[package.build-options]
+compile-option = ""
+link-option = ""

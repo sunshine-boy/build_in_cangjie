@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from collections import defaultdict
 
 from .config import BUILD_CONTEXT_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, log_json
+from .utils import print_status, format_step, timestamp, load_yaml, log_json, atomic_append_jsonl
 
 
 _METRICS_DIR = os.path.join(BUILD_CONTEXT_DIR, "metrics")
@@ -50,8 +50,7 @@ def record_build(project_id, version, step_durations, total_duration, status="su
     }
     
     path = _metrics_path()
-    with open(path, 'a') as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    atomic_append_jsonl(path, json.dumps(entry, ensure_ascii=False))
 
 
 def _load_history(project_id=None, limit=_DEFAULT_WINDOW):

@@ -1,0 +1,48 @@
+# {name}4cj 移植归档模板 — 版本级 manifest
+# 复制后替换 {占位符}, 删除注释行
+build_config:
+  platform: darwin                        # 构建平台: darwin/linux
+  src_dir: archives/{letter}/{name}4cj/{version}/src/{name}4cj-demo  # 多模块选 demo 作构建入口
+build_status: registered                  # registered → built
+cangjie_version: 1.0.5
+dependencies: []                         # 仓颉外部依赖 (如 stdx), 无则空列表
+finished_at: null                        # 构建完成时填 timestamp
+quality_gates:
+  G0: pending                            # 干净构建
+  G1: pending                            # 产物存在
+  G2: pending                            # 链接通过
+  G3: pending                            # 多平台
+  G4: pass                               # 元数据完整 (manifest+README+notes)
+  G5: pending                            # API 完备性
+rework_count: 0
+source:
+  adaptation: '{上游语言} → Cangjie 完整移植 (全部{N}模块)'
+  upstream: {上游 repo URL}
+  upstream_version: {上游版本}            # 如 v1.7.19
+  upstream_files: {上游文件总数}          # 统计用
+  upstream_lines: {上游总行数}            # 统计用
+  source_dir: src/
+  total_cj_files: {仓颉文件数}
+  total_cj_lines: {仓颉行数}
+  modules:                               # 上游文件 → 仓颉模块映射 (G5 完备性核心)
+  - description: '{模块功能描述}'
+    language: Cangjie
+    name: {name}4cj-core                 # 子包名 (与 src/ 目录名一致)
+    src: src/{name}4cj-core/
+    upstream: {上游对应文件}              # 如 cJSON.c + cJSON.h
+    upstream_lines: {上游对应行数}
+    files:                               # 仓颉文件清单
+    - {file1}.cj
+    - {file2}.cj
+  - description: '功能验证程序 — 端到端用例'
+    language: Cangjie
+    name: {name}4cj-demo
+    src: src/{name}4cj-demo/
+    upstream: {上游 test 文件}
+tpc:
+  cjc: 1.0.5
+  cjcov: pending
+  domain: HOS                            # HOS / Native / ...
+  release: v{version}
+  state: 孵化                            # 孵化 → 毕业
+version: {version}                       # 如 1.0.0

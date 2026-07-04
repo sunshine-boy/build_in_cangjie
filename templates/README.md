@@ -12,6 +12,7 @@
 | `cjpm-lib/` | 仓颉库项目 | cjpm.toml + src/ + test/ + .gitignore |
 | `cjpm-cli/` | 仓颉 CLI 工具 | cjpm.toml + src/main.cj + .gitignore |
 | `cjpm-ffi/` | 仓颉 FFI 绑定项目 | cjpm.toml + src/ + native/ + .gitignore |
+| `porting/` | **移植范式** (C/C++/Rust/Go/Java → Cangjie) | manifest/README/notes 模板 + cjpm static/executable 模板 + 范式说明 |
 
 ## 使用方式
 
