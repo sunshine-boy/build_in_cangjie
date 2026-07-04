@@ -6,7 +6,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
-[![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.12+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
 [![Tests](https://img.shields.io/badge/tests-460_passed-success)]()
 
@@ -90,7 +90,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 | 组件 | 版本 | 说明 |
 |------|------|------|
 | 仓颉 SDK | **1.0.5 LTS+** | `cjpm` / `cjc` 工具链 |
-| Python | 3.9+ | 框架运行环境 + pytest |
+| Python | 3.12+ | 框架运行环境 + pytest |
 | Git | 2.x | 版本控制 |
 | AtomCode | latest | AI 编码助手 (可选) |
 

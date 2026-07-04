@@ -15,7 +15,7 @@
 #
 # ============================================================
 
-FROM ubuntu:22.04
+FROM ubuntu:24.04
 
 LABEL org.opencontainers.image.title="build_in_cangjie"
 LABEL org.opencontainers.image.description="仓颉编译智能工作站 - 开发容器"
@@ -44,7 +44,7 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # ================================================================
-#  Python 3.13 (pip + pytest + pyyaml)
+#  Python 3.12+ (pip + pytest + pyyaml)
 # ================================================================
 RUN apt-get update -y && apt-get install -y --no-install-recommends \
     python3 \
