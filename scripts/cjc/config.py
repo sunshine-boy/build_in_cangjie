@@ -99,3 +99,15 @@ BUILD_STATUS = {
     "built":      "已构建（未全量验证）",
     "failed":     "构建失败",
 }
+
+# === LLM 配置 (F4 auto_fix, P2-5: 从 auto_fix.py 抽到统一配置中心) ===
+# 优先 CJC_LLM_API_KEY, 回退 OPENAI_API_KEY
+LLM_API_KEY = os.environ.get("CJC_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
+LLM_MODEL = os.environ.get("CJC_LLM_MODEL", "gpt-4o-mini")
+LLM_ENDPOINT = os.environ.get(
+    "CJC_LLM_ENDPOINT",
+    "https://api.openai.com/v1/chat/completions",
+)
+LLM_ENABLED = bool(LLM_API_KEY)
+LLM_TIMEOUT = 60          # 推理超时 (秒)
+LLM_MAX_TOKENS = 1024     # 回复最大 token 数

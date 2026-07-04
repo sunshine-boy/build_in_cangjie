@@ -19,6 +19,7 @@ cjc/port.py — D2 TPC 移植自动化
 import os
 import sys
 import re
+import json
 from datetime import datetime
 from collections import defaultdict
 
@@ -151,7 +152,7 @@ def analyze_repo(repo_url, output_dir=None):
     }
 
     report_path = os.path.join(_PORTS_DIR, f"_analysis_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
-    save_text(report_path, __import__('json').dumps(result, ensure_ascii=False, indent=2))
+    save_text(report_path, json.dumps(result, ensure_ascii=False, indent=2))
 
     _print_analysis(result)
 
@@ -605,7 +606,7 @@ def _find_latest_analysis(project_id):
     for fn in sorted(os.listdir(_PORTS_DIR), reverse=True):
         if fn.startswith("_analysis_"):
             try:
-                data = __import__('json').loads(load_text(os.path.join(_PORTS_DIR, fn)))
+                data = json.loads(load_text(os.path.join(_PORTS_DIR, fn)))
                 if data.get("repo"):
                     repo_name = data["repo"].rstrip("/").split("/")[-1].replace(".git", "")
                     if any(r in repo_name for r in repo_names):
@@ -617,7 +618,7 @@ def _find_latest_analysis(project_id):
     analysis_files = sorted([f for f in os.listdir(_PORTS_DIR) if f.startswith("_analysis_")], reverse=True)
     if analysis_files:
         try:
-            return __import__('json').loads(load_text(os.path.join(_PORTS_DIR, analysis_files[0])))
+            return json.loads(load_text(os.path.join(_PORTS_DIR, analysis_files[0])))
         except Exception as e:
             log_json("port_warn", {"action": "load_analysis_cache", "file": analysis_files[0], "error": str(e)})
 

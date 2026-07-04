@@ -3,7 +3,7 @@ cjc/auto_fix.py — F4 AI 自动补丁生成
 ========================================
 当 engine 未命中知识图谱时, 尝试通过 LLM 生成修复建议。
 
-配置:
+配置 (P2-5: 已抽到 config.py 统一管理):
   CJC_LLM_API_KEY   — LLM API Key (默认读取 OPENAI_API_KEY)
   CJC_LLM_MODEL     — 模型名 (默认 gpt-4o-mini)
   CJC_LLM_ENDPOINT  — API 端点 (默认 https://api.openai.com/v1/chat/completions)
@@ -19,15 +19,9 @@ import json
 import re
 from datetime import datetime, timezone
 
+from .config import LLM_API_KEY, LLM_MODEL, LLM_ENDPOINT, LLM_ENABLED, LLM_TIMEOUT, LLM_MAX_TOKENS
 from .utils import print_status, format_step, timestamp, log_json, load_text
 
-
-# LLM 配置 (从环境变量读取)
-_LLM_API_KEY = os.environ.get("CJC_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
-_LLM_MODEL = os.environ.get("CJC_LLM_MODEL", "gpt-4o-mini")
-_LLM_ENDPOINT = os.environ.get("CJC_LLM_ENDPOINT",
-                                "https://api.openai.com/v1/chat/completions")
-_LLM_ENABLED = bool(_LLM_API_KEY)
 
 # 系统提示词模板
 _SYSTEM_PROMPT = """你是一个Cangjie(仓颉)编程语言的编译错误诊断专家。
@@ -55,7 +49,7 @@ def _call_llm(error_msg, context_text="", system_prompt=None):
     返回:
         str: LLM 回复, 或错误信息
     """
-    if not _LLM_ENABLED:
+    if not LLM_ENABLED:
         return None
 
     import urllib.request
@@ -69,23 +63,23 @@ def _call_llm(error_msg, context_text="", system_prompt=None):
     messages.append({"role": "user", "content": user_content})
 
     payload = json.dumps({
-        "model": _LLM_MODEL,
+        "model": LLM_MODEL,
         "messages": messages,
         "temperature": 0.3,
-        "max_tokens": 1000,
+        "max_tokens": LLM_MAX_TOKENS,
     }).encode("utf-8")
 
     try:
         req = urllib.request.Request(
-            _LLM_ENDPOINT,
+            LLM_ENDPOINT,
             data=payload,
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {_LLM_API_KEY}",
+                "Authorization": f"Bearer {LLM_API_KEY}",
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             reply = data["choices"][0]["message"]["content"]
             return reply.strip()
@@ -129,14 +123,14 @@ def generate_fix(error_msg, context_text="", kg_matches=None):
             "success": False,
             "fix": reply,
             "source": "error",
-            "model": _LLM_MODEL,
+            "model": LLM_MODEL,
         }
     else:
         return {
             "success": True,
             "fix": reply,
             "source": "llm",
-            "model": _LLM_MODEL,
+            "model": LLM_MODEL,
         }
 
 
@@ -195,10 +189,10 @@ def cmd_auto_fix(args):
 
     if args[0] == "--status":
         print(format_step("AI 自动修复配置"))
-        print(f"  LLM 端末:   {'✅ 已配置' if _LLM_ENABLED else '❌ 未配置'}")
-        if _LLM_ENABLED:
-            print(f"  模型:       {_LLM_MODEL}")
-            api_key_preview = _LLM_API_KEY[:8] + "..." if _LLM_API_KEY else ""
+        print(f"  LLM 端末:   {'✅ 已配置' if LLM_ENABLED else '❌ 未配置'}")
+        if LLM_ENABLED:
+            print(f"  模型:       {LLM_MODEL}")
+            api_key_preview = LLM_API_KEY[:8] + "..." if LLM_API_KEY else ""
             print(f"  API Key:    {api_key_preview}")
         else:
             print(f"  设置环境变量 CJC_LLM_API_KEY 或 OPENAI_API_KEY 启用")
@@ -218,7 +212,7 @@ def cmd_auto_fix(args):
             except Exception as e:
                 print_status(f"上下文加载失败: {e}", "WARN")
 
-    print(format_step(f"AI 自动修复 ({'LLM' if _LLM_ENABLED else '规则'}模式)"))
+    print(format_step(f"AI 自动修复 ({'LLM' if LLM_ENABLED else '规则'}模式)"))
     print(f"  错误: {error_msg[:200]}...")
 
     # 尝试从 engine 获取知识图谱匹配作为参考
