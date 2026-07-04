@@ -87,7 +87,7 @@ PLATFORM_CONFIGS = {
         "cxx": "clang++",
         "dylib_ext": ".so",
         "warnings": [],
-        "env_vars": {
+        "env_vars": {  # 仅用于 platform env 显示 export 命令，不供 run_cmd 消费
             "CC": "clang",
             "CXX": "clang++",
             "LD_LIBRARY_PATH": "${LD_LIBRARY_PATH}:/usr/local/lib",
