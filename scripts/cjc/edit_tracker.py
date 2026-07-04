@@ -13,6 +13,7 @@ cjc/edit_tracker.py — 源码编辑追踪模块
 """
 
 import os
+import sys
 import json
 import hashlib
 from datetime import datetime
@@ -245,7 +246,6 @@ def cmd_track(args):
         print("用法: cjc-run.py track <word_dir> [snapshot|scan|status]")
         sys.exit(1)
     
-    import sys
     work_dir = args[0]
     action = args[1] if len(args) > 1 else "status"
     

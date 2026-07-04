@@ -5,6 +5,10 @@ cjc/kg_index.py — 知识图谱索引加载 (自 engine_v2.py 拆分)
 
 P3-6: 将 _load_index 从 engine_v2 抽离到此独立模块，
 所有需要加载知识图谱索引的模块统一从 kg_index 导入。
+
+⚠️ 此模块必须是叶节点（leaf module）：
+   只依赖 cjc.config（常量层），绝不能反向导入 engine_v2 或其他业务模块。
+   任何在此文件中添加 `from .engine_v2 import ...` 的行为都会重新引入循环依赖。
 """
 
 import os
