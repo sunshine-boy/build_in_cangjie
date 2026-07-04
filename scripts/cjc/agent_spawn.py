@@ -53,7 +53,9 @@ def generate_subagent_context(project_id, version, task_type="build"):
         from .skills_manager import resolve_skill_for_task
         resolved_skills = resolve_skill_for_task(project_id, task_type)
     except ImportError:
-        pass
+        pass  # skills_manager 模块不存在，可选功能跳过
+    except Exception as e:
+        print_status(f"skills_manager 执行出错 (不影响 spawn): {e}", "WARN")
 
     # 平台信息
     plat = detect_platform()

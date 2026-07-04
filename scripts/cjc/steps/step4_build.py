@@ -25,7 +25,9 @@ def _step4_build(ctx):
         from ..skills_manager import inject_skills_to_project
         inject_skills_to_project(project_id, version, step_name="Step4")
     except ImportError:
-        pass
+        pass  # skills_manager 模块不存在，可选功能跳过
+    except Exception as e:
+        print_status(f"skills_manager 注入失败 (不影响构建): {e}", "WARN")
 
     result = run_cmd(f"{CJPM_CMD} build --clean", cwd=build_dir, timeout=300)
 

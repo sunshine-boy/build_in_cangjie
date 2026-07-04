@@ -72,7 +72,9 @@ def _step1_register(ctx):
         from ..skills_manager import inject_skills_to_project
         inject_skills_to_project(project_id, version, step_name="Step1")
     except ImportError:
-        pass
+        pass  # skills_manager 模块不存在，可选功能跳过
+    except Exception as e:
+        print_status(f"skills_manager 注入失败 (不影响构建): {e}", "WARN")
 
     # —— 1e. 编辑追踪基线快照 ——
     if src_dir and os.path.isdir(src_dir):
