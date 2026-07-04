@@ -13,16 +13,40 @@ cjc/parallel.py - 步骤并行执行
   作为参数从 driver 注入。
 """
 
+import os
+import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
 # ================================================================
 #  可并行执行的步骤组 (组内步骤互不依赖)
+#  默认: test + lint + cov 可并行
+#  可通过环境变量 CJC_PARALLEL_GROUPS 自定义 JSON 格式覆盖
+#  示例: CJC_PARALLEL_GROUPS='{"quality_checks":["Step5","Step6","Step7"]}'
 # ================================================================
 
-_PARALLEL_GROUPS = {
+_DEFAULT_PARALLEL_GROUPS = {
     "quality_checks": ["Step5", "Step6", "Step7"],  # test + lint + cov 可并行
 }
+
+
+def _get_parallel_groups():
+    """获取并行步骤组配置（支持环境变量覆盖）"""
+    raw = os.environ.get("CJC_PARALLEL_GROUPS", "")
+    if raw:
+        try:
+            custom = json.loads(raw)
+            if isinstance(custom, dict) and all(
+                isinstance(v, list) and all(isinstance(k, str) for k in v)
+                for v in custom.values()
+            ):
+                return custom
+        except (json.JSONDecodeError, TypeError):
+            pass
+    return _DEFAULT_PARALLEL_GROUPS
+
+
+_PARALLEL_GROUPS = _get_parallel_groups()
 
 
 # ================================================================

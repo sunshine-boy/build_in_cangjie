@@ -399,7 +399,7 @@ def generate_dashboard():
     gantt_data = _load_build_gantt_data()
     
     # 生成 HTML
-    html = f"""<!DOCTYPE html>
+    dashboard_html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -566,7 +566,7 @@ tr:hover {{ background:#1c2129; }}
 
     os.makedirs(os.path.dirname(_OUTPUT_PATH), exist_ok=True)
     with open(_OUTPUT_PATH, 'w', encoding='utf-8') as f:
-        f.write(html)
+        f.write(dashboard_html)
     
     print_status(f"仪表盘已生成: {_OUTPUT_PATH}", "OK")
     print_status(f"在浏览器中打开: file://{os.path.abspath(_OUTPUT_PATH)}", "INFO")
