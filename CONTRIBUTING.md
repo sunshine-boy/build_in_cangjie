@@ -37,3 +37,33 @@ git push origin feat/my-cangjie-project-1.0.0
 - `fix:` 知识图谱修正
 - `docs:` 文档更新
 - `knowledge:` 知识图谱条目新增
+
+### 代码规范
+
+#### Python import 约定
+
+遵循"顶层导入核心，冷路径延迟加载"原则：
+
+```
+# ✅ 正确：核心依赖放在模块顶层
+from .config import BUILD_STEPS, ARCHIVES_DIR
+from .utils import print_status, run_cmd
+
+# ✅ 正确：冷路径（except 分支、罕见条件）用函数级 import
+def _step4_build(ctx):
+    try:
+        ...
+    except Exception:
+        from ..engine_v2 import match_error_v2  # 错误路径
+        matches = match_error_v2(error_msg)
+
+# ❌ 错误：不该把运行热路径的核心依赖放在函数内
+def cmd_build(args):
+    from .driver import _execute_step  # 每次调用都重复导入
+```
+
+| import 位置 | 适用场景 |
+|-------------|---------|
+| 模块顶层 | 核心依赖：`config`、`utils`、`driver.step`、`kg_index` |
+| 函数内 — 冷路径 | `except` 分支、try 内的可选集成检查 |
+| 函数内 — 循环规避 | 双向依赖模块（如 `agent_runner → driver`）|

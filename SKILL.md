@@ -191,6 +191,18 @@ principles: [...]    # 相关原则编号
 7. **仓颉适配必须 `{name}4cj` 命名** — 遵循 TPC 规范
 8. **源码也必须归档** — 确保可复现构建
 
+### 6.1 Python import 约定
+
+> 此约定适用于所有 `scripts/cjc/` 下的 Python 模块。
+
+| import 位置 | 适用场景 | 示例 |
+|-------------|---------|------|
+| **模块顶层** | 核心依赖：`config`、`utils`、`driver.step`、`kg_index` | `from .config import BUILD_STEPS` |
+| **函数内 — 冷路径** | `except` 分支、try 内的可选集成检查 | `except: from ..engine_v2 import ...` |
+| **函数内 — 循环规避** | 双向依赖模块（`agent_runner → driver`） | `def f(): from .driver import ...` |
+
+禁止将运行热路径的核心依赖放在函数体内重复导入。
+
 ---
 
 ## §7 相关文档
