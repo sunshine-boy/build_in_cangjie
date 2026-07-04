@@ -113,6 +113,48 @@ class TestCallLlm:
             payload = json.loads(req.data.decode())
             assert payload["messages"][0]["content"] == "你是仓颉专家"
 
+    def test_http_endpoint_rejected(self):
+        """HTTP 端点默认被安全拒绝"""
+        from cjc.auto_fix import _call_llm
+        with patch("cjc.auto_fix.LLM_ENABLED", True), \
+             patch("cjc.auto_fix.LLM_ENDPOINT", "http://insecure.example.com/v1/chat"), \
+             patch("cjc.auto_fix._LLM_INSECURE", False):
+            reply = _call_llm("error")
+        assert "[安全拒绝]" in reply
+
+    def test_http_endpoint_with_insecure_flag(self):
+        """设置 CJC_LLM_INSECURE=1 允许 HTTP 端点但有警告"""
+        from cjc.auto_fix import _call_llm
+        mock_resp = self._mock_openai_response("insecure reply")
+        with patch("cjc.auto_fix.LLM_ENABLED", True), \
+             patch("cjc.auto_fix.LLM_ENDPOINT", "http://insecure.example.com/v1/chat"), \
+             patch("cjc.auto_fix._LLM_INSECURE", True), \
+             patch("cjc.auto_fix.LLM_API_KEY", "sk-test"), \
+             patch("urllib.request.urlopen", return_value=mock_resp):
+            reply = _call_llm("error")
+        assert reply == "insecure reply"
+
+    def test_https_endpoint_allowed(self):
+        """HTTPS 端点正常放行"""
+        from cjc.auto_fix import _call_llm
+        mock_resp = self._mock_openai_response("secure reply")
+        with patch("cjc.auto_fix.LLM_ENABLED", True), \
+             patch("cjc.auto_fix.LLM_ENDPOINT", "https://api.openai.com/v1/chat/completions"), \
+             patch("cjc.auto_fix.LLM_API_KEY", "sk-test"), \
+             patch("urllib.request.urlopen", return_value=mock_resp):
+            reply = _call_llm("error")
+        assert reply == "secure reply"
+
+    def test_generate_fix_http_endpoint_rejected(self):
+        """generate_fix 中 HTTP 端点被拒绝时回退到 error source"""
+        from cjc.auto_fix import generate_fix
+        with patch("cjc.auto_fix.LLM_ENABLED", True), \
+             patch("cjc.auto_fix.LLM_ENDPOINT", "http://insecure.example.com"), \
+             patch("cjc.auto_fix._LLM_INSECURE", False):
+            result = generate_fix("error")
+        assert not result["success"]
+        assert result["source"] == "error"
+
     def test_http_401_error(self):
         """HTTP 401 返回 API 错误"""
         from cjc.auto_fix import _call_llm

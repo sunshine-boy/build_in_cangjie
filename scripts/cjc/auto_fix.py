@@ -22,6 +22,10 @@ from datetime import datetime, timezone
 from .config import LLM_API_KEY, LLM_MODEL, LLM_ENDPOINT, LLM_ENABLED, LLM_TIMEOUT, LLM_MAX_TOKENS
 from .utils import print_status, format_step, timestamp, log_json, load_text
 
+# 安全：非 HTTPS 端点拒绝开关 (调试用，默认关闭)
+# 设置 CJC_LLM_INSECURE=1 可跳过 HTTPS 检查
+_LLM_INSECURE = os.environ.get("CJC_LLM_INSECURE", "") == "1"
+
 
 # 系统提示词模板
 _SYSTEM_PROMPT = """你是一个Cangjie(仓颉)编程语言的编译错误诊断专家。
@@ -51,6 +55,13 @@ def _call_llm(error_msg, context_text="", system_prompt=None):
     """
     if not LLM_ENABLED:
         return None
+
+    # 安全: 非 HTTPS 端点拒绝中间人攻击
+    if not LLM_ENDPOINT.lower().startswith("https://"):
+        if _LLM_INSECURE:
+            print_status("⚠️ 使用非 HTTPS 端点，API Key 可能被中间人窃取", "WARN")
+        else:
+            return "[安全拒绝]: LLM 端点必须使用 HTTPS。设置 CJC_LLM_INSECURE=1 可跳过此检查（不推荐）"
 
     import urllib.request
     import urllib.error
@@ -118,7 +129,7 @@ def generate_fix(error_msg, context_text="", kg_matches=None):
     if reply is None:
         # LLM 未配置: 回退到基于规则的简单建议
         return _rule_based_fix(error_msg)
-    elif reply.startswith("[API 错误") or reply.startswith("[请求失败"):
+    elif reply.startswith("[API 错误") or reply.startswith("[请求失败") or reply.startswith("[安全拒绝"):
         return {
             "success": False,
             "fix": reply,
