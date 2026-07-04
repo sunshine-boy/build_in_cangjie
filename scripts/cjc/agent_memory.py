@@ -151,7 +151,8 @@ def _load_index():
         return {}
     try:
         return load_json(_INDEX_FILE)
-    except Exception:
+    except (OSError, ValueError) as e:  # JSON 损坏/文件不可读 → 降级空索引
+        log_json("agent_memory_warn", {"action": "load_index", "error": str(e)})
         return {}
 
 

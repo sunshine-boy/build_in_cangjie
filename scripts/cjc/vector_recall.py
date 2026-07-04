@@ -31,6 +31,7 @@ from collections import Counter
 import numpy as np
 
 from .config import GRAPH_DIR, ARCHIVES_DIR
+from .utils import log_json
 
 
 # ================================================================
@@ -259,8 +260,8 @@ class VectorIndex:
             try:
                 self._load_cache()
                 return
-            except Exception:
-                pass  # 缓存损坏, 重建
+            except (OSError, ValueError, EOFError, KeyError) as e:  # 缓存损坏, 重建
+                log_json("vector_recall_warn", {"action": "load_cache", "error": str(e)})
 
         # 从 index_entries 或文件加载
         if index_entries is None:

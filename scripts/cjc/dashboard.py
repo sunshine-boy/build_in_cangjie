@@ -66,7 +66,11 @@ def _load_kg_health_metrics():
     try:
         from .kg_health import compute_metrics
         return compute_metrics(lookups_window=50)
-    except Exception:
+    except ImportError as e:
+        log_json("dashboard_warn", {"action": "load_kg_health", "error": f"模块导入失败: {e}"})
+        return None
+    except Exception as e:  # kg_health 内部计算异常不可控, 保留 broad 但加日志
+        log_json("dashboard_warn", {"action": "load_kg_health", "error": str(e)})
         return None
 
 
@@ -75,7 +79,11 @@ def _load_agent_topology():
     try:
         from .agent_runner import _agent_task_summary
         return _agent_task_summary()
-    except Exception:
+    except ImportError as e:
+        log_json("dashboard_warn", {"action": "load_agent_topology", "error": f"模块导入失败: {e}"})
+        return None
+    except Exception as e:  # agent_runner 内部异常不可控, 保留 broad 但加日志
+        log_json("dashboard_warn", {"action": "load_agent_topology", "error": str(e)})
         return None
 
 
@@ -132,7 +140,8 @@ def _load_error_distribution():
         entries = _load_index()
         dist = Counter(e.get("category", "unknown") for e in entries)
         return dict(dist.most_common())
-    except Exception:
+    except (ImportError, OSError, ValueError) as e:  # 模块/文件/解析失败 → 降级空分布
+        log_json("dashboard_warn", {"action": "load_category_dist", "error": str(e)})
         return {}
 
 
