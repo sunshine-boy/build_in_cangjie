@@ -32,7 +32,7 @@
 
 ## 项目简介
 
-**build_in_cangjie** 是面向仓颉（Cangjie）语言的 AI 智能化编译与移植框架。它借鉴了 [build_in_harmonyos](https://atomgit.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟设计理念——"编一次、记一次、下次更快"——并在仓颉生态中实现了 **12 轮迭代、39 项增强**。
+**build_in_cangjie** 是面向仓颉（Cangjie）语言的 AI 智能化编译与移植框架。它借鉴了 [build_in_harmonyos](https://atomgit.com/OpenHarmonyPCDeveloper/build_in_harmonyos) 的成熟设计理念——"编一次、记一次、下次更快"——并在仓颉生态中实现了 **12 个版本迭代，累计 70+ 项增强**。
 
 ### 解决的问题
 
@@ -65,7 +65,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 │  知识库  │ 273 条错误模式 (compile/link/platform/dep/toolchain/rt)│
 │  智能    │ engine_v2: TF-IDF + Jaccard 五维评分 + CorpusRAG 兜底  │
 │  平台    │ macOS / Linux / Windows / HarmonyOS 四平台             │
-│  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入 + 质量汇总      │
+│  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入(15条铁律) + 质量汇总│
 │  批量    │ dispatch/agent dispatch: 并行编译 + 远程分发           │
 │  质量    │ G0-G5 六道门禁 + 自动打回重做 (--rework=N)            │
 │  补丁    │ 生成→验证→冲突检测→自动应用→回滚                       │

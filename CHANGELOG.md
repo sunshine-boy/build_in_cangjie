@@ -55,6 +55,8 @@
 
 ---
 
+## v11.0 (2026-07-04) — Agent 协作框架 + G5 门禁
+
 ### 新增
 - **子Agent协作框架 (v2)**: `agent spawn/dispatch/report/collect/status` 五子命令
   - 主Agent委派子Agent并行编译，子Agent加载SKILL+技能执行
