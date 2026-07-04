@@ -65,6 +65,13 @@
 | TPC 移植 | `scripts/cjc/port.py` | D2: 自动分析上游模块结构→生成 .cj 框架 |
 | 构建溯源 | `scripts/cjc/trace.py` | E4: 产物反查项目/版本/补丁/commit |
 | 测试运行 | `scripts/cjc/runner.py` | test/lint/cov 统一运行入口 |
+| 依赖解析 | `scripts/cjc/dependency.py` | cjpm 依赖树解析与安装 |
+| 批量调度 | `scripts/cjc/dispatch_v2.py` | 多项目并行调度 + 报告生成 (B4) |
+| 安装器 | `scripts/cjc/installer.py` | 预编译包安装 (SHA256 校验) |
+| 知识管理 | `scripts/cjc/knowledge.py` | 知识图谱 CRUD (graph add/list/validate) |
+| 平台检测 | `scripts/cjc/platform.py` | OS/架构/工具链检测 |
+| 摘要生成 | `scripts/cjc/summary.py` | 自动生成 SUMMARY.md |
+| 拓扑分析 | `scripts/cjc/topology.py` | 项目依赖拓扑分析 |
 | AtomCode | `scripts/cjc/atomcode_runner.py` | AtomCode 集成入口 |
 | CI 环境 | `ci/cangjie/setup.sh` | 环境初始化 |
 | CI 构建 | `ci/cangjie/build_and_test.sh` | 构建与验证 |
