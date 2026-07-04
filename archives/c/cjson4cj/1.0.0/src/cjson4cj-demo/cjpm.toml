@@ -1,0 +1,16 @@
+[package]
+name = "cjson4cj_demo"
+version = "1.0.0"
+description = "cJSON end-to-end demo (port of test.c main)"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "executable"
+
+[dependencies]
+cjson4cj_core = { path = "../cjson4cj-core" }
+cjson4cj_utils = { path = "../cjson4cj-utils" }
+
+[package.build-options]
+compile-option = ""
+link-option = ""

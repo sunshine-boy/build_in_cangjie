@@ -1,0 +1,86 @@
+build_config:
+  platform: darwin
+  src_dir: archives/c/cjson4cj/1.0.0/src/cjson4cj-demo
+build_status: built
+cangjie_version: 1.0.5
+dependencies: []
+last_verified_at: '2026-07-04 15:39:00'
+quality_gates:
+  G0: pass
+  G1: pass
+  G2: blocked
+  G3: pending
+  G4: pass
+  G5: pass
+quality_gates_detail:
+  G0:
+    status: fail
+  G1:
+    detail:
+      has_products: false
+      has_target_dir: false
+    status: fail
+  G2:
+    status: fail
+  G3:
+    detail:
+      platforms: []
+    status: pending
+  G4:
+    detail:
+      issues: []
+      missing_fields: []
+      notes_exists: true
+    status: pass
+  G5:
+    detail:
+      completed_count: 1
+      completion_ratio: 0.33
+      expected_count: 1
+      missing_count: 0
+      missing_modules: []
+      module_list:
+      - src.demo
+      todo_count: 0
+      total_classes: 0
+      total_functions: 1
+      total_lines: 107
+      total_modules: 1
+    status: fail
+rework_count: 0
+source:
+  adaptation: C → Cangjie 完整移植 (全部4模块)
+  modules:
+  - description: 核心模块 — JSON 类型树/解析/打印/构建/增删改/比较/内存
+    language: Cangjie
+    name: cjson4cj-core
+    src: src/cjson4cj-core/
+    upstream: cJSON.c + cJSON.h
+    upstream_lines: 3512
+  - description: 工具模块 — JSON Pointer/Path/Patch/MergePatch/Sort
+    language: Cangjie
+    name: cjson4cj-utils
+    src: src/cjson4cj-utils/
+    upstream: cJSON_Utils.c + cJSON_Utils.h
+    upstream_lines: 1569
+  - description: 模糊测试模块 — AFL/libFuzzer 读入入口
+    language: Cangjie
+    name: cjson4cj-fuzz
+    src: src/cjson4cj-fuzz/
+    upstream: fuzzing/afl.c + cjson_read_fuzzer.c + fuzz_main.c
+    upstream_lines: 307
+  - description: 功能验证程序 — 端到端用例
+    language: Cangjie
+    name: cjson4cj-demo
+    src: src/cjson4cj-demo/
+    upstream: test.c (main demo)
+  source_dir: src/
+  upstream: https://github.com/DaveGamble/cJSON
+  upstream_version: v1.7.19
+tpc:
+  cjc: 1.0.5
+  cjcov: pending
+  domain: HOS
+  release: v1.0.0
+  state: 孵化
+version: 1.0.0

@@ -1,0 +1,15 @@
+[package]
+name = "cjson4cj_fuzz"
+version = "1.0.0"
+description = "cJSON fuzzing entry: AFL + libFuzzer read-in harness"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "executable"
+
+[dependencies]
+cjson4cj_core = { path = "../cjson4cj-core" }
+
+[package.build-options]
+compile-option = ""
+link-option = ""

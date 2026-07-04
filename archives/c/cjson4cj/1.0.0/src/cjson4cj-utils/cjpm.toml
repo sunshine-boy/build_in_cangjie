@@ -1,0 +1,15 @@
+[package]
+name = "cjson4cj_utils"
+version = "1.0.0"
+description = "cJSON Utils: JSON Pointer / Path / Patch / MergePatch / Sort"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+
+[dependencies]
+cjson4cj_core = { path = "../cjson4cj-core" }
+
+[package.build-options]
+compile-option = ""
+link-option = ""

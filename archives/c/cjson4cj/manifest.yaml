@@ -1,0 +1,10 @@
+name: cjson4cj
+id: c/cjson4cj
+description: 'cJSON v1.7.19 的仓颉语言移植版 (超轻量 JSON 解析器，C → Cangjie 完整移植)'
+license: MIT
+cangjie_version: '1.0.5'
+platforms: [macos, linux, windows, harmonyos]
+repo_url: 'https://github.com/DaveGamble/cJSON'
+tags: [cangjie, json, parser, ported]
+category: 数据解析
+build_status: registered
