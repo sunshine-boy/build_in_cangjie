@@ -13,7 +13,7 @@ cjc/dispatch_v2.py - Phase 3: 增强版批量调度 (并行 + 质量门禁 + 自
   8. 子进程隔离: 每个项目独立子进程，资源限制
 """
 
-import os, sys, json, time
+import os, sys, json, time, shlex, re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import OrderedDict
 from datetime import datetime
@@ -301,6 +301,24 @@ def cmd_dispatch_v2(args):
 
 # ─── C2 远程构建分发 ──────────────────────────────────────
 
+# 远程主机名白名单: 仅允许 DNS 标签 + IPv4 + user@host 形式
+# 禁止 /、空格、以 - 开头 (防 ssh 选项注入如 -oProxyCommand=...)
+_REMOTE_HOST_RE = re.compile(r"^[A-Za-z0-9._-]+(@[A-Za-z0-9._-]+)?$")
+
+
+def _validate_remote_host(remote_host):
+    """校验远程主机名, 拒绝含 shell 元字符或 ssh 选项注入的特征。
+
+    shlex.quote 无法防御 ssh 客户端层的选项注入 (remote_host="-oProxyCommand=evil"
+    会被 shlex.split 拆成独立 argv, ssh 当作选项解释), 必须白名单校验。
+    """
+    if not remote_host or not _REMOTE_HOST_RE.match(remote_host):
+        raise ValueError(f"非法远程主机名 (仅允许 字母/数字/./_/-/@): {remote_host!r}")
+    if remote_host.startswith("-"):
+        raise ValueError(f"远程主机名不能以 - 开头 (ssh 选项注入风险): {remote_host!r}")
+    return remote_host
+
+
 def _build_remote(project_id, version, remote_host, results_dict):
     """在远程主机上执行构建 (通过 SSH)
 
@@ -319,12 +337,28 @@ def _build_remote(project_id, version, remote_host, results_dict):
         "started": timestamp(),
     }
 
+    # P1-1 命令注入防御:
+    #   - remote_host 白名单校验 (防 ssh 选项注入 -oProxyCommand=...)
+    #   - project_id/version/cwd 用 shlex.quote 转义 (远端 shell 安全分词)
+    #   - ssh 远端命令是单字符串, 由远端登录 shell 解释, 必须转义每个用户可控字段
+    try:
+        _validate_remote_host(remote_host)
+    except ValueError as e:
+        results_dict[project_id] = {
+            "status": "error", "host": remote_host,
+            "error": f"远程主机名校验失败: {e}",
+        }
+        return
+
+    cwd_q = shlex.quote(os.getcwd())
+    pid_q = shlex.quote(project_id)
+    ver_q = shlex.quote(version)
+    host_q = shlex.quote(remote_host)
+
     # Step 1: 远程注册项目
     print_status(f"[{remote_host}] 注册 {project_id} v{version}...", "STEP")
-    init_cmd = (
-        f"ssh {remote_host} "
-        f"\"cd {os.getcwd()} && python3 cjc-run.py init {project_id} {version}\""
-    )
+    remote_init = f"cd {cwd_q} && python3 cjc-run.py init {pid_q} {ver_q}"
+    init_cmd = f"ssh {host_q} {shlex.quote(remote_init)}"
     result = run_cmd(init_cmd, timeout=60)
     if not result["success"]:
         results_dict[project_id] = {
@@ -337,20 +371,22 @@ def _build_remote(project_id, version, remote_host, results_dict):
     print_status(f"[{remote_host}] 同步源码...", "STEP")
     namespace = project_id.split("/")[0] if "/" in project_id else project_id
     proj_name = project_id.split("/")[-1]
-    remote_base = f"{remote_host}:{os.path.join(os.getcwd(), 'archives', namespace)}"
+    # namespace/proj_name 源自 project_id, 同样需防注入; 路径段用 quote 转义
+    ns_q = shlex.quote(namespace)
+    pn_q = shlex.quote(proj_name)
+    local_src = os.path.join("archives", namespace, proj_name, "")  # 本地侧 rsync 路径
+    remote_dst = f"{remote_host}:{os.path.join(os.getcwd(), 'archives', namespace, proj_name, '')}"
     sync_cmd = (
         f"rsync -az --partial "
-        f"archives/{namespace}/{proj_name}/ {remote_base}/{proj_name}/"
+        f"{shlex.quote(local_src)} {shlex.quote(remote_dst)}"
     )
     run_cmd(sync_cmd, timeout=120)
 
     # Step 3: 远程构建
     print_status(f"[{remote_host}] 构建 {project_id} v{version}...", "STEP")
     results_dict[project_id] = {"status": "remote_building", "host": remote_host}
-    build_cmd = (
-        f"ssh {remote_host} "
-        f"\"cd {os.getcwd()} && python3 cjc-run.py build {project_id} {version}\""
-    )
+    remote_build = f"cd {cwd_q} && python3 cjc-run.py build {pid_q} {ver_q}"
+    build_cmd = f"ssh {host_q} {shlex.quote(remote_build)}"
     result = run_cmd(build_cmd, timeout=600)
 
     if result["success"]:
