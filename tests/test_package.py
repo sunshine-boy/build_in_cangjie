@@ -50,7 +50,67 @@ class TestPackageBuilder:
         release.mkdir(parents=True)
         (release / "app.o").write_text("obj")
         (release / "lib.so").write_text("lib")
-        
+
         artifacts, base = _collect_artifacts(str(tmp_path))
         assert len(artifacts) > 0
         assert str(release) in base
+
+    def test_build_package_full_flow(self, tmp_path):
+        """build_package 主流程：构造 target/release 产物跑完整打包
+
+        回归 P0-1: pkg_info 必须在 _generate_sbom 调用前赋值，
+        否则走到 SBOM 生成路径会抛 NameError。
+        """
+        import json
+        from cjc.package_builder import build_package
+
+        # 构造构建产物目录（build_dir/target/release/<binary>）
+        build_dir = tmp_path / "src"
+        release = build_dir / "target" / "release"
+        release.mkdir(parents=True)
+        binary = release / "hello"
+        binary.write_bytes(b"\x7fELF" + b"\x00" * 256)  # 模拟可执行文件
+
+        # ver_path 作为打包输出根（packaging/ 与 manifest.yaml 写入此处）
+        ver_path = tmp_path / "versions" / "1.0.0"
+        ver_path.mkdir(parents=True)
+
+        manifest = {
+            "cangjie_version": "1.0.5",
+            "author": "tester",
+            "license": "MIT",
+            "build_config": {
+                "cjc_version": "12.0",
+                "src_dir": str(build_dir),
+                "dependencies": {"libc": "1.0"},
+            },
+        }
+
+        result = build_package("example/hello", "1.0.0", str(ver_path),
+                               manifest, str(build_dir))
+
+        # 主流程应成功返回 pkg_info 而非 None/skipped
+        assert result is not None
+        assert result.get("status") != "skipped"
+        assert result["name"].endswith(".tar.gz")
+        assert result["sha256"] and len(result["sha256"]) == 64
+        assert result["artifacts"] >= 1
+
+        # tar.gz 产物落盘
+        pkg_path = result["path"]
+        assert os.path.exists(pkg_path)
+        assert os.path.exists(pkg_path + ".sha256")
+
+        # SBOM 文件落盘且为合法 CycloneDX JSON
+        sbom_file = pkg_path.replace(".tar.gz", ".sbom.json")
+        assert os.path.exists(sbom_file)
+        with open(sbom_file, "r", encoding="utf-8") as f:
+            sbom = json.load(f)
+        assert sbom["bomFormat"] == "CycloneDX"
+        assert sbom["specVersion"] == "1.4"
+        assert sbom["metadata"]["component"]["sha256"] == result["sha256"]
+
+        # manifest 已写回 package 字段
+        from cjc.utils import load_yaml
+        manifestReloaded = load_yaml(os.path.join(str(ver_path), "manifest.yaml"))
+        assert manifestReloaded["build_config"]["package"]["name"] == result["name"]

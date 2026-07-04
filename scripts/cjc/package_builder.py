@@ -13,6 +13,7 @@ cjc/package_builder.py - 增强打包模块
 import os
 import sys
 import re
+import json
 import hashlib
 import shutil
 import subprocess
@@ -193,17 +194,10 @@ def build_package(project_id, version, ver_path, manifest, src_dir):
     print_status(f"SHA256: {sha256[:16]}... ({sha_file})", "OK")
     # =====================
     
-    # === D4 SBOM CycloneDX 生成 ===
-    sbom = _generate_sbom(project_id, version, pkg_info, manifest)
-    sbom_file = os.path.join(packaging_dir, pkg_name.replace(".tar.gz", ".sbom.json"))
-    save_text(sbom_file, json.dumps(sbom, ensure_ascii=False, indent=2))
-    print_status(f"SBOM: {sbom_file} ({len(json.dumps(sbom))} bytes)", "OK")
-    # ==============================
-    
     pkg_size = os.path.getsize(output_path)
     print_status(f"打包完成: {pkg_name} ({_format_size(pkg_size)})", "OK")
     
-    # 更新 manifest
+    # 组装包信息（SBOM 生成与 manifest 更新均依赖此结构）
     pkg_info = {
         "name": pkg_name,
         "path": output_path,
@@ -216,6 +210,14 @@ def build_package(project_id, version, ver_path, manifest, src_dir):
         "saved_bytes": saved_size,
     }
     
+    # === D4 SBOM CycloneDX 生成 ===
+    sbom = _generate_sbom(project_id, version, pkg_info, manifest)
+    sbom_file = os.path.join(packaging_dir, pkg_name.replace(".tar.gz", ".sbom.json"))
+    save_text(sbom_file, json.dumps(sbom, ensure_ascii=False, indent=2))
+    print_status(f"SBOM: {sbom_file} ({len(json.dumps(sbom))} bytes)", "OK")
+    # ==============================
+    
+    # 更新 manifest
     manifest["build_config"]["package"] = pkg_info
     manifest_path = os.path.join(ver_path, "manifest.yaml")
     save_yaml(manifest_path, manifest)
