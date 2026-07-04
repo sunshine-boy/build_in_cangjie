@@ -78,7 +78,7 @@ def _scan_archives():
                     if os.path.exists(sha_file):
                         try:
                             sha256 = load_text(sha_file).split()[0]
-                        except Exception as e:
+                        except (OSError, ValueError) as e:
                             log_json("trace_warn", {"action": "load_sha256", "file": sha_file, "error": str(e)})
 
                     pkg_info = manifest.get("build_config", {}).get("package", {})

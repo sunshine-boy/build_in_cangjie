@@ -223,7 +223,7 @@ def _replace_placeholders(filepath, project_name):
             content = content.replace(old, new)
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(content)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("error", {"phase": "registry", "action": "template_fill", "filepath": filepath, "error": str(e)})
         print_status(f"模板填充失败: {e}", "WARN")
 

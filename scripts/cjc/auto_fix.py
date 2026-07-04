@@ -147,7 +147,7 @@ def cmd_auto_fix(args):
             try:
                 context_text = load_text(ctx_path)
                 print_status(f"已加载上下文: {ctx_path}", "INFO")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 print_status(f"上下文加载失败: {e}", "WARN")
 
     print(format_step(f"AI 自动修复 ({'LLM' if LLM_ENABLED else '规则'}模式)"))

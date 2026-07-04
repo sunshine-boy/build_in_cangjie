@@ -50,7 +50,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                             with open(fp, 'rb') as fh:
                                 for chunk in iter(lambda: fh.read(8192), b''):
                                     hasher.update(chunk)
-                        except Exception as e:
+                        except OSError as e:
                             log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key == "Step2":
             for name in ("cjpm.toml", "cjpm.lock"):
@@ -59,7 +59,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                     try:
                         with open(fp, 'rb') as fh:
                             hasher.update(fh.read())
-                    except Exception as e:
+                    except OSError as e:
                         log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key in ("Step8", "Step9"):
             target = os.path.join(src_dir, "target")
@@ -71,7 +71,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                             try:
                                 with open(fp, 'rb') as fh:
                                     hasher.update(fh.read())
-                            except Exception as e:
+                            except OSError as e:
                                 log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
 
     return hasher.hexdigest(), cache_file
@@ -85,7 +85,7 @@ def check_step_incremental(step_key, src_dir, project_id, version):
             cached_hash = load_text(cache_file).strip()
             if cached_hash == current_hash:
                 return True
-        except Exception as e:
+        except OSError as e:
             log_json("cache_warn", {"action": "step_hash_check", "step": step_key, "error": str(e)})
     return False
 
@@ -95,7 +95,7 @@ def save_step_incremental(step_key, src_dir, project_id, version):
     current_hash, cache_file = step_incremental_hash(step_key, src_dir, project_id, version)
     try:
         save_text(cache_file, current_hash)
-    except Exception as e:
+    except OSError as e:
         log_json("cache_warn", {"action": "step_hash_save", "step": step_key, "error": str(e)})
 
 
@@ -118,7 +118,7 @@ def compute_src_hash(src_dir):
                     with open(fpath, 'rb') as fh:
                         for chunk in iter(lambda: fh.read(8192), b''):
                             hasher.update(chunk)
-                except Exception as e:
+                except OSError as e:
                     log_json("cache_warn", {"action": "src_hash_read", "file": fpath, "error": str(e)})
     return hasher.hexdigest()
 
@@ -134,7 +134,7 @@ def check_cache(project_id, version, src_dir):
         current_hash = compute_src_hash(src_dir)
         if current_hash and cache.get("src_hash") == current_hash:
             return cache
-    except Exception as e:
+    except OSError as e:
         log_json("cache_warn", {"action": "check_cache", "project": project_id, "version": version, "error": str(e)})
     return None
 

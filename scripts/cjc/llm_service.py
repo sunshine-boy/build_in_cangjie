@@ -71,7 +71,7 @@ def call_llm(prompt: str, system_prompt: str | None = None) -> str | None:
     except urllib.error.HTTPError as e:
         error_body = e.read().decode("utf-8", errors="replace")[:500]
         return f"[API 错误 {e.code}]: {error_body}"
-    except Exception as e:
+    except (OSError, ValueError) as e:
         return f"[请求失败]: {str(e)}"
 
 

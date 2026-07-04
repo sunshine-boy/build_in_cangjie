@@ -407,7 +407,7 @@ def detect_patch_conflicts(project_path, version):
                 # diff 格式: --- a/path/file  +++ b/path/file
                 for m in re.finditer(r'^\+\+\+\s+b?/(.+)$', content, re.MULTILINE):
                     files_in_patch.append(m.group(1).strip())
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 log_json("patch_warn", {"action": "parse_patch_files", "patch": num, "file": fpath, "error": str(e)})
         key = f"patch_{num:03d}"
         all_files[key] = files_in_patch

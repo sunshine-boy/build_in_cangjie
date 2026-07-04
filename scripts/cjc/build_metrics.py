@@ -187,7 +187,7 @@ def estimate_project_size(project_id, version, src_dir=None):
                     try:
                         with open(fp, 'rb') as fh:
                             result["total_lines"] += len(fh.read().splitlines())
-                    except Exception as e:
+                    except (OSError, ValueError) as e:
                         log_json("metrics_warn", {"action": "count_lines", "file": fp, "error": str(e)})
             if "cjpm.toml" in files:
                 fp = os.path.join(root, "cjpm.toml")
@@ -195,7 +195,7 @@ def estimate_project_size(project_id, version, src_dir=None):
                     with open(fp, 'r') as fh:
                         content = fh.read()
                     result["dep_count"] = sum(1 for l in content.split('\n') if 'deps' in l.lower() or 'dependency' in l.lower())
-                except Exception as e:
+                except (OSError, ValueError) as e:
                     log_json("metrics_warn", {"action": "parse_cjpm_toml", "file": fp, "error": str(e)})
     return result
 

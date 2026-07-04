@@ -39,7 +39,7 @@ def compute_file_hashes(src_dir):
                     with open(fpath, 'rb') as fh:
                         hasher.update(fh.read())
                     hashes[rel] = hasher.hexdigest()
-                except Exception as e:
+                except (OSError, ValueError) as e:
                     log_json("cache_warn", {"action": "file_hash_read", "file": rel, "error": str(e)})
     return hashes
 
@@ -60,7 +60,7 @@ def check_file_incremental(src_dir, project_id, version):
 
     try:
         previous = json.loads(load_text(snapshot_file))
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("cache_warn", {"action": "file_incremental_load", "project": project_id, "error": str(e)})
         return {"changed": list(current.keys()), "unchanged": [], "new": [],
                 "total": len(current), "changed_count": len(current), "new_count": 0}
@@ -107,7 +107,7 @@ def parse_compile_commands(src_dir):
                 cmds = json.loads(load_text(cpath))
                 if isinstance(cmds, list):
                     return cmds
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 log_json("cache_warn", {"action": "compile_commands_parse", "file": cpath, "error": str(e)})
     return []
 
@@ -170,7 +170,7 @@ def _build_dep_graph(src_dir):
                                         imports.add(parts[0].rstrip('::'))
                                     break
                     file_imports[rel] = imports
-                except Exception as e:
+                except (OSError, ValueError) as e:
                     log_json("cache_warn", {"action": "dep_graph_parse", "file": rel, "error": str(e)})
                     file_imports[rel] = set()
 

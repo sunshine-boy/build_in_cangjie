@@ -67,7 +67,7 @@ def _load_plugin_manifest():
     if os.path.exists(MANIFEST_FILE):
         try:
             return json.loads(load_text(MANIFEST_FILE))
-        except Exception as e:
+        except (OSError, ValueError) as e:
             log_json("plugin_warn", {"action": "load_manifest", "error": str(e)})
     return {}
 
@@ -86,7 +86,7 @@ def _extract_hooks(filepath):
         for hook_type in PLUGIN_HOOK_TYPES:
             pattern = fr'@{hook_type}\(["\']([^"\']+)["\']\)'
             hooks[hook_type] = re.findall(pattern, content)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("plugin_warn", {"action": "extract_hooks", "file": filepath, "error": str(e)})
     # 合并非空
     return {k: v for k, v in hooks.items() if v}
@@ -301,7 +301,7 @@ def _cmd_install(src):
                 content = r["data"].decode("utf-8")
                 save_text(dest, content)
                 print_status(f"插件已安装: {fname}", "OK")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 print_status(f"下载失败: {e}", "ERROR")
                 return
         else:

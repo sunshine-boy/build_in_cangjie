@@ -105,7 +105,7 @@ def finalize_draft(project_id, version, src_dir=None, ver_path=None):
 
     try:
         miss_data = load_json(miss_file)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print_status(f"自动学习: 读取 miss 记录失败: {e}", "WARN")
         return False
 
@@ -221,7 +221,7 @@ def _get_latest_patch(project_id, version, src_dir, ver_path):
         lines = content.split("\n")
         body_lines = [l for l in lines if not l.startswith("#")]
         return "\n".join(body_lines).strip()
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("auto_learn_warn", {"action": "extract_patch_body", "error": str(e)})
         return ""
 
