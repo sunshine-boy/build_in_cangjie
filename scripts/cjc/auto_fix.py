@@ -19,86 +19,9 @@ import json
 import re
 from datetime import datetime, timezone
 
-from .config import LLM_API_KEY, LLM_MODEL, LLM_ENDPOINT, LLM_ENABLED, LLM_TIMEOUT, LLM_MAX_TOKENS
+from .config import LLM_ENABLED, LLM_MODEL
 from .utils import print_status, format_step, timestamp, log_json, load_text
-
-# 安全：非 HTTPS 端点拒绝开关 (调试用，默认关闭)
-# 设置 CJC_LLM_INSECURE=1 可跳过 HTTPS 检查
-_LLM_INSECURE = os.environ.get("CJC_LLM_INSECURE", "") == "1"
-
-
-# 系统提示词模板
-_SYSTEM_PROMPT = """你是一个Cangjie(仓颉)编程语言的编译错误诊断专家。
-你的任务是根据编译错误消息和可选的上下文信息，给出修复建议。
-
-请按以下格式输出:
-1. **根因分析**: 简要分析错误原因
-2. **修复方案**: 具体的代码修改建议
-3. **参考**: 如果有相关知识图谱条目, 请引用
-
-注意:
-- 只回答与Cangjie编译相关的问题
-- 如果错误信息不明确, 请说明需要更多上下文
-- 不要编造不存在的API或语法"""
-
-
-def _call_llm(error_msg, context_text="", system_prompt=None):
-    """调用 LLM API (OpenAI 兼容格式)
-
-    参数:
-        error_msg: 错误消息
-        context_text: 可选的上下文文本 (如源码片段、日志)
-        system_prompt: 可选的系统提示词
-
-    返回:
-        str: LLM 回复, 或错误信息
-    """
-    if not LLM_ENABLED:
-        return None
-
-    # 安全: 非 HTTPS 端点拒绝中间人攻击
-    if not LLM_ENDPOINT.lower().startswith("https://"):
-        if _LLM_INSECURE:
-            print_status("⚠️ 使用非 HTTPS 端点，API Key 可能被中间人窃取", "WARN")
-        else:
-            return "[安全拒绝]: LLM 端点必须使用 HTTPS。设置 CJC_LLM_INSECURE=1 可跳过此检查（不推荐）"
-
-    import urllib.request
-    import urllib.error
-
-    messages = [{"role": "system", "content": system_prompt or _SYSTEM_PROMPT}]
-
-    user_content = f"## 错误消息\n\n```\n{error_msg[:2000]}\n```\n"
-    if context_text:
-        user_content += f"\n## 上下文\n\n```\n{context_text[:3000]}\n```\n"
-    messages.append({"role": "user", "content": user_content})
-
-    payload = json.dumps({
-        "model": LLM_MODEL,
-        "messages": messages,
-        "temperature": 0.3,
-        "max_tokens": LLM_MAX_TOKENS,
-    }).encode("utf-8")
-
-    try:
-        req = urllib.request.Request(
-            LLM_ENDPOINT,
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {LLM_API_KEY}",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            reply = data["choices"][0]["message"]["content"]
-            return reply.strip()
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode("utf-8", errors="replace")[:500]
-        return f"[API 错误 {e.code}]: {error_body}"
-    except Exception as e:
-        return f"[请求失败]: {str(e)}"
+from .llm_service import call_llm
 
 
 def generate_fix(error_msg, context_text="", kg_matches=None):
@@ -118,13 +41,17 @@ def generate_fix(error_msg, context_text="", kg_matches=None):
         }
     """
     # 构建提示词
+    from .llm_service import _SYSTEM_PROMPT
     system_prompt = _SYSTEM_PROMPT
     if kg_matches:
         refs = "\n".join(f"- {m.get('id', '?')}: {m.get('title', '')}"
                          for m in kg_matches[:3])
         system_prompt += f"\n\n参考知识条目:\n{refs}"
 
-    reply = _call_llm(error_msg, context_text, system_prompt)
+    user_content = f"## 错误消息\n\n```\n{error_msg[:2000]}\n```\n"
+    if context_text:
+        user_content += f"\n## 上下文\n\n```\n{context_text[:3000]}\n```\n"
+    reply = call_llm(user_content, system_prompt)
 
     if reply is None:
         # LLM 未配置: 回退到基于规则的简单建议
