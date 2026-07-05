@@ -17,7 +17,11 @@ import gzip
 import io
 
 from .config import ARCHIVES_DIR, CACHE_DIR, REMOTE_CACHE_URL, REMOTE_CACHE_ENABLED, CACHE_COMPRESS_LEVEL
-from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd, _safe_extractall, http_get, http_put, http_head
+from .utils import print_status, timestamp, log_json
+from .io_helpers import save_text, load_text
+from .http import http_get, http_put, http_head
+from .cmd import run_cmd
+from .security import _safe_extractall
 
 
 def _remote_cache_key(project_id, version, src_hash):

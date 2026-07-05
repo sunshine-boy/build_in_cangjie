@@ -20,7 +20,8 @@ import re
 from datetime import datetime, timezone
 
 from .config import LLM_ENABLED, LLM_MODEL
-from .utils import print_status, format_step, timestamp, log_json, load_text
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_text
 from .llm_service import call_llm
 
 

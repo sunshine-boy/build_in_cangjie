@@ -17,7 +17,10 @@ import shutil
 import tarfile
 import tempfile
 
-from .utils import print_status, format_step, run_cmd, timestamp, _safe_extractall, http_get
+from .utils import print_status, format_step, timestamp
+from .http import http_get
+from .cmd import run_cmd
+from .security import _safe_extractall
 
 # 下载源优先级
 _DOWNLOAD_SOURCES = {

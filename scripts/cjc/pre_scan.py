@@ -13,7 +13,9 @@ import sys
 import platform
 
 from .config import GRAPH_DIR
-from .utils import load_yaml, print_status, run_cmd, format_step
+from .utils import print_status, format_step
+from .io_helpers import load_yaml
+from .cmd import run_cmd
 
 
 def _load_rules():

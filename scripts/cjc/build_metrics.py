@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 from collections import defaultdict
 
 from .config import BUILD_CONTEXT_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, log_json, atomic_append_jsonl
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, atomic_append_jsonl
 
 
 _METRICS_DIR = os.path.join(BUILD_CONTEXT_DIR, "metrics")

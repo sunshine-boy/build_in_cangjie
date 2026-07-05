@@ -20,7 +20,8 @@ from datetime import datetime, timezone
 from collections import Counter, defaultdict
 
 from .config import BUILD_CONTEXT_DIR, GRAPH_DIR
-from .utils import print_status, format_step, timestamp, log_json, load_yaml, save_json, atomic_append_jsonl
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_json, atomic_append_jsonl
 
 
 # ================================================================

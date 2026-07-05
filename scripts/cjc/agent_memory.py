@@ -22,7 +22,8 @@ from datetime import datetime, timezone
 from collections import defaultdict
 
 from .config import BUILD_CONTEXT_DIR
-from .utils import print_status, format_step, timestamp, log_json, load_json, save_json, atomic_append_jsonl
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_json, save_json, atomic_append_jsonl
 
 
 # ================================================================

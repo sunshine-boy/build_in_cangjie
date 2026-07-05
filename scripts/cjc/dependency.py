@@ -4,7 +4,8 @@ cjc/dependency.py - 依赖管理与解析
 
 import os
 import sys
-from .utils import print_status, format_step, run_cmd
+from .utils import print_status, format_step
+from .cmd import run_cmd
 
 
 def cmd_resolve_deps(args):

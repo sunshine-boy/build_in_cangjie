@@ -18,7 +18,9 @@ import json
 import hashlib
 from datetime import datetime
 
-from .utils import print_status, timestamp, run_cmd, save_text, load_text
+from .utils import print_status, timestamp
+from .io_helpers import save_text, load_text
+from .cmd import run_cmd
 from .config import BUILD_CONTEXT_DIR
 
 

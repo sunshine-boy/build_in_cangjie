@@ -24,7 +24,9 @@ from .skills_store import (
     SKILLS_DIR, _get_skills_path, _skills_index_path,
     _build_skills_index, _cmd_skills_use,
 )
-from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text, load_yaml
+from .utils import print_status, format_step, timestamp
+from .io_helpers import load_text, save_text, load_yaml
+from .cmd import run_cmd
 
 
 # ================================================================

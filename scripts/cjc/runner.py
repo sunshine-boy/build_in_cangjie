@@ -5,7 +5,8 @@ cjc/runner.py - 测试、lint、覆盖率快捷入口
 import os
 import sys
 from .config import CJPM_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
-from .utils import print_status, format_step, run_cmd
+from .utils import print_status, format_step
+from .cmd import run_cmd
 
 
 def cmd_test(args):

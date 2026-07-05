@@ -19,7 +19,9 @@ from collections import OrderedDict
 from datetime import datetime
 
 from .config import ARCHIVES_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, run_cmd, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_yaml
+from .cmd import run_cmd
 from .topology import topology_sort
 
 # 拆分自 dispatch_v2.py 的模块 (G1 拆分)

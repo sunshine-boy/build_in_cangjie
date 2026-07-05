@@ -13,7 +13,8 @@ import sys
 import shutil
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_yaml
 
 
 def _list_snapshots(project_id, version="latest"):
@@ -69,7 +70,7 @@ def _do_rollback(snapshot):
         if os.path.exists(head_file):
             head_commit = open(head_file).read().strip()
             if head_commit and head_commit != "unknown":
-                from .utils import run_cmd
+                from .cmd import run_cmd
                 # P2-3: 拆成两条命令, 避免 && 被 shlex.split 当参数传给 git
                 run_cmd(["git", "checkout", "--", "."], cwd=src_dir)
                 result = run_cmd(["git", "clean", "-fd"], cwd=src_dir)

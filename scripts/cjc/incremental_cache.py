@@ -15,7 +15,8 @@ import json
 import hashlib
 
 from .config import ARCHIVES_DIR, INCREMENTAL_DIR
-from .utils import print_status, timestamp, save_text, load_text, load_yaml, log_json
+from .utils import print_status, timestamp, log_json
+from .io_helpers import save_text, load_text, load_yaml
 
 
 def compute_file_hashes(src_dir):

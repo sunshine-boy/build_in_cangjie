@@ -16,7 +16,8 @@ import os
 import sys
 
 from .config import PROJECT_ROOT, GRAPH_DIR, DOC_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, run_cmd
+from .utils import print_status, format_step, timestamp
+from .cmd import run_cmd
 
 
 def check_git_sync(blocking=False):
@@ -265,4 +266,4 @@ def cmd_workflow_check(args):
 
 
 # 为了兼容 utils 中的 load_yaml 导入
-from .utils import load_yaml
+from .io_helpers import load_yaml

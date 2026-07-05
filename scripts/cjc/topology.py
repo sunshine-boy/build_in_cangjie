@@ -17,7 +17,9 @@ import sys
 import re
 from collections import defaultdict, deque
 
-from .utils import print_status, format_step, load_yaml, run_cmd
+from .utils import print_status, format_step
+from .io_helpers import load_yaml
+from .cmd import run_cmd
 
 
 def parse_dependencies(cjpm_toml_path):

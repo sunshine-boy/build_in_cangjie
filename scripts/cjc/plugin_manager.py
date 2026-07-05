@@ -17,7 +17,10 @@ import sys
 import json
 import re
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, run_cmd, save_text, load_text, log_json, http_get
+from .utils import print_status, format_step, log_json
+from .io_helpers import save_text, load_text
+from .http import http_get
+from .cmd import run_cmd
 
 
 PLUGINS_DIR = os.path.join(PROJECT_ROOT, "plugins")

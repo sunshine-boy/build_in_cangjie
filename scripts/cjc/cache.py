@@ -17,7 +17,8 @@ import json
 import hashlib
 
 from .config import ARCHIVES_DIR, CACHE_DIR, INCREMENTAL_DIR
-from .utils import timestamp, print_status, save_text, load_text, log_json
+from .utils import timestamp, print_status, log_json
+from .io_helpers import save_text, load_text
 
 
 # === 缓存目录 ===

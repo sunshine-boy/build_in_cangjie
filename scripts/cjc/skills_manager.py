@@ -25,7 +25,9 @@ import tempfile
 from datetime import datetime
 
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text, load_yaml
+from .utils import print_status, format_step, timestamp
+from .io_helpers import load_text, save_text, load_yaml
+from .cmd import run_cmd
 
 # O1 循环依赖消除: 存储底层提取到 skills_store 叶模块 (N5 重命名, 去前导下划线)
 # skill_spec 不再从 skills_manager 导入, skills_manager 也不再延迟 import skill_spec

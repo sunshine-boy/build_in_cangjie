@@ -16,7 +16,8 @@ import hashlib
 import yaml
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, load_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, load_text
 
 
 def _scan_archives():

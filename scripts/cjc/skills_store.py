@@ -18,7 +18,8 @@ import os
 import json
 
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, timestamp, load_text, save_text
+from .utils import print_status, format_step, timestamp
+from .io_helpers import load_text, save_text
 
 
 # ─── 路径定义 ──────────────────────────────────────────────────

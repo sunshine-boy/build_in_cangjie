@@ -31,9 +31,10 @@ import tarfile
 
 from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR, PROJECT_ROOT
 from .config import CJPM_CMD, CJC_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
-from .utils import (format_step, print_status, print_handoff, timestamp, log_json,
-                    save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text,
-                    _safe_extractall)
+from .utils import format_step, print_status, print_handoff, timestamp, log_json
+from .io_helpers import save_build_context, load_build_context, load_yaml, save_yaml, save_text, load_text
+from .cmd import run_cmd
+from .security import _safe_extractall
 from .registry import _resolve_project_path
 
 # 拆分自本模块的子模块 (driver.py 保留为入口与步骤注册中心)

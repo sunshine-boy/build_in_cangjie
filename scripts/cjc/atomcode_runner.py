@@ -18,7 +18,8 @@ import os, sys, json
 from datetime import datetime
 
 from .config import ARCHIVES_DIR, GRAPH_DIR
-from .utils import timestamp, load_yaml
+from .utils import timestamp
+from .io_helpers import load_yaml
 
 
 def get_atomcode_skill_context():

@@ -5,7 +5,8 @@ import tempfile
 import tarfile
 
 from ..driver import step
-from ..utils import print_status, _safe_extractall
+from ..utils import print_status
+from ..security import _safe_extractall
 
 
 @step("Step9")

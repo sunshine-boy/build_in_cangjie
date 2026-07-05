@@ -3,7 +3,8 @@
 import os
 
 from ..driver import step
-from ..utils import print_status, save_yaml, log_json
+from ..utils import print_status, log_json
+from ..io_helpers import save_yaml
 
 
 @step("Step10")
