@@ -316,3 +316,29 @@ class TestCLIRouting:
         from cjc.dispatch_v2 import cmd_dispatch_v2
         cmd_dispatch_v2(["plan", "proj-a", "--remote=node1,node2"])
         assert "proj-a" in capsys.readouterr().out
+
+
+class TestStrategyDispatch:
+    """P1-a Strategy 模式分发契约"""
+
+    def test_strategies_registered(self):
+        """4 子命令都登记到 _DISPATCH_STRATEGIES"""
+        from cjc.dispatch_v2 import _DISPATCH_STRATEGIES
+        for sub in ["plan", "run", "status", "tasklist"]:
+            assert sub in _DISPATCH_STRATEGIES, f"{sub} 应登记"
+            assert callable(_DISPATCH_STRATEGIES[sub])
+
+    def test_unknown_subcmd_exits(self):
+        """未知子命令 → SystemExit (策略不存在)"""
+        from cjc.dispatch_v2 import cmd_dispatch_v2
+        with pytest.raises(SystemExit):
+            cmd_dispatch_v2(["frobnicate", "proj-a"])
+
+    def test_strategy_receives_ctx(self):
+        """策略函数接收共享 ctx dict (签名契约)"""
+        from cjc.dispatch_v2 import _run_plan, _run_status, _run_tasklist
+        # _run_plan 不应抛 TypeError (接收 dict)
+        _run_plan({"projects": ["p"], "parallel": 1, "do_verify": False,
+                   "max_retries": 1, "do_tasklist": False, "tasklist_output": None})
+        _run_status({"projects": []})
+        _run_tasklist({"projects": [], "tasklist_output": None})

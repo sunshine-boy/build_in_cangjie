@@ -72,233 +72,258 @@ def cmd_dispatch_v2(args):
         sys.exit(1)
     
     cmd = args[0]
-    projects = []
-    parallel = 2
-    generate_report = False
-    do_verify = False
-    max_retries = 3
-    do_tasklist = False
-    tasklist_output = None
-    remote_hosts = []  # C2: 远程主机列表
-    
+    ctx = {
+        "cmd": cmd,
+        "projects": [],
+        "parallel": 2,
+        "generate_report": False,
+        "do_verify": False,
+        "max_retries": 3,
+        "do_tasklist": False,
+        "tasklist_output": None,
+        "remote_hosts": [],  # C2: 远程主机列表
+    }
+
     for a in args[1:]:
         if a.startswith("--parallel="):
-            parallel = int(a.split("=")[1])
+            ctx["parallel"] = int(a.split("=")[1])
         elif a == "--report":
-            generate_report = True
+            ctx["generate_report"] = True
         elif a == "--verify":
-            do_verify = True
+            ctx["do_verify"] = True
         elif a.startswith("--max-retries="):
-            max_retries = int(a.split("=")[1])
+            ctx["max_retries"] = int(a.split("=")[1])
         elif a == "--tasklist":
-            do_tasklist = True
+            ctx["do_tasklist"] = True
         elif a.startswith("--tasklist-output="):
-            tasklist_output = a.split("=", 1)[1]
-            do_tasklist = True
+            ctx["tasklist_output"] = a.split("=", 1)[1]
+            ctx["do_tasklist"] = True
         elif a.startswith("--remote="):
             hosts_str = a.split("=", 1)[1]
-            remote_hosts = [h.strip() for h in hosts_str.split(",") if h.strip()]
+            ctx["remote_hosts"] = [h.strip() for h in hosts_str.split(",") if h.strip()]
         else:
-            projects.append(a)
-    
-    if not projects:
+            ctx["projects"].append(a)
+
+    if not ctx["projects"]:
         print("请指定至少一个项目")
         sys.exit(1)
-    
-    if cmd == "plan":
-        print(format_step("批量构建计划 (Phase 3)"))
-        
-        sorted_projects = sorted(projects)
-        
-        print(f"\n  项目数: {len(sorted_projects)}")
-        print(f"  并行度: {parallel}")
-        print(f"  质量检查: {'✅ 自动' if do_verify else '⬚ 手动'}")
-        print(f"  最大重试: {max_retries if do_verify else 'N/A'}")
-        
-        phases = {}
-        for i, p in enumerate(sorted_projects):
-            phase = i // parallel
-            if phase not in phases:
-                phases[phase] = []
-            phases[phase].append(p)
-        
-        print(f"  阶段数: {len(phases)}\n")
-        for phase, projs in phases.items():
-            print(f"  Phase {phase}:")
-            for p in projs:
-                if do_verify:
-                    print(f"    → cjc-run.py build {p} && cjc-run.py verify-build {p}")
-                else:
-                    print(f"    → cjc-run.py build {p}")
-        
-        print(f"\n  估计: 每阶段约 10-30 分钟")
-        
-        # 生成 AtomCode 子任务清单
-        if do_tasklist:
-            task_projects = [{"id": p, "version": "latest"} for p in sorted_projects]
-            output = tasklist_output or os.path.join(
-                ARCHIVES_DIR, "_tasklists", f"atomcode-tasks-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
-            )
-            content = generate_atomcode_tasklist(task_projects, output_path=output)
-            print(f"\n  📋 AtomCode 子任务清单: {output}")
-    
-    elif cmd == "run":
-        # C2 远程分发模式
-        if remote_hosts:
-            project_status = _exec_remote_dispatch(projects, parallel, remote_hosts)
-            total = len(project_status)
-            success = sum(1 for s in project_status.values() if s.get("status") == "success")
-            failed = sum(1 for s in project_status.values() if s.get("status") == "failed")
-            print(f"\n\n{'='*60}")
-            print(f"  分布式构建完成")
-            print(f"  ✅ {success}/{total} 成功 | ❌ {failed} 失败")
-            print(f"{'='*60}")
-            for pid, s in project_status.items():
-                icon = "✅" if s.get("status") == "success" else "❌"
-                err = s.get("error", "")[:80]
-                print(f"  {icon} {pid} → {s.get('host', '?')} ({s.get('status')})")
-                if err:
-                    print(f"     {err}")
-            if generate_report:
-                report_path = _generate_batch_report(project_status)
-                print(f"\n  📊 批量报告: {report_path}")
-            return
 
-        summary_mode = "质量门禁自动检查" if do_verify else "仅构建"
-        print(format_step(f"批量构建执行 — {summary_mode}"))
-        print(f"  项目数: {len(projects)} | 并行度: {parallel}")
-        if do_verify:
-            print(f"  最大重试: {max_retries} 次\n")
-        else:
-            print()
-        
-        # 生成任务清单
-        if do_tasklist:
-            task_projects = [{"id": p, "version": "latest"} for p in projects]
-            output = tasklist_output or os.path.join(
-                ARCHIVES_DIR, "_tasklists", f"atomcode-tasks-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
-            )
-            print(f"  📋 AtomCode 子任务清单已生成: {output}\n")
-            generate_atomcode_tasklist(task_projects, output_path=output)
-        
-        project_status = OrderedDict()
-        
-        # 解析版本
-        proj_versions = {}
-        from .registry import _resolve_project_path
-        for p in projects:
-            pp = _resolve_project_path(p)
-            if not os.path.exists(pp):
-                project_status[p] = {"status": "error", "error": "未注册"}
-                continue
-            versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))]
-            ver = sorted(versions)[-1] if versions else "latest"
-            proj_versions[p] = ver
-        
-        # === 使用线程池并行构建 ===
-        with ThreadPoolExecutor(max_workers=min(parallel, len(proj_versions))) as executor:
-            futures = {}
-            for p, ver in proj_versions.items():
-                if do_verify:
-                    # 质量门禁模式: build → verify → retry 循环
-                    future = executor.submit(
-                        _verify_and_retry, p, ver, max_retries, project_status
-                    )
-                else:
-                    # 仅构建模式
-                    future = executor.submit(_build_single, p, ver, project_status)
-                futures[future] = p
-            
-            for future in as_completed(futures):
-                p = futures[future]
-                try:
-                    future.result()
-                except Exception as e:
-                    # P1-1: 不再静默吞, 记录到 status + 日志 (内部已捕获的不会到这, 到这的是线程级异常)
-                    if p not in project_status or project_status[p].get("status") not in ("failed", "error"):
-                        project_status[p] = {"status": "failed", "error": f"线程异常: {e}"}
-                    log_json("build_crash", {"project": p, "error": str(e)})
-                
-                _print_progress(project_status)
-        
-        # === 最终汇总 ===
-        total = len(project_status)
-        verified = sum(1 for s in project_status.values() if s.get("status") == "verified")
-        success = sum(1 for s in project_status.values() if s.get("status") in ("success", "verified"))
-        rejected = sum(1 for s in project_status.values() if s.get("status") == "rejected")
-        failed = sum(1 for s in project_status.values() if s.get("status") in ("failed", "rejected"))
-        
-        print(f"\n\n{'='*60}")
-        print(f"  批量构建完成")
-        if do_verify:
-            print(f"  {success}/{total} 通过 | {verified} 已验证 | {rejected} 打回")
-        print(f"{'='*60}")
-        
-        for pid, status in project_status.items():
-            icon_map = {
-                "verified": "✅", "success": "🟢", "failed": "❌",
-                "rejected": "🔴", "error": "❌",
-            }
-            icon = icon_map.get(status.get("status"), "⬚")
-            detail = (
-                status.get("error") or 
-                status.get("failed_at") or 
-                f"retries={status.get('retries', 0)}" if status.get("status") == "rejected" else
-                f"{status.get('steps_completed', '?')}步"
-            )
-            print(f"  {icon} {pid}: {status.get('status')} ({detail})")
-            
-            if status.get("status") == "rejected":
-                gates = status.get("last_failed_gates", [])
-                if gates:
-                    print(f"     未通过门禁: {', '.join(gates)}")
-            
-            resume = status.get("resume_cmd", "")
-            if resume:
-                print(f"     ⤷ {resume}")
-        
-        if generate_report:
-            report_path = _generate_batch_report(project_status)
-            print(f"\n  📊 批量报告: {report_path}")
-    
-    elif cmd == "status":
-        print(format_step("批量构建状态 (Phase 3)"))
-        for p in projects:
-            from .registry import _resolve_project_path
-            pp = _resolve_project_path(p)
-            if os.path.exists(pp):
-                versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))]
-                for ver in sorted(versions):
-                    mf = os.path.join(pp, ver, "manifest.yaml")
-                    if os.path.exists(mf):
-                        data = load_yaml(mf)
-                        status = data.get("build_status", "unknown")
-                        gates = data.get("quality_gates", {})
-                        icon = {"success": "✅", "partial": "🟡", "failed": "❌"}.get(status, "⬚")
-                        gate_str = " | ".join(
-                            f"{g}:{'✅' if s == 'pass' else '❌'}"
-                            for g, s in sorted(gates.items())
-                        ) if gates else "G0-G5 pending"
-                        print(f"  {icon} {p} v{ver} — {status}")
-                        print(f"     质量: {gate_str}")
+    # ─── 策略分发 (Strategy 模式 P1-a) ─────────────────────────
+    strategy = _DISPATCH_STRATEGIES.get(cmd)
+    if strategy is None:
+        print(f"未知子命令: {cmd} (可用: {', '.join(sorted(_DISPATCH_STRATEGIES.keys()))})")
+        sys.exit(1)
+    strategy(ctx)
+
+# ================================================================
+#  Strategy 策略族 (P1-a 设计模式拆分)
+#  各策略接收共享 ctx dict, 仅负责本子命令的业务逻辑。
+#  cmd_dispatch_v2 退化为参数解析 + 策略分发, 与 driver.py 的
+#  Template Method + Registry 范式一致。
+# ================================================================
+
+def _run_plan(ctx):
+    """plan 策略: 打印批量构建计划 + 阶段分组 + 可选 tasklist"""
+    projects = ctx["projects"]
+    parallel = ctx["parallel"]
+    do_verify = ctx["do_verify"]
+    max_retries = ctx["max_retries"]
+    do_tasklist = ctx["do_tasklist"]
+    tasklist_output = ctx["tasklist_output"]
+
+    print(format_step("批量构建计划 (Phase 3)"))
+    sorted_projects = sorted(projects)
+    print(f"\n  项目数: {len(sorted_projects)}")
+    print(f"  并行度: {parallel}")
+    print(f"  贪量检查: {'✅ 自动' if do_verify else '⬚ 手动'}")
+    print(f"  最大重试: {max_retries if do_verify else 'N/A'}")
+
+    phases = {}
+    for i, p in enumerate(sorted_projects):
+        phase = i // parallel
+        phases.setdefault(phase, []).append(p)
+
+    print(f"  阶段数: {len(phases)}\n")
+    for phase, projs in phases.items():
+        print(f"  Phase {phase}:")
+        for p in projs:
+            if do_verify:
+                print(f"    → cjc-run.py build {p} && cjc-run.py verify-build {p}")
             else:
-                print(f"  ❓ {p} — 未注册")
-    
-    elif cmd == "tasklist":
-        task_projects = [{"id": p, "version": "latest"} for p in projects]
+                print(f"    → cjc-run.py build {p}")
+    print(f"\n  估计: 每阶段约 10-30 分钟")
+
+    if do_tasklist:
+        task_projects = [{"id": p, "version": "latest"} for p in sorted_projects]
         output = tasklist_output or os.path.join(
             ARCHIVES_DIR, "_tasklists", f"atomcode-tasks-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
         )
-        content = generate_atomcode_tasklist(task_projects, output_path=output)
-        print(format_step("AtomCode 子任务清单已生成"))
-        print(f"  输出: {output}")
-        print(f"  子任务数: {len(projects)}")
-        print(f"\n  使用方法:")
-        print(f"  1. 在 AtomCode 中打开: {output}")
-        print(f"  2. 主 Agent 读取清单, 为每个子任务 spawn sub-agent")
-        print(f"  3. 每个 sub-agent 复制任务卡片, 加载 build_in_cangjie SKILL.md")
-        print(f"  4. sub-agent 完成编译后回报主 Agent")
-        print(f"  5. 主 Agent 运行质量门禁检查, 不通过打回重做")
+        generate_atomcode_tasklist(task_projects, output_path=output)
+        print(f"\n  📋 AtomCode 子任务清单: {output}")
+
+
+def _run_run(ctx):
+    """run 策略: ThreadPoolExecutor 并行构建 + 可选质量门禁 + 可选远程分发"""
+    projects = ctx["projects"]
+    parallel = ctx["parallel"]
+    do_verify = ctx["do_verify"]
+    max_retries = ctx["max_retries"]
+    generate_report = ctx["generate_report"]
+    remote_hosts = ctx["remote_hosts"]
+
+    # C2 远程分发模式
+    if remote_hosts:
+        project_status = _exec_remote_dispatch(projects, parallel, remote_hosts)
+        total = len(project_status)
+        success = sum(1 for s in project_status.values() if s.get("status") == "success")
+        failed = sum(1 for s in project_status.values() if s.get("status") == "failed")
+        print(f"\n\n{'='*60}")
+        print(f"  分布式构建完成")
+        print(f"  ✅ {success}/{total} 成功 | ❌ {failed} 失败")
+        print(f"{'='*60}")
+        for pid, s in project_status.items():
+            icon = "✅" if s.get("status") == "success" else "❌"
+            err = s.get("error", "")[:80]
+            print(f"  {icon} {pid} → {s.get('host', '?')} ({s.get('status')})")
+            if err:
+                print(f"     {err}")
+        if generate_report:
+            report_path = _generate_batch_report(project_status)
+            print(f"\n  📊 批量报告: {report_path}")
+        return
+
+    summary_mode = "质量门禁自动检查" if do_verify else "仅构建"
+    print(format_step(f"批量构建执行 — {summary_mode}"))
+    print(f"  项目数: {len(projects)} | 并行度: {parallel}")
+    print(f"  最大重试: {max_retries} 次\n" if do_verify else "")
+
+    if ctx["do_tasklist"]:
+        task_projects = [{"id": p, "version": "latest"} for p in projects]
+        output = ctx["tasklist_output"] or os.path.join(
+            ARCHIVES_DIR, "_tasklists", f"atomcode-tasks-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+        )
+        print(f"  📋 AtomCode 子任务清单已生成: {output}\n")
+        generate_atomcode_tasklist(task_projects, output_path=output)
+
+    project_status = OrderedDict()
+    proj_versions = {}
+    from .registry import _resolve_project_path
+    for p in projects:
+        pp = _resolve_project_path(p)
+        if not os.path.exists(pp):
+            project_status[p] = {"status": "error", "error": "未注册"}
+            continue
+        versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))]
+        ver = sorted(versions)[-1] if versions else "latest"
+        proj_versions[p] = ver
+
+    with ThreadPoolExecutor(max_workers=min(parallel, len(proj_versions))) as executor:
+        futures = {}
+        for p, ver in proj_versions.items():
+            if do_verify:
+                future = executor.submit(_verify_and_retry, p, ver, max_retries, project_status)
+            else:
+                future = executor.submit(_build_single, p, ver, project_status)
+            futures[future] = p
+        for future in as_completed(futures):
+            p = futures[future]
+            try:
+                future.result()
+            except Exception as e:
+                # P1-1: 不再静默吞, 记录到 status + 日志 (内部已捕获的不会到这, 到这的是线程级异常)
+                if p not in project_status or project_status[p].get("status") not in ("failed", "error"):
+                    project_status[p] = {"status": "failed", "error": f"线程异常: {e}"}
+                log_json("build_crash", {"project": p, "error": str(e)})
+            _print_progress(project_status)
+
+    total = len(project_status)
+    verified = sum(1 for s in project_status.values() if s.get("status") == "verified")
+    success = sum(1 for s in project_status.values() if s.get("status") in ("success", "verified"))
+    rejected = sum(1 for s in project_status.values() if s.get("status") == "rejected")
+    failed = sum(1 for s in project_status.values() if s.get("status") in ("failed", "rejected"))
+
+    print(f"\n\n{'='*60}")
+    print(f"  批量构建完成")
+    if do_verify:
+        print(f"  {success}/{total} 通过 | {verified} 已验证 | {rejected} 打回")
+    print(f"{'='*60}")
+
+    icon_map = {"verified": "✅", "success": "🟢", "failed": "❌", "rejected": "🔴", "error": "❌"}
+    for pid, status in project_status.items():
+        icon = icon_map.get(status.get("status"), "⬚")
+        detail = (
+            status.get("error") or status.get("failed_at") or
+            (f"retries={status.get('retries', 0)}" if status.get("status") == "rejected"
+             else f"{status.get('steps_completed', '?')}步")
+        )
+        print(f"  {icon} {pid}: {status.get('status')} ({detail})")
+        if status.get("status") == "rejected":
+            gates = status.get("last_failed_gates", [])
+            if gates:
+                print(f"     未通过门禁: {', '.join(gates)}")
+        resume = status.get("resume_cmd", "")
+        if resume:
+            print(f"     ⤷ {resume}")
+
+    if generate_report:
+        report_path = _generate_batch_report(project_status)
+        print(f"\n  📊 批量报告: {report_path}")
+
+
+def _run_status(ctx):
+    """status 策略: 查询各项目各版本的构建状态 + 门禁"""
+    projects = ctx["projects"]
+    from .registry import _resolve_project_path
+
+    print(format_step("批量构建状态 (Phase 3)"))
+    for p in projects:
+        pp = _resolve_project_path(p)
+        if os.path.exists(pp):
+            versions = [d for d in os.listdir(pp) if os.path.isdir(os.path.join(pp, d))]
+            for ver in sorted(versions):
+                mf = os.path.join(pp, ver, "manifest.yaml")
+                if os.path.exists(mf):
+                    data = load_yaml(mf)
+                    status = data.get("build_status", "unknown")
+                    gates = data.get("quality_gates", {})
+                    icon = {"success": "✅", "partial": "🟡", "failed": "❌"}.get(status, "⬚")
+                    gate_str = " | ".join(
+                        f"{g}:{'✅' if s == 'pass' else '❌'}"
+                        for g, s in sorted(gates.items())
+                    ) if gates else "G0-G5 pending"
+                    print(f"  {icon} {p} v{ver} — {status}")
+                    print(f"     质量: {gate_str}")
+        else:
+            print(f"  ❓ {p} — 未注册")
+
+
+def _run_tasklist(ctx):
+    """tasklist 策略: 仅生成 AtomCode 子任务清单 (不触发构建)"""
+    projects = ctx["projects"]
+    task_projects = [{"id": p, "version": "latest"} for p in projects]
+    output = ctx["tasklist_output"] or os.path.join(
+        ARCHIVES_DIR, "_tasklists", f"atomcode-tasks-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
+    )
+    generate_atomcode_tasklist(task_projects, output_path=output)
+    print(format_step("AtomCode 子任务清单已生成"))
+    print(f"  输出: {output}")
+    print(f"  子任务数: {len(projects)}")
+    print(f"\n  使用方法:")
+    print(f"  1. 在 AtomCode 中打开: {output}")
+    print(f"  2. 主 Agent 读取清单, 为每个子任务 spawn sub-agent")
+    print(f"  3. 每个 sub-agent 复制任务卡片, 加载 build_in_cangjie SKILL.md")
+    print(f"  4. sub-agent 完成编译后回报主 Agent")
+    print(f"  5. 主 Agent 运行质量门禁检查, 不通过打回重做")
+
+
+# 策略注册表: 子命令名 → 策略函数 (Strategy 模式核心)
+# 与 driver._STEP_HANDLERS 同范式, 但策略不经装饰器, 由本表显式登记
+_DISPATCH_STRATEGIES = {
+    "plan": _run_plan,
+    "run": _run_run,
+    "status": _run_status,
+    "tasklist": _run_tasklist,
+}
 
 
 # ─── C2 远程构建分发 ──────────────────────────────────────
