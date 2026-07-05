@@ -154,6 +154,44 @@ class TestStepDecoratorConflict:
         driver._STEP_HANDLERS.pop("UT_Step", None)
 
 
+class TestRegisterStepExplicit:
+    """_register_step 显式注册入口 (P2-c Registry 合规性)"""
+
+    def test_explicit_register(self):
+        """_register_step 显式写入注册表"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+        def fn(ctx): pass
+        driver._register_step("UT_Explicit", fn)
+        assert "UT_Explicit" in driver._STEP_HANDLERS
+        assert driver._STEP_HANDLERS["UT_Explicit"] is fn
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+
+    def test_explicit_register_conflict_raises(self):
+        """显式注册冲突 → RuntimeError (与装饰器同守卫)"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+        def fn1(ctx): pass
+        def fn2(ctx): pass
+        driver._register_step("UT_Explicit", fn1)
+        with pytest.raises(RuntimeError, match="已注册"):
+            driver._register_step("UT_Explicit", fn2)
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+
+    def test_decorator_delegates_to_register(self):
+        """@step 装饰器内部转调 _register_step (同一守卫)"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Delegate", None)
+        @driver.step("UT_Delegate")
+        def fn(ctx): pass
+        # 应已通过 _register_step 写入
+        assert "UT_Delegate" in driver._STEP_HANDLERS
+        # 显式重复注册应同守卫抛错
+        with pytest.raises(RuntimeError):
+            driver._register_step("UT_Delegate", fn)
+        driver._STEP_HANDLERS.pop("UT_Delegate", None)
+
+
 class TestExecuteStepFailFast:
     """_execute_step fail-fast 行为 (P0-a Registry 合规性)"""
 

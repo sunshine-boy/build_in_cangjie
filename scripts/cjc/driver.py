@@ -75,14 +75,29 @@ def step(step_key):
     (D1 设计模式合规性修复: 装饰器副作用式注册无冲突告警是潜在 bug)
     """
     def decorator(fn):
-        if step_key in _STEP_HANDLERS:
-            raise RuntimeError(
-                f"步骤 {step_key} 已注册为 {_STEP_HANDLERS[step_key].__name__}, "
-                f"无法覆盖为 {fn.__name__}"
-            )
-        _STEP_HANDLERS[step_key] = fn
+        _register_step(step_key, fn)
         return fn
     return decorator
+
+
+def _register_step(step_key, handler_fn):
+    """显式注册步骤处理器 (P2-c Registry 显式入口)
+
+    step() 装饰器的副作用式注册靠 import 触发, 时序耦合隐性。本函数提供
+    显式入口供测试/插件注入, 降低时序耦合 — 装饰器内部转调本函数。
+
+    Args:
+        step_key: 步骤键 (如 "Step4" 或测试用 "Test:Foo")
+        handler_fn: 处理器函数 signature(ctx) -> None
+    Raises:
+        RuntimeError: 同 key 重复注册 (防静默覆盖, 与装饰器同守卫)
+    """
+    if step_key in _STEP_HANDLERS:
+        raise RuntimeError(
+            f"步骤 {step_key} 已注册为 {_STEP_HANDLERS[step_key].__name__}, "
+            f"无法覆盖为 {handler_fn.__name__}"
+        )
+    _STEP_HANDLERS[step_key] = handler_fn
 
 
 def _execute_step(step_key, ctx):
