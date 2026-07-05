@@ -15,7 +15,8 @@ from datetime import datetime
 from collections import Counter, defaultdict
 
 from .config import PROJECT_ROOT, ARCHIVES_DIR, GRAPH_DIR, DOC_DIR, BUILD_CONTEXT_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml
 
 
 _OUTPUT_PATH = os.path.join(ARCHIVES_DIR, "dashboard.html")
@@ -67,9 +68,6 @@ def _load_kg_health_metrics():
     try:
         from .kg_health import compute_metrics
         return compute_metrics(lookups_window=50)
-    except ImportError as e:
-        log_json("dashboard_warn", {"action": "load_kg_health", "error": f"模块导入失败: {e}"})
-        return None
     except Exception as e:  # kg_health 内部计算异常不可控, 保留 broad 但加日志
         log_json("dashboard_warn", {"action": "load_kg_health", "error": str(e)})
         return None
@@ -80,9 +78,6 @@ def _load_agent_topology():
     try:
         from .agent_runner import _agent_task_summary
         return _agent_task_summary()
-    except ImportError as e:
-        log_json("dashboard_warn", {"action": "load_agent_topology", "error": f"模块导入失败: {e}"})
-        return None
     except Exception as e:  # agent_runner 内部异常不可控, 保留 broad 但加日志
         log_json("dashboard_warn", {"action": "load_agent_topology", "error": str(e)})
         return None

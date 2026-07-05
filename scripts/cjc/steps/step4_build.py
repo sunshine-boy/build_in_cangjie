@@ -5,7 +5,8 @@ import sys
 
 from ..driver import step
 from ..config import CJPM_CMD
-from ..utils import print_status, print_handoff, run_cmd, log_json
+from ..utils import print_status, print_handoff, log_json
+from ..cmd import run_cmd
 
 
 @step("Step4")
@@ -24,8 +25,6 @@ def _step4_build(ctx):
     try:
         from ..skills_manager import inject_skills_to_project
         inject_skills_to_project(project_id, version, step_name="Step4")
-    except ImportError:
-        pass  # skills_manager 模块不存在，可选功能跳过
     except Exception as e:
         print_status(f"skills_manager 注入失败 (不影响构建): {e}", "WARN")
 

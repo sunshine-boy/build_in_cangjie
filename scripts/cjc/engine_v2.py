@@ -18,7 +18,8 @@ import math
 from collections import Counter
 
 from .config import GRAPH_DIR, DOC_DIR
-from .utils import print_status, format_step, load_yaml, log_json
+from .utils import print_status, format_step, log_json
+from .io_helpers import load_yaml
 
 # 知识图谱索引加载已抽离至 kg_index.py (P3-6)
 from .kg_index import load_index as _load_index
@@ -386,11 +387,9 @@ def _rag_fallback(error_msg, top_k=3):
             })
         
         return fallback_matches
-    except ImportError:
-        return []
     except Exception as e:
-        from .utils import print_status
-        print_status(f"RAG 查询失败: {e}", "WARN")
+        log_json("engine_v2_warn", {"action": "rag_fallback", "error": str(e)})
+        return []
         return []
 
 
@@ -411,7 +410,9 @@ def match_error_v2(error_msg, platform=None, enable_rag=True):
     try:
         from .vector_recall import vector_recall
         vector_results = vector_recall(error_msg, top_k=30)
-    except Exception:
+    except Exception as e:
+        # numpy 矩阵运算内部异常不可控, 保留 broad 但加日志
+        log_json("engine_v2_warn", {"action": "vector_recall", "error": str(e)})
         vector_results = []
 
     matches = _coarse_filter_v2(error_msg, index, vector_recall_ids=vector_results)

@@ -13,7 +13,8 @@ import json
 from datetime import datetime
 
 from .config import ARCHIVES_DIR, GRAPH_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_text
 
 
 def generate_subagent_context(project_id, version, task_type="build"):
@@ -52,8 +53,6 @@ def generate_subagent_context(project_id, version, task_type="build"):
     try:
         from .skills_manager import resolve_skill_for_task
         resolved_skills = resolve_skill_for_task(project_id, task_type)
-    except ImportError:
-        pass  # skills_manager 模块不存在，可选功能跳过
     except Exception as e:
         print_status(f"skills_manager 执行出错 (不影响 spawn): {e}", "WARN")
 
