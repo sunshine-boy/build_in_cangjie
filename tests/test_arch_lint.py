@@ -83,3 +83,36 @@ class TestLintIntegration:
         violations, total, deps = arch_lint.lint(root, verbose=False)
         assert total > 50, "应扫到 50+ 模块"
         assert len(violations) == 0, f"不应有违规: {violations}"
+
+
+class TestLayerAnnotations:
+    """P3-b: 模块顶部 # arch-layer: LN 就近声明"""
+
+    def test_load_annotations_finds_marked(self):
+        """扫到的就近声明含 event_bus / build_state (L0)"""
+        root = os.path.join(os.path.dirname(__file__), '..')
+        cjc_dir = os.path.join(root, 'scripts', 'cjc')
+        steps_dir = os.path.join(cjc_dir, 'steps')
+        anns = arch_lint._load_layer_annotations(cjc_dir, steps_dir)
+        assert "event_bus" in anns, "event_bus 顶部应标注 # arch-layer: L0"
+        assert anns["event_bus"] == 0
+        assert "build_state" in anns
+        assert anns["build_state"] == 0
+
+    def test_annotation_cache_precedence(self):
+        """_layer_for_file 优先就近声明 兜底集中表"""
+        arch_lint._LAYER_ANNOTATIONS["ut_mock"] = 1  # 声明 L1
+        try:
+            assert arch_lint._layer_for_file("ut_mock", False) == 1
+        finally:
+            arch_lint._LAYER_ANNOTATIONS.pop("ut_mock", None)
+
+    def test_annotation_fallback_to_central(self):
+        """无就近声明 → 兜底 _layer 集中表 (config 应 L0)"""
+        arch_lint._LAYER_ANNOTATIONS.clear()
+        assert arch_lint._layer_for_file("config", False) == 0
+        # 恢复项目实际就近声明供后续测试
+        root = os.path.join(os.path.dirname(__file__), '..')
+        cjc_dir = os.path.join(root, 'scripts', 'cjc')
+        steps_dir = os.path.join(cjc_dir, 'steps')
+        arch_lint._LAYER_ANNOTATIONS.update(arch_lint._load_layer_annotations(cjc_dir, steps_dir))

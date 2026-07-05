@@ -70,6 +70,65 @@ def _layer(mod_name, is_steps):
     return 2  # 默认业务层
 
 
+# P3-b: 模块顶部 # arch-layer: LN 注释就近声明缓存
+# {mod_name: declared_layer_int} — lint 主流程加载时填充, _layer_for_file 优先读
+_LAYER_ANNOTATIONS = {}
+
+
+def _load_layer_annotations(cjc_dir, steps_dir):
+    """扫各模块顶部 # arch-layer: LN 注释, 构建 {mod: layer} 就近声明表 (P3-b)
+
+    注释格式 (大小写不敏感, 必须在文件前 20 行内出现):
+        # arch-layer: L0      (工具层)
+        # arch-layer: L1      (数据层)
+        # arch-layer: L2      (业务层)
+        # arch-layer: L3      (编排层)
+
+    Returns:
+        dict: {mod_name: layer_int (0-3)}
+    """
+    annotations = {}
+
+    def _scan(filepath, mod_name):
+        try:
+            with open(filepath, encoding="utf-8") as f:
+                for _ in range(20):  # 仅扫前 20 行
+                    line = f.readline()
+                    if not line:
+                        break
+                    stripped = line.strip().lower()
+                    if stripped.startswith("# arch-layer:"):
+                        token = stripped.split(":", 1)[1].strip().rstrip("*/").strip()
+                        if token.startswith("l") and token[1:].isdigit():
+                            annotations[mod_name] = int(token[1:])
+                            return
+        except (OSError, ValueError):
+            pass
+
+    for fn in sorted(os.listdir(cjc_dir)):
+        if fn.endswith(".py") and fn != "__init__.py":
+            _scan(os.path.join(cjc_dir, fn), fn[:-3])
+    if os.path.isdir(steps_dir):
+        for fn in sorted(os.listdir(steps_dir)):
+            if fn.endswith(".py") and fn != "__init__.py":
+                _scan(os.path.join(steps_dir, fn), "steps/" + fn[:-3])
+    return annotations
+
+
+def _layer_for_file(mod_name, is_steps):
+    """返回模块所属层 (P3-b: 优先就近 arch-layer 注释, 兜底 _layer 集中表)
+
+    Args:
+        mod_name: 模块名 (含 "steps/" 前缀若是编排层)
+        is_steps: 是否 steps 子包
+    Returns:
+        layer int (0-3)
+    """
+    if mod_name in _LAYER_ANNOTATIONS:
+        return _LAYER_ANNOTATIONS[mod_name]
+    return _layer(mod_name.split("/")[-1], is_steps)
+
+
 def _extract_deps(filepath, caller_is_steps):
     """用 ast 提取同包相对依赖目标模块名 (不识别注释/字符串)
 
@@ -196,6 +255,10 @@ def lint(project_root=".", verbose=True):
     deps_count = 0
     deps_map = defaultdict(set)
 
+    # P3-b: 加载就近 arch-layer 注释 (优先于集中 L0/L1 表)
+    _LAYER_ANNOTATIONS.update(_load_layer_annotations(cjc_dir, steps_dir))
+    annotation_count = len(_LAYER_ANNOTATIONS)
+
     # P1-b: 构建 utils re-export 表, 用于改判 from .utils import X 的真实目标
     reexport_map = _build_reexport_map(cjc_dir)
     reexported_count = 0  # 改判计数 (verbose 用)
@@ -241,11 +304,11 @@ def lint(project_root=".", verbose=True):
     # 检查逆向依赖
     for caller, targets in deps_map.items():
         is_steps = caller.startswith("steps/")
-        lc = _layer(caller.split("/")[-1], is_steps)
+        lc = _layer_for_file(caller, is_steps)
         for t in sorted(targets):
             if t == caller.split("/")[-1]:
                 continue
-            lt = _layer(t, t.startswith("steps/"))
+            lt = _layer_for_file(t, t.startswith("steps/"))
             if lt == 0:
                 continue  # L0 公共底座, 允许全向
             if lc < lt:
@@ -254,11 +317,12 @@ def lint(project_root=".", verbose=True):
     # 硬检查: kg_index 必须仅依赖 config (叶节点)
     if deps_map.get("kg_index") and deps_map["kg_index"] - {"config"}:
         for bad in sorted(deps_map["kg_index"] - {"config"}):
-            violations.append(("kg_index", 1, bad, _layer(bad, False)))
+            violations.append(("kg_index", 1, bad, _layer_for_file(bad, False)))
 
     if verbose:
         print(f"📊 arch-lint: {total_mods} 模块, {deps_count} 依赖, {len(violations)} 违规")
         print(f"  P1-b re-export 改判: {reexported_count} 处 from .utils import → 真实模块")
+        print(f"  P3-b arch-layer 注释: {annotation_count} 处就近声明")
         if not violations:
             print("✅ 层级依赖干净: L0→L1→L2→L3 单向, kg_index 叶节点保持")
     return violations, total_mods, deps_count
