@@ -5,7 +5,7 @@ build-backend = "setuptools.backends._legacy:_Backend"
 [project]
 name = "build_in_cangjie"
 version = "12.1.0"
-description = "仓颉语言 AI 智能化编译与移植框架 — 10步构建管线 + 273条知识图谱 + G0-G5质量门禁 + 多平台编译适配"
+description = "仓颉语言 AI 智能化编译与移植框架 — 11步构建管线 + 273条知识图谱 + G0-G5质量门禁 + 多平台编译适配"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }

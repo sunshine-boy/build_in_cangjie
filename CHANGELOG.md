@@ -1,5 +1,31 @@
 # CHANGELOG
 
+> 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
+
+## v12.1.0 (2026-07-05) — 文档漂移根治 + 持续治理
+
+### 文档同步 (P2)
+- **P2-3 (跨四轮遗留)**: skill.yaml + SUMMARY.md categories 六数字改为实际值 (compile 174→76 / link 15→57 / platform 21→61 / dependency 16→29 / runtime 28→31)
+- **P2-4 (跨三轮遗留)**: skill.yaml + pyproject.toml description "10步构建管线" → "11步构建管线"
+- **P2-7**: README 4 处测试数 "512 用例 / 29 文件" → "539 用例 / 32 文件" + badge
+- **P2-8**: SUMMARY.md 全量重生成（版本 v1.0→v12.1.0 / 模块 21→67 / 门禁 G0-G4→G0-G5 / 步骤 10→11 / categories / 项目 7→8 含 httpclient4cj）
+- **P2-9**: ci/cangjie/build_and_test.sh G0 注释 "460 用例门禁" → "539 用例门禁"
+- **P2-10**: 统一 semver 版本号，本条目对应 pyproject.toml v12.1.0
+
+### 持续治理 (延续 v12.1)
+- broad except 治理三批：5 处高危静默吞掉 + 35 处 IO/JSON 边界 + 8 处 YAML/subprocess 边界 (净治理 28 处，105→77)
+- P1 并发写入竞态修复：JSONL 追加用 Lock + os.write 原子化
+- P1-1 远程分发路径命令注入面闭合 (dispatch_v2._build_remote 白名单 + shlex.quote)
+- 新增移植范式模板 templates/porting/ (C/C++/Rust/Go/Java → Cangjie)
+- 归档数据漂移修正：markdown4cj 重建 + httpclient4cj 新建
+
+### 变更
+- 测试从 461 → **539 个** (+78, 0 regression)
+- 测试文件从 27 → **32 个**
+- pytest 全量用时 ~12s (539 passed)
+
+---
+
 ## v12.1 (2026-07-04) — 安全审计 + 单测补齐 (P2/P3)
 
 ### 架构规划
