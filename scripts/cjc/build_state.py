@@ -10,6 +10,10 @@ P1-c 设计模式修复: build_status 此前散落 4+ 模块用字符串直写�
 本模块引入显式 BuildState 枚举 + transition() 守卫, 所有写 build_status
 的位置改经 transition() — 消除"非法状态转移"这一类隐性 bug。
 
+P4-3 可配置化: 合法转移表外移到 scripts/build_transitions.json, 新增状态
+(如 cancelled/deprecated) 仅改配置无需改源码。本模块启动时加载配置;
+解析失败/缺省时兜底为 _DEFAULT_TRANSITIONS 硬编码表 (保零破坏 + 离线可跑)。
+
 合法转移表 (基于 config.BUILD_STATUS 6 状态):
 
   registered → building             (cmd_build 启动)
@@ -42,7 +46,11 @@ class BuildState(str, Enum):
 
 # 合法转移表: {from_state: set(to_states)}
 # 任何不在表内的转移 → transition() raise ValueError, 防隐性 bug
-ALLOWED_TRANSITIONS = {
+#
+# P4-3 可配置化: 转移表外移到 scripts/build_transitions.json, 新增状态
+# (如 cancelled/deprecated) 仅改配置无需改源码。本模块启动时加载配置;
+# 解析失败/缺省时兜底为下方硬编码表 (保零破坏 + 离线可跑)。
+_DEFAULT_TRANSITIONS = {
     BuildState.REGISTERED: {BuildState.BUILDING},
     BuildState.BUILDING: {BuildState.SUCCESS, BuildState.FAILED, BuildState.PARTIAL},
     BuildState.FAILED: {BuildState.BUILDING, BuildState.REGISTERED},  # resume 或 rollback
@@ -51,6 +59,50 @@ ALLOWED_TRANSITIONS = {
     BuildState.BUILT: {BuildState.SUCCESS, BuildState.PARTIAL, BuildState.REGISTERED},
     # terminal 状态不存在 — REGISTERED 是回滚兜底, 任何状态都可回到它
 }
+
+
+def _load_transitions_from_config():
+    """从 scripts/build_transitions.json 加载转移表 (P4-3)
+
+    配置文件格式: {"build_transitions": {from_state_str: [to_state_strs]}}
+
+    Returns:
+        dict: {BuildState: set(BuildState)} 或 None (文件缺失/解析失败/格式非法)
+    """
+    import os
+    import json
+    config_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "build_transitions.json",
+    )
+    if not os.path.exists(config_path):
+        return None
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        return None
+    raw = data.get("build_transitions")
+    if not isinstance(raw, dict):
+        return None
+    transitions = {}
+    valid_states = {s.value for s in BuildState}
+    for from_str, to_list in raw.items():
+        if from_str not in valid_states:
+            return None  # 格式非法 → 兜底硬编码
+        from_s = BuildState(from_str)
+        to_set = set()
+        for to_str in to_list:
+            if to_str not in valid_states:
+                return None
+            to_set.add(BuildState(to_str))
+        transitions[from_s] = to_set
+    return transitions
+
+
+# 启动时加载配置, 失败兜底硬编码表
+_LOADED = _load_transitions_from_config()
+ALLOWED_TRANSITIONS = _LOADED if _LOADED is not None else _DEFAULT_TRANSITIONS
 
 
 def _coerce_state(value):

@@ -1,0 +1,15 @@
+{
+  "_comment": "BuildState 合法转移表配置 — 与 cjc/build_state.py 同步, 由 transition() 守卫",
+  "_doc": "新增构建状态 (如 cancelled/deprecated) 时, 仅改本配置无需改源码; build_state.py 启动时加载, 解析失败兜底为硬编码表",
+  "_rule": "from_state 与 to_state 值必须与 BuildState 枚举字符串一致 (registered/building/success/partial/built/failed); 不在表内的转移 → transition() raise ValueError",
+  "_updated": "2026-07-06",
+
+  "build_transitions": {
+    "registered": ["building"],
+    "building":   ["success", "failed", "partial"],
+    "failed":     ["building", "registered"],
+    "success":    ["built", "registered"],
+    "partial":    ["built", "success", "registered"],
+    "built":      ["success", "partial", "registered"]
+  }
+}

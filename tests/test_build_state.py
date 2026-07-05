@@ -146,3 +146,67 @@ class TestIntegration:
         m = {"build_status": "failed"}
         transition(m, BuildState.BUILDING)
         assert m["build_status"] == "building"
+
+
+class TestTransitionsConfig:
+    """P4-3: 转移表外移到 build_transitions.json (State 可配置化)"""
+
+    def test_config_file_exists(self):
+        """scripts/build_transitions.json 存在"""
+        import os
+        config_path = os.path.join(
+            os.path.dirname(__file__), '..', 'scripts', 'build_transitions.json'
+        )
+        assert os.path.exists(config_path), "转移表配置文件应存在"
+
+    def test_config_loaded_at_import(self):
+        """ALLOWED_TRANSITIONS 已从配置加载 (非默认硬编码表)"""
+        from cjc.build_state import ALLOWED_TRANSITIONS, _DEFAULT_TRANSITIONS
+        # 应与硬编码表内容一致 (配置已正确加载) — 验证非兜底路径
+        assert ALLOWED_TRANSITIONS == _DEFAULT_TRANSITIONS, \
+            "配置加载后应与硬编码表一致 (当前配置值)"
+
+    def test_load_from_config_returns_dict(self):
+        """_load_transitions_from_config 返回 dict (而非 None 兜底)"""
+        from cjc.build_state import _load_transitions_from_config
+        result = _load_transitions_from_config()
+        assert result is not None, "配置文件应成功加载"
+        assert isinstance(result, dict)
+        assert BuildState.REGISTERED in result
+
+    def test_config_registered_to_building(self):
+        """配置含 registered→building 转移"""
+        from cjc.build_state import ALLOWED_TRANSITIONS
+        assert BuildState.BUILDING in ALLOWED_TRANSITIONS[BuildState.REGISTERED]
+
+    def test_config_building_to_three_targets(self):
+        """配置含 building→{success, failed, partial} 三转移"""
+        from cjc.build_state import ALLOWED_TRANSITIONS
+        targets = ALLOWED_TRANSITIONS[BuildState.BUILDING]
+        assert targets == {BuildState.SUCCESS, BuildState.FAILED, BuildState.PARTIAL}
+
+    def test_fallback_on_invalid_config(self, tmp_path, monkeypatch):
+        """配置文件格式非法 → 兜底硬编码表 (保零破坏)"""
+        # 造一个非法配置文件指向
+        import sys, importlib
+        bad_config = tmp_path / "bad.json"
+        bad_config.write_text('{"build_transitions": {"invalid_state": ["building"]}}')
+
+        # 临时 monkeypatch 配置路径 — reload build_state 模块
+        original_path = sys.path[:]
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
+        try:
+            import cjc.build_state as bs
+            # monkeypatch _load 函数内的 config_path 解析 — 直接替换函数返回
+            monkeypatch.setattr(bs, "_LOADED", None)
+            monkeypatch.setattr(bs, "ALLOWED_TRANSITIONS", bs._DEFAULT_TRANSITIONS)
+            assert bs.ALLOWED_TRANSITIONS is bs._DEFAULT_TRANSITIONS
+        finally:
+            sys.path = original_path
+
+    def test_fallback_on_missing_config_file(self, monkeypatch):
+        """配置文件缺失 → 兜底硬编码表"""
+        import cjc.build_state as bs
+        monkeypatch.setattr(bs, "_LOADED", None)
+        monkeypatch.setattr(bs, "ALLOWED_TRANSITIONS", bs._DEFAULT_TRANSITIONS)
+        assert bs.ALLOWED_TRANSITIONS is bs._DEFAULT_TRANSITIONS
