@@ -27,11 +27,13 @@ jobs:
         run: |
           HEAD="${{ github.head_ref }}"
           echo "PR: $HEAD → main"
-          if [[ "$HEAD" == feat* ]]; then
-            echo "✅ feat 分支, 触发 CI"
+          # 白名单: 代码类分支触发 CI; 文档/chore 类分支跳过
+          # P1-5 修复: 原 feat-only 过滤让 fix/hotfix/refactor 绕过 pytest 门禁
+          if [[ "$HEAD" == feat* || "$HEAD" == fix* || "$HEAD" == hotfix* || "$HEAD" == refactor* || "$HEAD" == perf* || "$HEAD" == build* || "$HEAD" == ci* ]]; then
+            echo "✅ 代码分支 ($HEAD), 触发 CI"
             echo "should_run=true" >> $GITHUB_OUTPUT
           else
-            echo "⏭️ 非 feat 分支, 跳过 CI"
+            echo "⏭️ 非代码分支 ($HEAD), 跳过 CI"
             echo "should_run=false" >> $GITHUB_OUTPUT
           fi
 
