@@ -4,10 +4,12 @@ cjc/llm_service.py — 统一 LLM 服务层 (从 auto_fix.py 抽离)
 P2-9: 将 _call_llm 从 auto_fix.py 独立到此模块，
 供 auto_fix、root_cause 等模块统一调用。
 
-配置 (定义在 config.py):
-  CJC_LLM_API_KEY   — LLM API Key
+O3 优化: LLM 配置定义在此模块 (LLM 专属), config.py re-export 保持兼容。
+
+环境变量:
+  CJC_LLM_API_KEY   — LLM API Key (回退 OPENAI_API_KEY)
   CJC_LLM_MODEL     — 模型名 (默认 gpt-4o-mini)
-  CJC_LLM_ENDPOINT  — API 端点
+  CJC_LLM_ENDPOINT  — API 端点 (默认 OpenAI)
   CJC_LLM_INSECURE=1 — 调试用，跳过 HTTPS 检查
 """
 
@@ -17,8 +19,19 @@ import json
 import urllib.request
 import urllib.error
 
-from .config import LLM_API_KEY, LLM_MODEL, LLM_ENDPOINT, LLM_ENABLED, LLM_TIMEOUT, LLM_MAX_TOKENS
 from .utils import print_status
+
+# === LLM 配置 (O3: 从 config.py 迁移至此, LLM 专属模块) ===
+# 优先 CJC_LLM_API_KEY, 回退 OPENAI_API_KEY
+LLM_API_KEY = os.environ.get("CJC_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
+LLM_MODEL = os.environ.get("CJC_LLM_MODEL", "gpt-4o-mini")
+LLM_ENDPOINT = os.environ.get(
+    "CJC_LLM_ENDPOINT",
+    "https://api.openai.com/v1/chat/completions",
+)
+LLM_ENABLED = bool(LLM_API_KEY)
+LLM_TIMEOUT = 60          # 推理超时 (秒)
+LLM_MAX_TOKENS = 1024     # 回复最大 token 数
 
 # 安全：非 HTTPS 端点拒绝开关 (调试用，默认关闭)
 _LLM_INSECURE = os.environ.get("CJC_LLM_INSECURE", "") == "1"
