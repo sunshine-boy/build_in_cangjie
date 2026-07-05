@@ -306,20 +306,27 @@ class MatchStage:
 
     子类实现 __call__(matches, ctx) -> list, 输入候选列表 + 上下文字典,
     输出加工后的列表。ctx 含 error_msg/platform/index/vector_recall_ids 等字段。
+
+    P4-2 协议显式化:
+        matches: Optional[list] — 链首阶段 (如 _CoarseFilterStage) 收 None,
+                 应从 ctx 生成候选并返回 list; 非链首阶段收前一阶段输出 list。
+                 新增 stage 若误接链首会拿到 None, 应显式处理或断言。
+        ctx: dict — 上下文字典, 链全程共享
+        returns: list — 加工后的候选列表 (非 None)
     """
 
     name = "stage"  # 阶段名 (诊断用)
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         raise NotImplementedError
 
 
 class _CoarseFilterStage(MatchStage):
-    """阶段 1: 增强版索引粗筛"""
+    """阶段 1: 增强版索引粗筛 (链首 — 从 ctx 生成候选, 忽略 matches 参数)"""
 
     name = "coarse_filter"
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         # matches 此处为 None — 粗筛是链首, 从 index 生成候选
         return _coarse_filter_v2(
             ctx["error_msg"], ctx["index"],
@@ -332,7 +339,7 @@ class _FineRankStage(MatchStage):
 
     name = "fine_rank"
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         return _fine_rank_v2(matches, ctx["error_msg"])
 
 
@@ -341,7 +348,7 @@ class _GenerateSolutionsStage(MatchStage):
 
     name = "generate_solutions"
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         return _generate_solutions_v2(matches)
 
 
@@ -350,7 +357,7 @@ class _PrincipleFilterStage(MatchStage):
 
     name = "principle_filter"
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         return _principle_filter_v2(matches, ctx.get("platform"))
 
 
@@ -359,7 +366,7 @@ class _OutputStage(MatchStage):
 
     name = "output"
 
-    def __call__(self, matches, ctx):
+    def __call__(self, matches: "list | None", ctx: dict) -> list:
         return _output_v2(matches)
 
 
