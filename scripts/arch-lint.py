@@ -8,7 +8,7 @@ arch-lint — 架构层级依赖检查
 
 四层归属定义见 scripts/arch-layers.json。规则:
 
-  L0 工具层  (config/utils/io_helpers/http/cmd/security/llm_service)
+  L0 工具层  (config/utils/io_helpers/http/cmd/security/llm_service/event_bus)
       公共底座, 允许全向被依赖; 内部仅依赖 config
   L1 数据层  (kg_index/knowledge/registry/cache/...)
       仅依赖 L0; 不可依赖 L2/L3
@@ -25,13 +25,19 @@ arch-lint — 架构层级依赖检查
 特殊豁免: kg_index 必须是叶节点 (仅依赖 config), 任何反向导入 engine_v2
 都将重新引入循环依赖, 单独硬检查。
 
+P1-b re-export 改判: utils.py 中转 io_helpers/http/cmd/security 的符号,
+  `from .utils import save_text` 字面目标是 utils (L0→L0 合规), 但语义上
+  save_text 定义在 io_helpers。arch-lint 解析 utils re-export 表, 把这类
+  import 改判为真实定义模块, 让 PROJECT_REVIEW N2 项 (下游 import 迁移收敛)
+  可被门禁监督。
+
 用法:
   python scripts/arch-lint.py           # 检查全项目
   python scripts/arch-lint.py --quiet   # 仅输出违规, 不输出总览
 
 CI 接入: .github/workflows/ci.yml 的 lint job 已加调用。
 
-设计依据: PROJECT_REVIEW.md P2-1 (2026-07-05 架构评审)
+设计依据: PROJECT_REVIEW.md P2-1 (2026-07-05 架构评审) + P1-b (re-export 改判)
 """
 import argparse
 import ast
@@ -95,6 +101,87 @@ def _extract_deps(filepath, caller_is_steps):
     return targets
 
 
+def _extract_deps_with_symbols(filepath):
+    """ast 提取依赖 + 符号级信息 (P1-b re-export 改判用)
+
+    Returns:
+        dict: {target_module_name: [imported_symbol_names]}
+              from .X import Y, Z → {"X": ["Y", "Z"]}
+              from . import Y (Y 是模块名) → {"Y": ["*"]}  (无符号信息)
+    """
+    try:
+        tree = ast.parse(open(filepath, encoding="utf-8").read())
+    except (SyntaxError, OSError):
+        return {}
+
+    deps = defaultdict(list)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        if node.level == 0:
+            continue  # 非相对导入不属同包
+        if not node.module:
+            # from . import Y → Y 是同级模块名, 无符号级
+            for alias in node.names:
+                if alias.name != "*":
+                    deps[alias.name].append("*")
+            continue
+        target = node.module.split(".")[-1]
+        for alias in node.names:
+            deps[target].append(alias.name)
+    return dict(deps)
+
+
+def _build_reexport_map(cjc_dir):
+    """构建 utils re-export 表 (P1-b)
+
+    扫 utils.py 的 `from .X import Y, Z` 语句, 构建 {symbol: real_module} 映射。
+    用于把 `from .utils import Y` 改判为真实定义模块 X — 让 arch-lint 能监督
+    PROJECT_REVIEW N2 项 (下游 import 直指新模块的迁移收敛)。
+
+    Returns:
+        dict: {symbol_name: real_defining_module_name}
+              如 {"save_text": "io_helpers", "run_cmd": "cmd", ...}
+    """
+    utils_path = os.path.join(cjc_dir, "utils.py")
+    if not os.path.exists(utils_path):
+        return {}
+    deps = _extract_deps_with_symbols(utils_path)
+    reexport = {}
+    for source_mod, symbols in deps.items():
+        if source_mod == "utils":  # 自导入 skip
+            continue
+        for sym in symbols:
+            if sym == "*":
+                continue
+            reexport[sym] = source_mod
+    return reexport
+
+
+def _resolve_target(target, symbols, reexport_map):
+    """改判 import 目标模块 (P1-b)
+
+    若 caller 通过 `from .utils import save_text` 引入, 而 save_text 实际定义在
+    io_helpers (utils re-export 中转), 则目标改判为 io_helpers — 让层级检查
+    反映真实依赖而非过渡期伪装。
+
+    Args:
+        target: 原始目标模块名 (如 "utils")
+        symbols: 该 target 引入的符号列表 (如 ["save_text", "load_yaml"])
+        reexport_map: {symbol: real_module} 表
+    Returns:
+        (real_target: str, was_reexported: bool)
+    """
+    if not symbols or target != "utils":
+        return target, False
+    # 全部符号都走 re-export → 改判为真实模块 (取首个, 多源 re-export 极罕见)
+    real_targets = {reexport_map.get(s) for s in symbols if s != "*"}
+    real_targets.discard(None)
+    if len(real_targets) == 1:
+        return real_targets.pop(), True
+    return target, False
+
+
 def lint(project_root=".", verbose=True):
     """检查全部 cjc 模块的层级依赖
 
@@ -109,15 +196,29 @@ def lint(project_root=".", verbose=True):
     deps_count = 0
     deps_map = defaultdict(set)
 
+    # P1-b: 构建 utils re-export 表, 用于改判 from .utils import X 的真实目标
+    reexport_map = _build_reexport_map(cjc_dir)
+    reexported_count = 0  # 改判计数 (verbose 用)
+
     # 主模块
     for fn in sorted(os.listdir(cjc_dir)):
         if not fn.endswith(".py") or fn == "__init__.py":
             continue
         caller = fn[:-3]
         total_mods += 1
-        targets = _extract_deps(os.path.join(cjc_dir, fn), caller_is_steps=False)
-        deps_map[caller] = targets
-        deps_count += len(targets)
+        filepath = os.path.join(cjc_dir, fn)
+        # 用带符号版提取, 做 re-export 改判
+        deps_with_sym = _extract_deps_with_symbols(filepath)
+        resolved_targets = set()
+        for t, symbols in deps_with_sym.items():
+            real_t, was_re = _resolve_target(t, symbols, reexport_map)
+            if was_re:
+                reexported_count += 1
+            resolved_targets.add(real_t)
+        # from . import Y (Y 是模块名) 的兜底 — _extract_deps_with_symbols 已含,
+        # 但其 symbols=["*"], _resolve_target 不改判, 直接保留
+        deps_map[caller] = resolved_targets
+        deps_count += len(resolved_targets)
 
     # steps 子包
     if os.path.isdir(steps_dir):
@@ -126,9 +227,16 @@ def lint(project_root=".", verbose=True):
                 continue
             caller = fn[:-3]
             total_mods += 1
-            targets = _extract_deps(os.path.join(steps_dir, fn), caller_is_steps=True)
-            deps_map["steps/" + caller] = targets
-            deps_count += len(targets)
+            filepath = os.path.join(steps_dir, fn)
+            deps_with_sym = _extract_deps_with_symbols(filepath)
+            resolved_targets = set()
+            for t, symbols in deps_with_sym.items():
+                real_t, was_re = _resolve_target(t, symbols, reexport_map)
+                if was_re:
+                    reexported_count += 1
+                resolved_targets.add(real_t)
+            deps_map["steps/" + caller] = resolved_targets
+            deps_count += len(resolved_targets)
 
     # 检查逆向依赖
     for caller, targets in deps_map.items():
@@ -150,6 +258,7 @@ def lint(project_root=".", verbose=True):
 
     if verbose:
         print(f"📊 arch-lint: {total_mods} 模块, {deps_count} 依赖, {len(violations)} 违规")
+        print(f"  P1-b re-export 改判: {reexported_count} 处 from .utils import → 真实模块")
         if not violations:
             print("✅ 层级依赖干净: L0→L1→L2→L3 单向, kg_index 叶节点保持")
     return violations, total_mods, deps_count
