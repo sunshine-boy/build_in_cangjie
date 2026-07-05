@@ -104,6 +104,12 @@ jobs:
           done
           echo "✅ All Python files pass syntax check"
 
+      - name: Architecture layer lint (P2-1)
+        run: |
+          python scripts/arch-lint.py
+        # 检查层级依赖: 禁止下层模块依赖上层 (L0→L1→L2→L3 单向)
+        # 防止架构腐化; 详见 scripts/arch-lint.py 与 PROJECT_REVIEW.md P2-1
+
       - name: Check test files syntax
         run: |
           find tests -name '*.py' | while read f; do
