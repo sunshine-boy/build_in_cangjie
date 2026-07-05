@@ -292,7 +292,7 @@ class TestParallelExecution:
 
     def test_parallel_group_all_success(self):
         """并行组: 全部成功"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:Par1", "Test:Par2", "Test:Par3"]:
@@ -311,7 +311,7 @@ class TestParallelExecution:
             ctx["_par3"] = True
 
         ctx = {"_par1": False, "_par2": False, "_par3": False}
-        results = _run_parallel_group(["Test:Par1", "Test:Par2", "Test:Par3"], ctx)
+        results = _run_parallel_group(["Test:Par1", "Test:Par2", "Test:Par3"], ctx, _execute_step)
 
         assert ctx["_par1"] is True
         assert ctx["_par2"] is True
@@ -323,7 +323,7 @@ class TestParallelExecution:
 
     def test_parallel_group_error_isolation(self):
         """并行组: 某步骤失败不影响其他步骤"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"]:
@@ -343,7 +343,7 @@ class TestParallelExecution:
 
         ctx = {}
         results = _run_parallel_group(
-            ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"], ctx
+            ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"], ctx, _execute_step
         )
 
         assert ctx.get("_ok") is True
@@ -355,7 +355,7 @@ class TestParallelExecution:
 
     def test_parallel_single_step(self):
         """并行组: 单步骤正常完成"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         _STEP_HANDLERS.pop("Test:Single", None)
@@ -365,7 +365,7 @@ class TestParallelExecution:
             ctx["_done"] = True
 
         ctx = {}
-        results = _run_parallel_group(["Test:Single"], ctx)
+        results = _run_parallel_group(["Test:Single"], ctx, _execute_step)
         assert ctx["_done"] is True
         assert len(results) == 1
 
