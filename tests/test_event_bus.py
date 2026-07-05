@@ -106,3 +106,54 @@ class TestDriverEventPublish:
         })
         assert captured["project_id"] == "ut/proj"
         assert captured["status"] == "success"
+
+
+class TestPublishExceptionIsolation:
+    """P4-1: publish 内订阅者异常隔离 + 落地"""
+
+    def setup_method(self):
+        from cjc.event_bus import bus
+        bus.clear()
+
+    def test_handler_exception_not_propagate(self):
+        """订阅者异常不冒泡到发布者"""
+        from cjc.event_bus import bus
+        def bad_handler(p):
+            raise ValueError("simulated subscriber crash")
+        bus.subscribe("step_end", bad_handler)
+        # publish 应不抛异常
+        bus.publish("step_end", {"step": "X"})
+        # 后续订阅者仍被调用 (隔离生效)
+        called = []
+        bus.subscribe("step_end", lambda p: called.append(True))
+        bus.publish("step_end", {"step": "Y"})
+        assert called == [True]
+
+    def test_other_handlers_called_after_crash(self):
+        """崩溃订阅者不影响后续订阅者"""
+        from cjc.event_bus import bus
+        order = []
+        bus.subscribe("step_start", lambda p: order.append("A"))
+        def _boom(p):
+            raise RuntimeError("boom")
+        bus.subscribe("step_start", _boom)
+        bus.subscribe("step_start", lambda p: order.append("C"))
+        bus.publish("step_start")
+        assert order == ["A", "C"], f"后续订阅者应被调用: {order}"
+
+    def test_exception_logged_to_stderr(self, capsys):
+        """订阅者异常落地 stderr (零依赖兜底)"""
+        from cjc.event_bus import bus
+        def boom(p): raise IOError("boom")
+        bus.subscribe("build_start", boom)
+        bus.publish("build_start", {})
+        captured = capsys.readouterr()
+        assert "event_bus" in captured.err or "boom" in captured.err
+
+    def test_real_handler_receives_payload(self):
+        """正常订阅者仍收到 payload (回归)"""
+        from cjc.event_bus import bus
+        got = []
+        bus.subscribe("step_end", lambda p: got.append(p["step"]))
+        bus.publish("step_end", {"step": "Step4"})
+        assert got == ["Step4"]

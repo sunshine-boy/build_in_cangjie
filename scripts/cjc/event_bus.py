@@ -8,8 +8,8 @@ P0-b 设计模式修复: 观测层 (dashboard/live_server) 当前靠轮询 build
 step_end / step_error / build_end 时发布事件, 观测模块订阅即可实时响应。
 
 设计取舍:
-  - 同步阻塞 publish: 订阅者异常会冒泡到发布者。构建管线发布点都在 try 外或
-    已有兜底, 订阅者应自包裹 try/except 避免影响构建主流程。
+  - 同步阻塞 publish (P4-1 改): 订阅者异常在内部隔离 + 落地, 不冒泡到发布者。
+    无需订阅者自包裹 try/except — 新增订阅者零风险。
   - 无第三方依赖, 单进程内有效。跨进程观测仍需文件落盘 (log_json 已承担)。
   - 线程安全: subscribe/publish 都在 GIL 下操作 list, 复制后迭代避免并发修改。
 
@@ -56,8 +56,10 @@ class EventBus:
     def publish(self, event_type, payload=None):
         """同步发布事件
 
-        阻塞调用所有订阅者。订阅者异常会冒泡到发布者;
-        观测层订阅者应自行 try/except 避免影响构建主流程。
+        P4-1 Observer 健壮性: 订阅者异常在内部隔离 + 落地, 不冒泡到发布者。
+        此前靠订阅者自包裹 try/except 防护, 新增订阅者若忘加会影响构建主流程;
+        现改为 publish 内 per-handler try/except, 异常落地 stderr + log_json,
+        发布者零风险。
 
         Args:
             event_type: 事件类型字符串
@@ -66,7 +68,11 @@ class EventBus:
         with self._lock:
             handlers = list(self._handlers.get(event_type, []))
         for h in handlers:
-            h(payload or {})
+            try:
+                h(payload or {})
+            except Exception as e:
+                # 隔离冒泡: 落地 + stderr, 不影响其他订阅者与发布者主流程
+                _log_dispatch_error(event_type, h, e)
 
     def clear(self):
         """清空所有订阅 (测试用)"""
@@ -77,6 +83,27 @@ class EventBus:
         """返回指定事件类型的订阅者数 (测试/诊断用)"""
         with self._lock:
             return len(self._handlers.get(event_type, []))
+
+
+def _log_dispatch_error(event_type, handler, exc):
+    """落地订阅者异常 (P4-1)
+
+    零依赖策略: L0 叶节点不应依赖 L2 utils.log_json (会破分层纯净),
+    故用标准库 sys.stderr 落地 + 可选 log_json 委托 (运行时 lazy import,
+    仅当 utils 已加载时委派, 否降级 stderr)。env CJC_JSON_LOG=1 时 log_json
+    会同时写 jsonl 文件。
+    """
+    import sys
+    name = getattr(handler, "__name__", repr(handler))
+    sys.stderr.write(f"[event_bus] 订阅者异常 ({event_type}/{name}): {exc}\n")
+    # 委派结构化日志 (若 utils 已加载; L0→L2 lazy 不破分层, 仅运行时耦)
+    try:
+        from .utils import log_json
+        log_json("event_bus_warn", {
+            "event": event_type, "handler": name, "error": str(exc),
+        })
+    except ImportError:
+        pass  # utils 未加载 (测试环境) — stderr 落地已足够
 
 
 # 进程内单例 — 所有模块共享同一总线
