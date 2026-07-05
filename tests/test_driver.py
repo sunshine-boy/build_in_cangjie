@@ -152,3 +152,24 @@ class TestStepDecoratorConflict:
             @driver.step("UT_Step")
             def fn2(ctx): pass
         driver._STEP_HANDLERS.pop("UT_Step", None)
+
+
+class TestExecuteStepFailFast:
+    """_execute_step fail-fast 行为 (P0-a Registry 合规性)"""
+
+    def test_unknown_step_raises(self):
+        """未知 step_key → LookupError, 不静默 WARN 跳过"""
+        from cjc import driver
+        with pytest.raises(LookupError, match="未知步骤"):
+            driver._execute_step("UT_UnknownStep", {})
+
+    def test_empty_registry_raises(self):
+        """注册表为空 → LookupError, 防静默降级"""
+        from cjc import driver
+        saved = dict(driver._STEP_HANDLERS)
+        try:
+            driver._STEP_HANDLERS.clear()
+            with pytest.raises(LookupError, match="注册表为空"):
+                driver._execute_step("Step1", {})
+        finally:
+            driver._STEP_HANDLERS.update(saved)

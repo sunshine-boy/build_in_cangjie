@@ -84,11 +84,24 @@ def step(step_key):
 
 
 def _execute_step(step_key, ctx):
-    """执行单个构建步骤 (通过注册表分发)"""
+    """执行单个构建步骤 (通过注册表分发)
+
+    Registry 合规性 (P0-a 设计模式修复):
+        handler 缺失时 raise LookupError, 不静默 WARN 跳过。
+        静默降级会让"Registry 未加载 / step_key 笔误"伪成功通过构建,
+        是装饰器注册式 Registry 的隐性 bug — 必须 fail-fast。
+    """
+    if not _STEP_HANDLERS:
+        raise LookupError(
+            "步骤注册表为空 — steps 子包未加载或插件发现未执行。"
+            "请在调度前调用 from . import steps 或 cmd_build 入口触发加载。"
+        )
     handler = _STEP_HANDLERS.get(step_key)
     if handler is None:
-        print_status(f"未知步骤: {step_key}", "WARN")
-        return True
+        raise LookupError(
+            f"未知步骤: {step_key} — 未在 _STEP_HANDLERS 注册。"
+            f"已注册步骤: {sorted(_STEP_HANDLERS.keys())[:10]}..."
+        )
     handler(ctx)
     return True
 
@@ -147,10 +160,23 @@ def cmd_build(args):
     
     # 步骤列表
     step_keys = list(BUILD_STEPS.keys())
-    
+
+    # 显式触发 steps 子包加载 (Registry 合规性 P0-a)
+    #   from . import steps 在模块末尾已执行过, 但若本函数被独立调用
+    #   (例如测试只 import driver 而未 import steps) 注册表会为空,
+    #   下游 _execute_step 会 fail-fast 而非静默降级。
+    from . import steps as _steps_pkg  # noqa: F401 — 触发 @step 装饰器注册
+
     # 自动发现外部插件
     _discover_plugins()
     step_keys = list(BUILD_STEPS.keys())  # 刷新 (可能新增插件步骤)
+
+    # Registry 入口断言: steps 必须已注册 (P0-a 设计模式合规性)
+    if not _STEP_HANDLERS:
+        raise RuntimeError(
+            "步骤注册表为空 — steps 子包加载失败。"
+            "请检查 scripts/cjc/steps/__init__.py 是否可正常 import。"
+        )
     
     start_idx = 0
     if resume_from:
