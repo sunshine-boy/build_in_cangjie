@@ -295,6 +295,84 @@ def _output_v2(matches, top_k=5):
     return results
 
 
+# ================================================================
+#  MatchStage 协议 (P2-a Chain of Responsibility + Strategy)
+#  将五阶段各包为 Stage 对象, match_error_v2 退化为「按序调用 stage list」
+#  消除 _v2 版本号命名债 — 新版本通过替换 stage 实而非新建 match_error_v3
+# ================================================================
+
+class MatchStage:
+    """错误匹配阶段协议 (Chain of Responsibility)
+
+    子类实现 __call__(matches, ctx) -> list, 输入候选列表 + 上下文字典,
+    输出加工后的列表。ctx 含 error_msg/platform/index/vector_recall_ids 等字段。
+    """
+
+    name = "stage"  # 阶段名 (诊断用)
+
+    def __call__(self, matches, ctx):
+        raise NotImplementedError
+
+
+class _CoarseFilterStage(MatchStage):
+    """阶段 1: 增强版索引粗筛"""
+
+    name = "coarse_filter"
+
+    def __call__(self, matches, ctx):
+        # matches 此处为 None — 粗筛是链首, 从 index 生成候选
+        return _coarse_filter_v2(
+            ctx["error_msg"], ctx["index"],
+            vector_recall_ids=ctx.get("vector_recall_ids", []),
+        )
+
+
+class _FineRankStage(MatchStage):
+    """阶段 2: 精排加成"""
+
+    name = "fine_rank"
+
+    def __call__(self, matches, ctx):
+        return _fine_rank_v2(matches, ctx["error_msg"])
+
+
+class _GenerateSolutionsStage(MatchStage):
+    """阶段 3: 方案生成"""
+
+    name = "generate_solutions"
+
+    def __call__(self, matches, ctx):
+        return _generate_solutions_v2(matches)
+
+
+class _PrincipleFilterStage(MatchStage):
+    """阶段 4: 原则过滤"""
+
+    name = "principle_filter"
+
+    def __call__(self, matches, ctx):
+        return _principle_filter_v2(matches, ctx.get("platform"))
+
+
+class _OutputStage(MatchStage):
+    """阶段 5: 置信度输出格式化"""
+
+    name = "output"
+
+    def __call__(self, matches, ctx):
+        return _output_v2(matches)
+
+
+# 默认五阶段链 (按序调用, 替换某环即可升级)
+DEFAULT_MATCH_STAGES = [
+    _CoarseFilterStage(),
+    _FineRankStage(),
+    _GenerateSolutionsStage(),
+    _PrincipleFilterStage(),
+    _OutputStage(),
+]
+
+
 def _rag_fallback(error_msg, top_k=3):
     """阶段 5.5: RAG 兜底 — 当知识图谱匹配不足时查询 CangjieCorpus
 
@@ -334,10 +412,22 @@ def _rag_fallback(error_msg, top_k=3):
         return []
 
 
-def match_error_v2(error_msg, platform=None, enable_rag=True):
-    """完整的 Phase 2 五阶段错误匹配 + RAG 兜底 (A1: 含向量召回)"""
+def match_error_v2(error_msg, platform=None, enable_rag=True, stages=None):
+    """完整的 Phase 2 五阶段错误匹配 + RAG 兜底 (A1: 含向量召回)
+
+    P2-a Chain of Responsibility 重构: 五阶段抽为 MatchStage 协议,
+    本函数退化为「按序调用 stage list」— 消除 _v2 版本号命名债,
+    新版本通过替换 stages 列表实现而非新建 match_error_v3。
+
+    Args:
+        stages: 可选 stage 列表 (默认 DEFAULT_MATCH_STAGES); 测试可传
+                stub stage 替换某环, 或传 [] 跳过所有阶段。
+    """
     if not error_msg:
         return []
+
+    if stages is None:
+        stages = DEFAULT_MATCH_STAGES
 
     index = _load_index()
     if not index:
@@ -353,11 +443,19 @@ def match_error_v2(error_msg, platform=None, enable_rag=True):
         log_json("engine_v2_warn", {"action": "vector_recall", "error": str(e)})
         vector_results = []
 
-    matches = _coarse_filter_v2(error_msg, index, vector_recall_ids=vector_results)
-    matches = _fine_rank_v2(matches, error_msg)
-    matches = _generate_solutions_v2(matches)
-    matches = _principle_filter_v2(matches, platform)
-    results = _output_v2(matches)
+    ctx = {
+        "error_msg": error_msg,
+        "platform": platform,
+        "index": index,
+        "vector_recall_ids": vector_results,
+    }
+
+    # 按序调用 stage 链 — Chain of Responsibility
+    matches = None  # 首阶段 (CoarseFilter) 从 ctx 生成, 不接前级输入
+    for stage in stages:
+        matches = stage(matches, ctx)
+
+    results = matches if matches is not None else []
 
     if enable_rag and results:
         high_conf = sum(1 for r in results if r.get("confidence") == "high")
