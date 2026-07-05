@@ -116,7 +116,11 @@ def _load_build_heatmap_data(days=30):
                 day = ts[:10] if ts else ""
                 if day:
                     day_counts[day] += 1
-            except Exception:
+            except json.JSONDecodeError as e:
+                log_json("dashboard_parse_skip", {"action": "build_activity", "error": str(e), "line": line.strip()[:80]})
+                continue
+            except (OSError, KeyError) as e:
+                log_json("dashboard_parse_skip", {"action": "build_activity", "error": str(e)})
                 continue
 
     # 填充最近 N 天
@@ -167,7 +171,11 @@ def _load_kg_growth_data():
                 ctime = os.path.getctime(fpath)
                 month = datetime.fromtimestamp(ctime).strftime("%Y-%m")
                 month_counts[month] += 1
-            except Exception:
+            except OSError as e:
+                log_json("dashboard_parse_skip", {"action": "kg_growth", "file": fn, "error": str(e)})
+                continue
+            except (ValueError, OverflowError) as e:
+                log_json("dashboard_parse_skip", {"action": "kg_growth", "file": fn, "error": f"时间戳无效: {e}"})
                 continue
 
     if not month_counts:
@@ -293,7 +301,11 @@ def _load_build_gantt_data():
                 r = json.loads(line.strip())
                 if r.get("steps"):
                     last = r
-            except Exception:
+            except json.JSONDecodeError as e:
+                log_json("dashboard_parse_skip", {"action": "build_gantt", "error": str(e), "line": line.strip()[:80]})
+                continue
+            except (OSError, KeyError) as e:
+                log_json("dashboard_parse_skip", {"action": "build_gantt", "error": str(e)})
                 continue
     if not last:
         return None
