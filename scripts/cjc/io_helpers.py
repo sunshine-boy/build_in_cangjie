@@ -18,6 +18,20 @@ from .config import BUILD_CONTEXT_DIR
 _jsonl_lock = threading.Lock()
 
 
+# ─── 文件大小格式化 (N1 下沉: 统一 package_builder/plugin_manager 二副本) ───
+
+def _format_size(size):
+    """格式化文件大小 (B/KB/MB/GB/TB 五级)
+
+    N1 下沉: 取自 package_builder 版 (五级), 替代 plugin_manager 的二级简版。
+    """
+    for unit in ['B', 'KB', 'MB', 'GB']:
+        if size < 1024:
+            return f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"
+
+
 # ─── 文本/JSON/YAML 读写 ───────────────────────────────────────
 
 def load_yaml(path):

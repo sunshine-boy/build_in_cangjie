@@ -70,15 +70,9 @@ def _fix_rpath_macos(filepath):
     except Exception as e:
         log_json("error", {"phase": "package", "action": "install_name_tool", "filepath": filepath, "error": str(e)})
         # install_name_tool 失败不影响打包, 但 rpath 可能不正确, 记录告警
-
-
-def _compute_sha256(filepath):
-    """计算文件 SHA256"""
-    sha = hashlib.sha256()
-    with open(filepath, 'rb') as f:
-        while chunk := f.read(8192):
-            sha.update(chunk)
-    return sha.hexdigest()
+# N1 下沉: _compute_sha256 统一到 security.py, _format_size 统一到 io_helpers.py
+from .security import _compute_sha256
+from .io_helpers import _format_size
 
 
 def _generate_package_name(project_id, version, platform, arch):
@@ -225,14 +219,7 @@ def build_package(project_id, version, ver_path, manifest, src_dir):
     return pkg_info
 
 
-def _format_size(size):
-    """格式化文件大小"""
-    for unit in ['B', 'KB', 'MB', 'GB']:
-        if size < 1024:
-            return f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} TB"
-
+# _format_size 已下沉到 io_helpers.py (顶部 re-import)
 
 # ================================================================
 #  D4 SBOM (CycloneDX) 生成

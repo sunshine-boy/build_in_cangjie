@@ -85,13 +85,8 @@ def _next_patch_number(patches_dir):
     return (max(numbers) + 1) if numbers else 1
 
 
-def _compute_sha256(filepath):
-    """计算文件的 SHA256 哈希"""
-    sha = hashlib.sha256()
-    with open(filepath, "rb") as f:
-        for chunk in iter(lambda: f.read(65536), b""):
-            sha.update(chunk)
-    return sha.hexdigest()
+# N1 下沉: _compute_sha256 统一到 security.py (三副本消除)
+from .security import _compute_sha256
 
 
 def backup_source(src_dir, project_path, version):

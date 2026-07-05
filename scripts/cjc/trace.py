@@ -102,13 +102,8 @@ def _scan_archives():
     return artifacts
 
 
-def _compute_sha256(filepath):
-    """计算文件 SHA256"""
-    sha = hashlib.sha256()
-    with open(filepath, 'rb') as f:
-        while chunk := f.read(8192):
-            sha.update(chunk)
-    return sha.hexdigest()
+# N1 下沉: _compute_sha256 统一到 security.py (三副本消除)
+from .security import _compute_sha256
 
 
 def trace_artifact(query, use_sha256=False):

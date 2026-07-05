@@ -140,10 +140,8 @@ _PLUGIN_SPEC_TEMPLATE = """\
 }}"""
 
 
-def _format_size(size):
-    if size < 1024:
-        return f"{size}B"
-    return f"{size / 1024:.1f}KB"
+# N1 下沉: _format_size 统一到 io_helpers.py (二副本消除, 采用五级版)
+from .io_helpers import _format_size
 
 
 def cmd_plugin(args):

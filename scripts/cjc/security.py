@@ -8,7 +8,20 @@ utils.py re-export 保持向后兼容。
 """
 
 import os
+import hashlib
 import tarfile
+
+
+def _compute_sha256(filepath):
+    """计算文件 SHA256 (N1 下沉: 统一 trace/package_builder/patch_pipeline 三副本)
+
+    用 64KB chunk 缓冲区 (取自 patch_pipeline 版, 较 8KB 版更高效)。
+    """
+    sha = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            sha.update(chunk)
+    return sha.hexdigest()
 
 
 def _safe_extractall(tar, path):
