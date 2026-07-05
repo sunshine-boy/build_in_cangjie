@@ -24,7 +24,9 @@ from datetime import datetime
 from collections import defaultdict
 
 from .config import ARCHIVES_DIR, TEMPLATES_DIR
-from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_text, save_text
+from .cmd import run_cmd
 
 
 # ================================================================
@@ -167,7 +169,8 @@ def _infer_package(root, java_files):
             m = re.search(r'^package\s+([a-zA-Z0-9_.]+)\s*;', content, re.MULTILINE)
             if m:
                 return m.group(1)
-        except Exception:
+        except (UnicodeDecodeError, OSError) as e:
+            log_json("port_warn", {"action": "infer_package", "file": f, "error": str(e)})
             continue
     return ""
 
@@ -179,7 +182,8 @@ def _count_classes(root, java_files):
         try:
             content = open(os.path.join(root, f), 'r', encoding='utf-8').read()
             count += len(re.findall(r'(?:public\s+)?(?:class|interface|enum)\s+\w+', content))
-        except Exception:
+        except (UnicodeDecodeError, OSError) as e:
+            log_json("port_warn", {"action": "count_classes", "file": f, "error": str(e)})
             count += 1
     return max(count, len(java_files))
 
@@ -611,7 +615,8 @@ def _find_latest_analysis(project_id):
                     repo_name = data["repo"].rstrip("/").split("/")[-1].replace(".git", "")
                     if any(r in repo_name for r in repo_names):
                         return data
-            except Exception:
+            except (json.JSONDecodeError, OSError, KeyError) as e:
+                log_json("port_warn", {"action": "find_existing_analysis", "file": fn, "error": str(e)})
                 continue
 
     # 找不到: 尝试用最后一个分析结果

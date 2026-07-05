@@ -14,7 +14,8 @@ import time
 import json
 
 from .config import ARCHIVES_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml
 
 
 def _build_single(project_id, version, results_dict):
@@ -71,6 +72,8 @@ def _build_single(project_id, version, results_dict):
         results_dict[project_id]["completed"] = timestamp()
 
     except Exception as e:
+        # _execute_step 内部已捕获已知异常并 sys.exit, 到此的是真未知异常, 保留 broad 但加日志
+        log_json("error", {"phase": "dispatch_build", "project": project_id, "error": str(e)})
         results_dict[project_id]["status"] = "failed"
         results_dict[project_id]["error"] = str(e)
         results_dict[project_id]["resume_cmd"] = f"cjc-run.py build {project_id} {version}"

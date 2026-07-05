@@ -18,10 +18,8 @@ import re
 import sys
 
 from .config import BUILD_CONTEXT_DIR, GRAPH_DIR, DOC_DIR
-from .utils import (print_status, format_step, timestamp, log_json,
-                    save_json, load_json, save_yaml, load_yaml, save_text)
-
-
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import save_json, load_json, save_yaml, load_yaml, save_text
 # ================================================================
 #  miss 记录存储
 # ================================================================
@@ -444,7 +442,8 @@ def _print_pending_misses():
                 error_preview = _summarize_error(data.get("error_msg", ""), 60)
                 print_status(f"{project} v{version}: {error_preview}", "WARN")
                 count += 1
-            except Exception:
+            except (json.JSONDecodeError, OSError, TypeError) as e:
+                log_json("auto_learn_warn", {"action": "list_miss", "file": os.path.join(root, "miss.json"), "error": str(e)})
                 continue
 
     if count == 0:
@@ -468,7 +467,9 @@ def _print_auto_drafts():
                 data = load_yaml(os.path.join(draft_dir, f))
                 if data.get("auto_learn"):
                     drafts.append((m.group(1), data))
-            except Exception:
+            except Exception as e:
+                # load_yaml 内部 yaml.YAMLError 不可控, 保留 broad 但加日志
+                log_json("auto_learn_warn", {"action": "list_draft", "file": f, "error": str(e)})
                 continue
 
     if not drafts:

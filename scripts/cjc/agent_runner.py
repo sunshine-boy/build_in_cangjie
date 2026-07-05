@@ -22,13 +22,15 @@ v2 新增: 主Agent → 子Agent 委派编译协作框架
 
 import os
 import sys
+import re
 import json
 import uuid
 from datetime import datetime
 from collections import OrderedDict
 
 from .config import ARCHIVES_DIR, GRAPH_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_yaml, save_text, load_text
 
 # ─── P3-3: 从 agent_task 导入任务管理与分区函数 ─────────
 # 保持向后兼容: agent_runner._list_tasks 等仍可导入
@@ -88,6 +90,7 @@ def execute_and_report(project_id, version, task_type="build"):
     except Exception as e:
         build_success = False
         build_error = str(e)
+        log_json("error", {"phase": "agent_build", "project": project_id, "error": str(e)})
 
     # Step 2: 执行质量门禁验证 (含 G5)
     print_status("[2/3] 执行质量门禁...", "STEP")
@@ -131,6 +134,7 @@ def execute_and_report(project_id, version, task_type="build"):
     except Exception as e:
         verify_success = False
         verify_error = str(e)
+        log_json("error", {"phase": "agent_verify", "project": project_id, "error": str(e)})
 
     # Step 3: 生成结构化结果
     print_status("[3/3] 生成结果报告...", "STEP")
@@ -417,15 +421,22 @@ def cmd_agent(args):
 # ─── v1 向后兼容辅助函数 ──────────────────────────────────────
 
 def _gen_dsl(project_id, version):
-    """生成 CangjieMagic DSL (v1 向后兼容)"""
-    safe_name = project_id.replace("/", "_").replace("-", "_")
+    """生成 CangjieMagic DSL (v1 向后兼容)
+
+    安全: project_id/version 来自用户输入, 直接拼到 DSL 字面量, 必须白名单过滤
+    防止引号/反斜杠/换行/DSL 转义符破坏语法或注入指令 (P2-3)
+    """
+    # 白名单: 仅允许字母数字下划线点斜杠短横, 长度上限 64, 其余字符替换为下划线
+    safe_id = re.sub(r'[^a-zA-Z0-9_./\-]', '_', str(project_id))[:64] or "unnamed"
+    safe_ver = re.sub(r'[^a-zA-Z0-9_./\-]', '_', str(version))[:32] or "0.1.0"
+    safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', safe_id)  # 类名仅允许标识符字符
 
     dsl_code = f'''import magic.dsl.*
 import magic.prelude.*
 import magic.tool.*
 
 // ============================================================
-// build_in_cangjie — {project_id} v{version} 构建 Agent
+// build_in_cangjie — {safe_id} v{safe_ver} 构建 Agent
 // 自动生成时间: {timestamp()}
 // 依赖: CangjieMagic 1.0.0+
 // ============================================================
@@ -440,13 +451,13 @@ func cjc_run(args: String): String {{
 /// 注册并初始化项目
 @tool
 func init_project(): String {{
-    return cjc_run("init {project_id} {version}")
+    return cjc_run("init {safe_id} {safe_ver}")
 }}
 
 /// 执行完整 10 步构建 (支持 --resume-from)
 @tool
 func build_project(resume_from: String = ""): String {{
-    let args = "build {project_id} {version}"
+    let args = "build {safe_id} {safe_ver}"
     let cmd = if (resume_from != "") {{ args + " --resume-from=" + resume_from }} else {{ args }}
     return cjc_run(cmd)
 }}
@@ -460,19 +471,19 @@ func match_error(error_msg: String): String {{
 /// 执行预扫描检查
 @tool
 func pre_scan_project(): String {{
-    return cjc_run("pre-scan {project_id}")
+    return cjc_run("pre-scan {safe_id}")
 }}
 
 /// 运行 G0-G5 质量门禁
 @tool
 func verify_project(): String {{
-    return cjc_run("verify-build {project_id} {version}")
+    return cjc_run("verify-build {safe_id} {safe_ver}")
 }}
 
 /// 收尾归档并生成补丁
 @tool
 func finish_project(status: String = "success"): String {{
-    return cjc_run("finish {project_id} {version} " + status)
+    return cjc_run("finish {safe_id} {safe_ver} " + status)
 }}
 
 /// 搜索 CangjieCorpus 官方文档
@@ -484,10 +495,10 @@ func search_docs(query: String): String {{
 /// 自动生成补丁
 @tool
 func generate_patches(): String {{
-    return cjc_run("refresh-patch {project_id} {version} --auto")
+    return cjc_run("refresh-patch {safe_id} {safe_ver} --auto")
 }}
 
-/// {project_id} v{version} 构建 Agent
+/// {safe_id} v{safe_ver} 构建 Agent
 @agent[
     model: "deepseek:deepseek-chat",
     system: "你是 build_in_cangjie 构建 Agent，负责仓颉项目的自动化编译。"

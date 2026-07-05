@@ -14,7 +14,8 @@ from datetime import datetime
 from collections import OrderedDict, Counter
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, save_text, load_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import save_text, load_text
 
 
 # ─── 子Agent 任务状态存储 ─────────────────────────────────────
@@ -40,7 +41,8 @@ def _list_tasks():
             try:
                 data = json.loads(load_text(os.path.join(_TASKS_DIR, fn)))
                 tasks.append(data)
-            except Exception:
+            except (json.JSONDecodeError, OSError) as e:
+                log_json("agent_task_warn", {"action": "list", "file": fn, "error": str(e)})
                 continue
     return tasks
 

@@ -17,6 +17,8 @@ import os
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from .utils import log_json
+
 
 # ================================================================
 #  可并行执行的步骤组 (组内步骤互不依赖)
@@ -75,6 +77,7 @@ def execute_step_safe(step_key, ctx, execute_step_fn=None):
     except SystemExit:
         return False, "退出"
     except Exception as e:
+        log_json("parallel_warn", {"action": "execute_step", "step": step_key, "error": str(e)})
         return False, str(e)
 
 
@@ -111,6 +114,7 @@ def run_parallel_group(step_keys, ctx, execute_step_fn=None):
                 icon = "✅" if ok else "⚠ "
                 print(f"  {icon} {key}: {msg}")
             except Exception as e:
+                log_json("parallel_warn", {"action": "future_result", "step": key, "error": str(e)})
                 results[key] = {"ok": False, "msg": str(e)}
                 print(f"  ❌ {key}: {e}")
 

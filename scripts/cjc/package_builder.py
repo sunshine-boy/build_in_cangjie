@@ -20,7 +20,9 @@ import subprocess
 import tarfile
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, run_cmd, save_yaml, load_yaml, save_text, timestamp, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import save_yaml, load_yaml, save_text
+from .cmd import run_cmd
 
 
 def _detect_platform_arch():
@@ -51,7 +53,8 @@ def _strip_binary(filepath):
         elif sys.platform == "linux":
             subprocess.run(["strip", "--strip-unneeded", filepath], capture_output=True, timeout=30)
         return True
-    except Exception:
+    except (subprocess.SubprocessError, FileNotFoundError, OSError) as e:
+        log_json("package_warn", {"action": "strip_binary", "filepath": filepath, "error": str(e)})
         return False
 
 

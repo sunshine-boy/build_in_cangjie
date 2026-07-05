@@ -33,7 +33,9 @@ import hashlib
 from datetime import datetime
 
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_text, save_text
+from .cmd import run_cmd
 
 
 # === 常量 ===
@@ -341,7 +343,8 @@ def search_corpus(query, max_results=10, sections=None):
             
             try:
                 doc = _load_content(fp)
-            except Exception:
+            except (UnicodeDecodeError, OSError) as e:
+                log_json("corpus_rag_warn", {"action": "search_load", "file": rel_path, "error": str(e)})
                 continue
             
             # 计算匹配度

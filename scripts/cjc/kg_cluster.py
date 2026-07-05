@@ -20,7 +20,8 @@ import yaml
 import numpy as np
 
 from .config import GRAPH_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, log_json, load_yaml
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml
 
 
 # ================================================================
@@ -54,7 +55,8 @@ def _load_index_entries():
     try:
         from .kg_index import load_index as _load_index
         return _load_index()
-    except Exception:
+    except (ImportError, OSError) as e:
+        log_json("kg_cluster_warn", {"action": "load_index_entries", "error": str(e)})
         return []
 
 

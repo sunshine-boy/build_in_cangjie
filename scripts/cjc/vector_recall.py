@@ -369,8 +369,10 @@ def vector_recall(error_msg, top_k=TOP_K_RECALL):
     try:
         idx = get_vector_index()
         return idx.recall(error_msg, top_k=top_k)
-    except Exception:
+    except Exception as e:
         # 向量召回失败不影响主流程, engine_v2 会 fallback 到关键词匹配
+        # numpy 矩阵运算内部异常不可控, 保留 broad 但加日志
+        log_json("vector_recall_warn", {"action": "recall", "error": str(e)})
         return []
 
 
