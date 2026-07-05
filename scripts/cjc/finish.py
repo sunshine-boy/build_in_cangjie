@@ -49,7 +49,8 @@ def run_finish(project_id, version, ver_path, manifest):
     
     # Step 2: 更新 manifest 状态
     print_status("[2/6] 更新构建状态...", "STEP")
-    manifest["build_status"] = "success"
+    from .build_state import transition as _transition, BuildState as _BuildState
+    _transition(manifest, _BuildState.SUCCESS)
     manifest["finished_at"] = timestamp()
     
     manifest_path = os.path.join(ver_path, "manifest.yaml")

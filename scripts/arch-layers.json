@@ -5,7 +5,7 @@
   "_updated": "2026-07-05",
 
   "L0_tool": [
-    "config", "utils", "io_helpers", "http", "cmd", "security", "llm_service", "event_bus"
+    "config", "utils", "io_helpers", "http", "cmd", "security", "llm_service", "event_bus", "build_state"
   ],
   "L1_data": [
     "kg_index", "knowledge", "registry", "cache", "incremental_cache",

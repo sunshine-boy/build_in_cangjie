@@ -45,6 +45,7 @@ from .parallel import (run_parallel_group, execute_step_safe,
                        _PARALLEL_GROUPS)
 from .plugin_loader import discover_plugins
 from .event_bus import bus as _event_bus
+from .build_state import transition as _transition, BuildState as _BuildState
 
 
 # ================================================================
@@ -196,7 +197,7 @@ def cmd_build(args):
         print(f"  从 {resume_from} 恢复")
     print(f"{'=' * 60}")
     
-    manifest["build_status"] = "building"
+    _transition(manifest, _BuildState.BUILDING)
     save_yaml(manifest_path, manifest)
     save_build_context(project_id, version, CURRENT_STEP=step_keys[start_idx])
     _event_bus.publish("build_start", {
@@ -247,7 +248,7 @@ def cmd_build(args):
             cache = check_cache(ctx["project_id"], ctx["version"], ctx["src_dir"])
             if cache:
                 print_status(f"缓存命中 (src_hash: {cache['src_hash'][:12]}...)，跳过构建", "INFO")
-                ctx["manifest"]["build_status"] = "success"
+                _transition(ctx["manifest"], _BuildState.SUCCESS)
                 ctx["manifest"]["build_cache"] = {"cached_at": cache["cached_at"]}
                 save_yaml(ctx["manifest_path"], ctx["manifest"])
                 log_json("metric", {"metric": "cache_hit", "step": "Step4"})
@@ -276,7 +277,7 @@ def cmd_build(args):
             raise
         except Exception as e:
             print_handoff(ctx["project_id"], ctx["version"], step_key, str(e))
-            ctx["manifest"]["build_status"] = "failed"
+            _transition(ctx["manifest"], _BuildState.FAILED)
             save_yaml(ctx["manifest_path"], ctx["manifest"])
             save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_ERROR=str(e))
             log_json("error", {"step": step_key, "error": str(e)})

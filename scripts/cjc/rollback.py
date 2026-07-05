@@ -99,8 +99,11 @@ def _do_rollback(snapshot):
     if os.path.exists(mf_path):
         manifest = load_yaml(mf_path)
         old_status = manifest.get("build_status", "?")
-        manifest["build_status"] = "registered"
+        from .build_state import transition as _transition, BuildState as _BuildState
+        # rollback 回 registered 是终态兜底; building 中回滚需 force (会丢上下文)
+        _transition(manifest, _BuildState.REGISTERED, force=True)
         manifest["last_rollback"] = timestamp()
+        # transition 已设 previous_status (首次), 此处保留原 old_status 显式记录供追朔
         manifest["previous_status"] = old_status
         save_yaml(mf_path, manifest)
         print_status(f"构建状态: {old_status} → registered", "OK")
