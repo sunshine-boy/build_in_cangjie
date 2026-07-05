@@ -44,6 +44,7 @@ from .cache import (compute_src_hash, step_incremental_hash,
 from .parallel import (run_parallel_group, execute_step_safe,
                        _PARALLEL_GROUPS)
 from .plugin_loader import discover_plugins
+from .event_bus import bus as _event_bus
 
 
 # ================================================================
@@ -198,6 +199,10 @@ def cmd_build(args):
     manifest["build_status"] = "building"
     save_yaml(manifest_path, manifest)
     save_build_context(project_id, version, CURRENT_STEP=step_keys[start_idx])
+    _event_bus.publish("build_start", {
+        "project_id": project_id, "version": version,
+        "total_steps": len(step_keys), "resume_from": resume_from,
+    })
     
     # === 逐步骤执行 (含并行组和缓存优化) ===
     step_keys = list(BUILD_STEPS.keys())
@@ -220,6 +225,7 @@ def cmd_build(args):
             # 并行执行整组
             print(format_step(f"{parallel_group[0]}→{parallel_group[-1]}: 质量检查并行组"))
             log_json("step_start", {"step": "parallel", "group": parallel_group})
+            _event_bus.publish("step_start", {"step": "parallel", "group": parallel_group, "project_id": ctx["project_id"]})
             group_start = time.time()
             
             results = run_parallel_group(parallel_group, ctx, _execute_step)
@@ -227,6 +233,7 @@ def cmd_build(args):
             
             elapsed = time.time() - group_start
             log_json("step_end", {"step": "parallel", "duration_ms": int(elapsed * 1000), "failed": len(failed)})
+            _event_bus.publish("step_end", {"step": "parallel", "duration_ms": int(elapsed * 1000), "failed": len(failed), "project_id": ctx["project_id"]})
             
             for k in parallel_group:
                 save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=k, LAST_STEP_TIME=timestamp())
@@ -260,6 +267,7 @@ def cmd_build(args):
         
         print(format_step(f"{step_key}: {step_name}"))
         log_json("step_start", {"step": step_key, "name": step_name})
+        _event_bus.publish("step_start", {"step": step_key, "name": step_name, "project_id": ctx["project_id"], "version": ctx["version"]})
         step_start = time.time()
         
         try:
@@ -272,11 +280,13 @@ def cmd_build(args):
             save_yaml(ctx["manifest_path"], ctx["manifest"])
             save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_ERROR=str(e))
             log_json("error", {"step": step_key, "error": str(e)})
+            _event_bus.publish("step_error", {"step": step_key, "error": str(e), "project_id": ctx["project_id"], "version": ctx["version"]})
             sys.exit(1)
         
         elapsed = time.time() - step_start
         ctx["step_durations"][step_key] = elapsed
         log_json("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000)})
+        _event_bus.publish("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000), "project_id": ctx["project_id"], "version": ctx["version"]})
         
         # 保存增量构建标记
         save_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"])
@@ -296,6 +306,11 @@ def cmd_build(args):
     print(f"  ✅ 构建管线完成 ({len(step_keys)} 步, {total_elapsed:.1f}s)")
     print(f"{'═' * 60}")
     log_json("metric", {"metric": "build_total", "value": total_elapsed, "unit": "seconds"})
+    _event_bus.publish("build_end", {
+        "project_id": ctx["project_id"], "version": ctx["version"],
+        "total_steps": len(step_keys), "duration_seconds": total_elapsed,
+        "status": ctx["manifest"].get("build_status", "unknown"),
+    })
     
     # 记录构建耗时数据
     try:

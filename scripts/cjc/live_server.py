@@ -29,6 +29,7 @@ from urllib.parse import urlparse
 
 from .config import PROJECT_ROOT, ARCHIVES_DIR, GRAPH_DIR, DOC_DIR, BUILD_CONTEXT_DIR
 from .utils import timestamp, log_json
+from .event_bus import bus as _event_bus
 
 
 # ================================================================
@@ -281,7 +282,10 @@ class LiveHandler(BaseHTTPRequestHandler):
         self.wfile.write(LIVE_HTML.encode("utf-8"))
 
     def _serve_sse(self):
-        """Server-Sent Events 端点"""
+        """Server-Sent Events 端点
+
+        P0-b Observer 模式: 订阅 EventBus 事件即时推送, 无事件时按 interval 兜底重采。
+        """
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -292,6 +296,16 @@ class LiveHandler(BaseHTTPRequestHandler):
         # 获取 poll_interval (通过server属性)
         interval = getattr(self.server, "poll_interval", 5)
 
+        # 事件信号: EventBus 回调中 set, SSE 循环 wait(timeout) 即时响应
+        event_signal = threading.Event()
+        subscribed_types = ["build_start", "step_start", "step_end", "step_error", "build_end"]
+
+        def _on_event(payload):
+            event_signal.set()
+
+        for t in subscribed_types:
+            _event_bus.subscribe(t, _on_event)
+
         try:
             while True:
                 snapshot = _collect_snapshot()
@@ -299,9 +313,14 @@ class LiveHandler(BaseHTTPRequestHandler):
                 msg = f"data: {data}\n\n"
                 self.wfile.write(msg.encode("utf-8"))
                 self.wfile.flush()
-                time.sleep(interval)
+                # 等待事件到来 (即时响应) 或 interval 兜底超时 (无事件时仍刷新)
+                event_signal.wait(timeout=interval)
+                event_signal.clear()
         except (BrokenPipeError, ConnectionResetError):
             pass  # 客户端断开
+        finally:
+            for t in subscribed_types:
+                _event_bus.unsubscribe(t, _on_event)
 
     def _serve_json_api(self):
         """JSON API 端点"""

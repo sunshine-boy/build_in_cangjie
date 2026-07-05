@@ -17,6 +17,7 @@ from collections import Counter
 
 from .config import ARCHIVES_DIR
 from .utils import print_status
+from .event_bus import bus as _event_bus
 from .dashboard_data import (
     _count_projects, _count_knowledge, _load_metrics,
     _load_kg_health_metrics, _load_agent_topology,
@@ -269,3 +270,17 @@ def cmd_dashboard(args):
         _OUTPUT_PATH = output
 
     generate_dashboard()
+
+
+# P0-b Observer 模式: 订阅 build_end 即时重生仪表盘
+#   构建结束后无需用户手动重跑 cmd_dashboard, 事件驱动刷新。
+#   订阅器自包裹 try/except 避免影响构建主流程。
+def _on_build_end(payload):
+    try:
+        generate_dashboard()
+    except Exception as e:
+        from .utils import log_json
+        log_json("dashboard_warn", {"action": "auto_refresh_on_build_end", "error": str(e)})
+
+
+_event_bus.subscribe("build_end", _on_build_end)

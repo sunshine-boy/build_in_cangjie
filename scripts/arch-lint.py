@@ -43,6 +43,7 @@ from collections import defaultdict
 # ─── 层级归属 (与 arch-layers.json 同步, 内嵌以防配置缺失) ───────────
 L0 = {
     "config", "utils", "io_helpers", "http", "cmd", "security", "llm_service",
+    "event_bus",
 }
 L1 = {
     "kg_index", "knowledge", "registry", "cache", "incremental_cache",
