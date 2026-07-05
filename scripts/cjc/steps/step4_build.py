@@ -35,7 +35,7 @@ def _step4_build(ctx):
     else:
         error_msg = result["stderr"] or result["stdout"]
         print_status("编译失败", "ERROR")
-        from ..engine_v2 import match_error_v2
+        from ..engine_core import match_error_v2
         matches = match_error_v2(error_msg, enable_rag=True)
         match_ids = [m["id"] for m in matches if m.get("id")]
         # 记录本次构建失败 (已使用 engine)

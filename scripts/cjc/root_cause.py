@@ -192,7 +192,7 @@ def analyze_failure(project_id, version="latest", error_msg=None, step=None):
     result["kg_matches"] = []
     if error_msg:
         try:
-            from .engine_v2 import match_error_v2
+            from .engine_core import match_error_v2
             matches = match_error_v2(error_msg, enable_rag=True)
             if matches:
                 result["kg_matches"] = [{"id": m["id"], "title": m.get("title", ""),
