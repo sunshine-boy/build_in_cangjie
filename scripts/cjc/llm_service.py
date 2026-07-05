@@ -19,7 +19,8 @@ import json
 import urllib.request
 import urllib.error
 
-from .utils import print_status
+# 不顶层 import .utils (避免 utils → io_helpers → config → llm_service → utils 循环)
+# print_status 仅在错误路径用, 延迟 import
 
 # === LLM 配置 (O3: 从 config.py 迁移至此, LLM 专属模块) ===
 # 优先 CJC_LLM_API_KEY, 回退 OPENAI_API_KEY
@@ -53,6 +54,7 @@ def call_llm(prompt: str, system_prompt: str | None = None) -> str | None:
     # 安全: 非 HTTPS 端点拒绝中间人攻击
     if not LLM_ENDPOINT.lower().startswith("https://"):
         if _LLM_INSECURE:
+            from .utils import print_status
             print_status("⚠️ 使用非 HTTPS 端点，API Key 可能被中间人窃取", "WARN")
         else:
             return "[安全拒绝]: LLM 端点必须使用 HTTPS。设置 CJC_LLM_INSECURE=1 可跳过此检查（不推荐）"
