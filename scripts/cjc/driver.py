@@ -67,8 +67,17 @@ def _discover_plugins():
 
 
 def step(step_key):
-    """装饰器: 将函数注册为管线步骤处理器"""
+    """装饰器: 将函数注册为管线步骤处理器
+
+    冲突检测: 同一 step_key 重复注册时 raise RuntimeError, 防静默覆盖
+    (D1 设计模式合规性修复: 装饰器副作用式注册无冲突告警是潜在 bug)
+    """
     def decorator(fn):
+        if step_key in _STEP_HANDLERS:
+            raise RuntimeError(
+                f"步骤 {step_key} 已注册为 {_STEP_HANDLERS[step_key].__name__}, "
+                f"无法覆盖为 {fn.__name__}"
+            )
         _STEP_HANDLERS[step_key] = fn
         return fn
     return decorator
