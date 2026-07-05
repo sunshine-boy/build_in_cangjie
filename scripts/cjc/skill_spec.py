@@ -20,7 +20,7 @@ import tempfile
 import shutil
 
 from .config import PROJECT_ROOT
-from ._skills_store import (
+from .skills_store import (
     SKILLS_DIR, _get_skills_path, _skills_index_path,
     _build_skills_index, _cmd_skills_use,
 )

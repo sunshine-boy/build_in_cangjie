@@ -27,9 +27,9 @@ from datetime import datetime
 from .config import PROJECT_ROOT
 from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text, load_yaml
 
-# O1 循环依赖消除: 存储底层提取到 _skills_store 叶模块
+# O1 循环依赖消除: 存储底层提取到 skills_store 叶模块 (N5 重命名, 去前导下划线)
 # skill_spec 不再从 skills_manager 导入, skills_manager 也不再延迟 import skill_spec
-from ._skills_store import (
+from .skills_store import (
     SKILLS_DIR, INDEX_FILE, SKILL_MAP, PROJECT_SKILL_MAP,
     _get_skills_path, _skills_index_path, _build_skills_index, _cmd_skills_use,
 )
