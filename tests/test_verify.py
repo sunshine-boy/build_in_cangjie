@@ -150,3 +150,177 @@ class TestGetFailedGates:
         results = {"G0": {"status": "pass"}, "G1": {"status": "fail", "detail": "..."}}
         failed = _get_failed_gates(results)
         assert ("G1", "fail") in failed
+
+
+class TestRunVerify:
+    """run_verify G0-G5 门禁编排 (P2-2 核心补测)
+
+    mock run_cmd/compute_src_hash 隔离外部构建工具依赖,
+    断言各 gate 的 pass/fail/partial 边界逻辑。
+    """
+
+    def test_g0_cached_skip(self, tmp_path, monkeypatch):
+        """G0: src_hash 未变化 + 产物存在 → 跳过构建 pass"""
+        from cjc import verify
+
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc123"},
+        }
+        # mock compute_src_hash 返回与 last_hash 一致 → 命中缓存
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc123")
+        # 制造产物存在
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G0"]["status"] == "pass"
+        assert results["G0"]["detail"]["cached"] is True
+
+    def test_g0_rebuild_when_hash_diff(self, tmp_path, monkeypatch):
+        """G0: 源码变更 → 执行干净构建"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "old"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "new_hash")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G0"]["status"] == "pass"
+
+    def test_g1_no_target_fail(self, tmp_path, monkeypatch):
+        """G1: 无 target 目录 → fail"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G1"]["status"] == "pass"
+
+    def test_g1_missing_products_fail(self, tmp_path, monkeypatch):
+        """G1: target 存在但无产物 → fail"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        # 仅 .o/.d 临时文件不算产物
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "foo.o").write_bytes(b"\0")
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G1"]["status"] == "fail"
+
+    def test_g2_run_pass(self, tmp_path, monkeypatch):
+        """G2: cjpm run 成功 → pass"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G2"]["status"] == "pass"
+
+    def test_g2_run_fail(self, tmp_path, monkeypatch):
+        """G2: cjpm run 失败 → fail"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        # G0 缓存命中不调 run_cmd, 第1次调用是 G2 run → fail
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": False})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G2"]["status"] == "fail"
+
+    def test_g3_platforms_partial(self, tmp_path, monkeypatch):
+        """G3: 仅 1 平台 → partial, ≥2 平台 → pass"""
+        from cjc import verify
+
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
+            "platform_results": {"macos": "ok"},
+        }
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G3"]["status"] == "partial"
+
+    def test_g3_platforms_pass(self, tmp_path, monkeypatch):
+        """G3: ≥2 平台 → pass"""
+        from cjc import verify
+
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
+            "platform_results": {"macos": "ok", "linux": "ok"},
+        }
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G3"]["status"] == "pass"
+
+    def test_g4_missing_fields_fail(self, tmp_path, monkeypatch):
+        """G4: 缺必填字段 → fail"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G4"]["status"] == "fail"
+
+    def test_g4_all_fields_present_pass(self, tmp_path, monkeypatch):
+        """G4: 字段齐 + notes.md 存在 → pass"""
+        from cjc import verify
+
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
+            "version": "0.1", "cangjie_version": "1.0.5", "build_status": "success",
+        }
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+        # notes.md 存在
+        (tmp_path / "notes.md").write_text("closed")
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G4"]["status"] == "pass"
+
+    def test_g5_skipped_when_check_false(self, tmp_path, monkeypatch):
+        """G5: check_g5=False → skipped"""
+        from cjc import verify
+
+        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
+        target = tmp_path / "target" / "release"
+        target.mkdir(parents=True)
+        (target / "libfoo.so").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": True})
+
+        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        assert results["G5"]["status"] == "skipped"

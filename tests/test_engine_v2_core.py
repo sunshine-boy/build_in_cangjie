@@ -289,3 +289,52 @@ class TestMatchErrorV2:
         result = match_error_v2("compile error")
         for r in result:
             assert "id" in r
+
+
+class TestPrincipleFilterV2:
+    """_principle_filter_v2 原则过滤 (P2-2 补测: 平台过滤分支未单测)"""
+
+    def test_empty_matches_returns_empty(self):
+        from cjc.engine_core import _principle_filter_v2
+        assert _principle_filter_v2([]) == []
+
+    def test_keeps_entry_without_principles(self):
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": []}
+        result = _principle_filter_v2([m])
+        assert len(result) == 1
+
+    def test_filters_P999(self):
+        """P999 禁止原则 → 排除"""
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": ["P001", "P999"]}
+        result = _principle_filter_v2([m])
+        assert len(result) == 0
+
+    def test_platform_no_warning_when_in_list(self):
+        """平台在 entry platforms 中 → 无 warning"""
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": [], "platforms": ["macos", "linux"]}
+        result = _principle_filter_v2([m], platform="macos")
+        assert result[0]["platform_warning"] is None
+
+    def test_platform_warning_when_not_in_list(self):
+        """平台不在 entry platforms 中 → 加 warning"""
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": [], "platforms": ["macos"]}
+        result = _principle_filter_v2([m], platform="windows")
+        assert "windows" in result[0]["platform_warning"]
+
+    def test_platform_warning_none_when_no_platforms(self):
+        """entry 无 platforms 字段 → 不加 warning (兼容旧条目)"""
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": [], "platforms": []}
+        result = _principle_filter_v2([m], platform="macos")
+        assert result[0]["platform_warning"] is None
+
+    def test_no_platform_arg_no_warning(self):
+        """未传 platform → 不检查平台, 全保留"""
+        from cjc.engine_core import _principle_filter_v2
+        m = {"id": "C001", "principles": [], "platforms": ["linux"]}
+        result = _principle_filter_v2([m])
+        assert result[0]["platform_warning"] is None
