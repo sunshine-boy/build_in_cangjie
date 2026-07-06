@@ -2,6 +2,29 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.1.6 (2026-07-06) — 残留项批次 2: L2 业务层补测 + workflow_checks 源码 bug 修复 (935→984)
+
+### 测试盲区补齐 (缺测 14→8)
+- **agent_topology.py**: +4 用例, 覆盖 _show_agent_topology (空会话/有节点/门禁条形图)
+- **atomcode_runner.py**: +9 用例, 覆盖 get_skill_context (知识图谱+平台+速查表) + system_prompt + install_cmd + cmd_atomcode
+- **workflow_checks.py**: +15 用例, 覆盖 W1-W5 (git_sync/pr_atomicity/ci_simulation/knowledge_integrity/run_all_checks)
+- **skill_spec.py**: +11 用例, 覆盖 _find_skill_dir (直接/索引/未找到) + _cmd_skills_info + _cmd_skills_search
+- **summary.py**: +5 用例, 覆盖 generate_summary (空archives/项目收录/知识图谱分类/写文件/跳dot目录)
+- **ci_generator.py**: +5 用例, 覆盖 cmd_ci_init (--workflow=ci/release/all + --output=)
+- 缺测模块 14→8, 测试 935→984 (+49 零回归)
+
+### 源码 bug 修复 (workflow_checks.py)
+- **check_git_sync 第 34 行 run_cmd 解包 bug**: `rc, _ = run_cmd(...)` 解包 dict 必失败
+  - run_cmd 返回 dict 非元组, ValueError: too many values to unpack
+  - 修复为 `remote_check = run_cmd(...); if not remote_check["success"]:`
+  - 本 bug 自模块创建即存在, 从未触发因实际环境无 git fetch 路径走通, 补测时暴露
+
+### 变更
+- 测试: 935 → **984 个** (+49, 0 regression), 文件 57→63, 缺测模块 14→8
+- pytest 用时 11.36s
+
+---
+
 ## v12.1.5 (2026-07-06) — 残留项批次 1: L2 业务层补测 (883→935)
 
 ### 测试盲区补齐 (缺测 19→14)
