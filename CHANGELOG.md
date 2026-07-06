@@ -2,6 +2,22 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.1.5 (2026-07-06) — 残留项批次 1: L2 业务层补测 (883→935)
+
+### 测试盲区补齐 (缺测 19→14)
+- **runner.py**: +9 用例, 覆盖 cmd_test/cmd_lint/cmd_cov (cjpm/cjfmt/cjlint/cjcov mock)
+- **parallel.py**: +12 用例, 覆盖 _get_parallel_groups (默认/env覆盖/无效回退) + execute_step_safe (成功/SystemExit/Exception) + run_parallel_group (空/多/混合)
+- **dependency.py**: +7 用例, 覆盖 cmd_resolve_deps (无参/--install/无cjpm.toml/依赖满足/未解析/安装成功失败)
+- **plugin_loader.py**: +8 用例, 覆盖 discover_plugins (无目录/空/跳_前缀/跳非.py/注册新步骤/加载失败/多文件)
+- **topology.py**: +16 用例, 覆盖 parse_dependencies (标准/测试/FFI/空) + topology_sort (Kahn算法/循环检测) + print_dep_tree + cmd_topology
+- 缺测模块 19→14 (消除五项 L2 业务层), 测试 883→935 (+52 零回归)
+
+### 变更
+- 测试: 883 → **935 个** (+52, 0 regression), 文件 52→57, 缺测模块 19→14
+- pytest 用时 10.05s
+
+---
+
 ## v12.1.4 (2026-07-06) — P3 L0 环消除 + utils 单一职责 + 核心叶模块补测 (824→883)
 
 ### 架构演进 (P3-2)

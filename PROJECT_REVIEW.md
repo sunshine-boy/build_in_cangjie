@@ -166,7 +166,7 @@
 
 **测试基线稳固**: 539→640 用例（+101），全程零回归。7 个原盲区模块补齐直接测试，含 root_cause/rollback/port 用户可见 CLI。
 
-**残留工程集中**: 19 个缺测模块（http/io_helpers/trace/kg_index/agent_memory 等 L0-L1 核心已于 v12.1.4 补齐）是中长期价值最高的架构投资；utils re-export 已清理（P3-3），下游 71 处 import utils 全是 utils 真实定义的日志核心，无迁移目标。
+**残留工程集中**: 14 个缺测模块（runner/parallel/dependency/plugin_loader/topology 等 L2 业务层已于 v12.1.5 补齐）是中长期价值最高的架构投资；utils re-export 已清理（P3-3），下游 71 处 import utils 全是 utils 真实定义的日志核心，无迁移目标。
 
 **推荐评级**: **A+ (9.1/10)** — 完成 N4 剩余 30 模块测试后可达 A+ (9.5/10)；建立 arch-lint + 观测层事件驱动后可达 S (9.8/10)。
 

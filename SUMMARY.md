@@ -12,7 +12,7 @@
 | 知识图谱条目 | 273 条 |
 | 质量门禁 | G0-G5 |
 | 构建步骤 | 11 步管线 + 6 步收尾 |
-| 测试用例 | 883 个 (52 文件, 10s) |
+| 测试用例 | 935 个 (57 文件, 10s) |
 | SKILL 铁律 | 15 条 (R1-R15) |
 | 支持平台 | 4 个 (macOS/Linux/Windows/HarmonyOS) |
 | 外部依赖 | pyyaml (运行) + pytest (dev) |
@@ -128,4 +128,4 @@
 | s/string-utils-cj | 0.1.0 | ⬜ registered |
 
 ---
-*自动生成 by cjc-run.py summary* · 与 `pyproject.toml` (v12.1.0) + `knowledge/graph/index.tsv` (273) + `pytest tests/` (883) 同步
+*自动生成 by cjc-run.py summary* · 与 `pyproject.toml` (v12.1.0) + `knowledge/graph/index.tsv` (273) + `pytest tests/` (935) 同步
