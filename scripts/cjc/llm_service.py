@@ -18,6 +18,7 @@ import sys
 import json
 import urllib.request
 import urllib.error
+from typing import Optional
 
 # 不顶层 import .utils (避免 utils → io_helpers → config → llm_service → utils 循环)
 # print_status 仅在错误路径用, 延迟 import
@@ -38,7 +39,7 @@ LLM_MAX_TOKENS = 1024     # 回复最大 token 数
 _LLM_INSECURE = os.environ.get("CJC_LLM_INSECURE", "") == "1"
 
 
-def call_llm(prompt: str, system_prompt: str | None = None) -> str | None:
+def call_llm(prompt: str, system_prompt: Optional[str] = None) -> Optional[str]:
     """调用 LLM API (OpenAI 兼容格式)
 
     参数:

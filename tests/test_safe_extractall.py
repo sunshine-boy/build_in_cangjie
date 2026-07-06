@@ -97,6 +97,13 @@ class TestSafeExtractall:
         ])
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as tar:
             # data filter (3.12+ 可用, 3.9-3.11 走手动校验路径) 会拒绝, 或手动校验拒绝
-            with pytest.raises((ValueError, tarfile.LinkOutsideDestinationError,
-                                 tarfile.AbsolutePathError, Exception)):
+            # 3.9-3.11 tarfile 无 LinkOutsideDestinationError/AbsolutePathError (3.12+ 专属),
+            # 用 getattr 兜底拿不到的退化为 Exception (手动校验路径抛 ValueError)
+            _312_errors = tuple(
+                e for e in (
+                    getattr(tarfile, "LinkOutsideDestinationError", None),
+                    getattr(tarfile, "AbsolutePathError", None),
+                ) if e is not None
+            )
+            with pytest.raises((ValueError,) + _312_errors + (Exception,)):
                 _safe_extractall(tar, str(tmp_path))
