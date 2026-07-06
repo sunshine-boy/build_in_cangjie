@@ -78,11 +78,21 @@ class TestLintIntegration:
     """lint 主流程集成 (P1-b 不破坏现有层级检查)"""
 
     def test_lint_no_violations(self):
-        """当前项目层级依赖干净 (回归保护)"""
+        """当前项目层级依赖干净 (回归保护)
+
+        P1-3 后: L0 工具层内部环被新增硬检查检出, 属已声明的残留
+        (见 PROJECT_REVIEW §2.1, llm_service 函数体内延迟 import 触发的延迟环)
+        本用例过滤 L0-cycle 后断言零跨层违规, 不掩盖真实回归
+        """
         root = os.path.join(os.path.dirname(__file__), '..')
         violations, total, deps = arch_lint.lint(root, verbose=False)
         assert total > 50, "应扫到 50+ 模块"
-        assert len(violations) == 0, f"不应有违规: {violations}"
+        # L0-cycle 是已声明残留, 不算回归; 其余违规必须为 0
+        cross_layer = [v for v in violations if v[0] != "L0-cycle"]
+        assert len(cross_layer) == 0, f"不应有跨层违规: {cross_layer}"
+        # L0-cycle 至多 1 处 (config↔llm_service 延迟环, 已声明)
+        l0_cycles = [v for v in violations if v[0] == "L0-cycle"]
+        assert len(l0_cycles) <= 1, f"L0 环应至多 1 处: {l0_cycles}"
 
 
 class TestLayerAnnotations:

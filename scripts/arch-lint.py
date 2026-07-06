@@ -241,6 +241,48 @@ def _resolve_target(target, symbols, reexport_map):
     return target, False
 
 
+def _detect_cycles_in_subgraph(deps_map, node_set):
+    """在 deps_map 的指定节点子集内找所有环 (仅子集内边)
+
+    P1-3: L0 工具层豁免层间互依赖, 但层内若成环则模块级 import 图不再干净 DAG。
+    本函数只看 node_set 内的依赖边 (caller ∈ node_set 且 target ∈ node_set),
+    用 DFS 三色标记找环, 返回 [{环上节点集合}] 去重列表。
+
+    Args:
+        deps_map: {caller: set(targets)} 全依赖图
+        node_set: 待检环的节点集合 (如 L0)
+    Returns:
+        list[tuple]: 排序去重的环上节点元组列表 (每元组是一环的成员)
+    """
+    import sys as _sys
+    _sys.setrecursionlimit(10000)
+    sub = {u: {v for v in deps_map.get(u, ()) if v in node_set}
+           for u in node_set}
+    color = {}  # None=white, 1=gray, 2=black
+    stack = []
+    found = []
+
+    def dfs(u):
+        color[u] = 1
+        stack.append(u)
+        for v in sub.get(u, ()):
+            cv = color.get(v, 0)
+            if cv == 1:  # gray: 回边 → 环
+                i = stack.index(v)
+                found.append(tuple(sorted(stack[i:])))
+            elif cv == 0:
+                dfs(v)
+        stack.pop()
+        color[u] = 2
+
+    for u in node_set:
+        if color.get(u, 0) == 0:
+            dfs(u)
+    # 去重 (同环不同入口可能被多次发现)
+    uniq = sorted(set(found))
+    return uniq
+
+
 def lint(project_root=".", verbose=True):
     """检查全部 cjc 模块的层级依赖
 
@@ -318,6 +360,14 @@ def lint(project_root=".", verbose=True):
     if deps_map.get("kg_index") and deps_map["kg_index"] - {"config"}:
         for bad in sorted(deps_map["kg_index"] - {"config"}):
             violations.append(("kg_index", 1, bad, _layer_for_file(bad, False)))
+
+    # P1-3 硬检查: L0 工具层内部依赖图必须无环
+    # arch-lint 豁免 L0 层间互依赖 (公共底座允许全向被依赖), 但层内若成环,
+    # 模块级 import 图不再干净 DAG — PROJECT_REVIEW §2.1 曾因此声明失真
+    # 仅检 L0 集合内的依赖边, 找环不报层间逆向 (豁免不变)
+    l0_cycles = _detect_cycles_in_subgraph(deps_map, L0)
+    for cyc in l0_cycles:
+        violations.append(("L0-cycle", 0, "<-".join(sorted(cyc)), 0))
 
     if verbose:
         print(f"📊 arch-lint: {total_mods} 模块, {deps_count} 依赖, {len(violations)} 违规")

@@ -166,7 +166,7 @@
 
 **测试基线稳固**: 539→640 用例（+101），全程零回归。7 个原盲区模块补齐直接测试，含 root_cause/rollback/port 用户可见 CLI。
 
-**残留工程集中**: 30 个缺测模块（含 engine_v2/auto_learn/plugin_manager 大文件）是中长期价值最高的架构投资；utils re-export 过渡期稳定后应批量迁移下游 import，使 utils 入度从 52 降至 ~25。
+**残留工程集中**: 27 个缺测模块（auto_learn/plugin_manager 两项大文件已于 v12.1.2 补齐）是中长期价值最高的架构投资；utils re-export 过渡期稳定后应批量迁移下游 import，使 utils 入度从 52 降至 ~25。
 
 **推荐评级**: **A+ (9.1/10)** — 完成 N4 剩余 30 模块测试后可达 A+ (9.5/10)；建立 arch-lint + 观测层事件驱动后可达 S (9.8/10)。
 

@@ -315,7 +315,12 @@ class VectorIndex:
             return []
 
         # 余弦相似度 (矩阵已 L2 归一化, 点积即余弦)
-        scores = (self.matrix @ query_vec.T).ravel()  # (n_entries,)
+        # P1-4 NaN 守卫: char n-gram 矩阵在极端查询下可能触发数值溢出 (RuntimeWarning: overflow/invalid)
+        # 一旦 scores 含 NaN, argpartition/argsort 排序行为异常, NaN 会占据 top-K 挤掉有效结果
+        with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+            scores = (self.matrix @ query_vec.T).ravel()  # (n_entries,)
+        if not np.all(np.isfinite(scores)):
+            scores = np.where(np.isfinite(scores), scores, -1.0)  # NaN/inf 降为 -1, 必落 top-K 外
 
         # top-K
         k = min(top_k, len(scores))

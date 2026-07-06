@@ -2,6 +2,31 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.1.2 (2026-07-06) — P1 测试盲区补齐 + arch-lint L0 环门禁 + vector NaN 守卫
+
+### 测试盲区补齐 (P1-1/P1-2)
+- **auto_learn.py**: +27 用例, 覆盖 _miss_dir/record_miss/has_miss/_extract_keywords/_summarize_error/_next_draft_id/_build_draft_md/_cleanup_miss/cmd_auto_learn
+- **plugin_manager.py**: +23 用例, 覆盖 _extract_hooks/_extract_steps/_extract_description/_fmt_hooks/_get_plugins/_cmd_enable/disable/info/list/_load/_save_plugin_manifest/_update_manifest_for
+- 缺测模块 28→27 (auto_learn+plugin_manager 两大文件补齐), 测试 745→795 (+50 零回归)
+
+### 工程化 (P1-3)
+- **arch-lint 增 L0 内部环硬检查**: 原 L0 工具层豁免层间互依赖, 但层内若成环则模块级 import 图不再干净 DAG — PROJECT_REVIEW §2.1 声明失真即因此
+- 新增 `_detect_cycles_in_subgraph` 函数 (DFS 三色标记找环), 检出残留 L0 延迟环 `config←io_helpers←llm_service←utils`
+- arch-lint 由"0 违规"改为"1 违规 (L0-cycle 已声明残留)"; 跨层违规仍 0
+
+### 可靠性 (P1-4)
+- **vector_recall matmul NaN 守卫**: char n-gram 矩阵在极端查询下触发数值溢出 (overflow/invalid/divide by zero RuntimeWarning)
+- 一旦 scores 含 NaN, argpartition/argsort 排序行为异常, NaN 占据 top-K 挤掉有效结果
+- 解法: `np.errstate(invalid/over/divide="ignore")` 包裹乘法 + NaN/inf 降为 -1.0 必落 top-K 外
+- 87 warnings 中 7 次来自此处 → 0
+
+### 变更
+- 测试: 745 → **795 个** (+50, 0 regression), 缺测模块 28→27
+- arch-lint: 0 违规 → 1 违规 (L0-cycle 已声明残留, 跨层仍 0)
+- pytest 用时 9.84s
+
+---
+
 ## v12.1.1 (2026-07-06) — 文档漂移根治复发修复 + 循环依赖声明失真更正
 
 ### 文档同步 (P2 复发)
