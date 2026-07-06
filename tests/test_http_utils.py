@@ -16,7 +16,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 
-from cjc.utils import http_get, http_put, http_head
+from cjc.http import http_get, http_put, http_head
 
 
 # ============================================================

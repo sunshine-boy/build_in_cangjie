@@ -417,7 +417,7 @@ class TestHandoffRecovery:
 
     def test_save_and_load_context(self):
         """保存→加载 构建上下文"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-handoff-recovery", "1.0.0"
 
@@ -431,7 +431,7 @@ class TestHandoffRecovery:
 
     def test_load_nonexistent_context(self):
         """加载不存在的上下文返回空 dict"""
-        from cjc.utils import load_build_context
+        from cjc.io_helpers import load_build_context
 
         ctx = load_build_context("test-ghost", "99.99.99")
         assert isinstance(ctx, dict)
@@ -439,7 +439,7 @@ class TestHandoffRecovery:
 
     def test_resume_from_context(self):
         """从上下文提取恢复点"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-resume-point", "2.0.0"
 
@@ -460,7 +460,7 @@ class TestHandoffRecovery:
 
     def test_context_override(self):
         """多次保存覆盖旧值"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-override-ctx", "1.0.0"
 
@@ -473,7 +473,7 @@ class TestHandoffRecovery:
 
     def test_context_slash_in_project_id(self):
         """含 / 的 project_id 被正确转义为 -"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "org/test-slash", "3.0.0"
 

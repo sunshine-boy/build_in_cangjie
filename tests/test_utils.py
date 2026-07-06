@@ -1,14 +1,20 @@
-"""tests/test_utils.py — 工具函数测试"""
+"""tests/test_utils.py — 工具函数测试
+
+P3-3: utils re-export 块已删, 本测试 import 直指真实模块
+"""
 import os
 import tempfile
 import json
 import yaml
 from cjc.utils import (
     print_status, format_step, print_handoff, timestamp,
-    run_cmd, load_yaml, save_yaml, load_json, save_json,
-    save_text, load_text, log_json, enable_json_logging,
+    log_json, enable_json_logging,
+)
+from cjc.io_helpers import (
+    load_yaml, save_yaml, load_json, save_json, save_text, load_text,
     save_build_context, load_build_context,
 )
+from cjc.cmd import run_cmd
 
 
 class TestYamlIO:

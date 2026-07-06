@@ -39,6 +39,18 @@ LLM_MAX_TOKENS = 1024     # 回复最大 token 数
 _LLM_INSECURE = os.environ.get("CJC_LLM_INSECURE", "") == "1"
 
 
+def _warn_insecure_endpoint():
+    """P3-2: inline print_status 替代 `from .utils import print_status`
+
+    旧代码函数体内延迟 import utils 触发 llm_service→utils→io_helpers→config→
+    llm_service 延迟环 (arch-lint L0-cycle)。print_status 仅 print 无依赖,
+    inline 此处后 llm_service 不再依赖 utils, L0 延迟环消除。
+    """
+    color = "\033[33m"  # WARN 黄
+    reset = "\033[0m"
+    print(f"  {color}●{reset} ⚠️ 使用非 HTTPS 端点，API Key 可能被中间人窃取")
+
+
 def call_llm(prompt: str, system_prompt: Optional[str] = None) -> Optional[str]:
     """调用 LLM API (OpenAI 兼容格式)
 
@@ -55,8 +67,11 @@ def call_llm(prompt: str, system_prompt: Optional[str] = None) -> Optional[str]:
     # 安全: 非 HTTPS 端点拒绝中间人攻击
     if not LLM_ENDPOINT.lower().startswith("https://"):
         if _LLM_INSECURE:
-            from .utils import print_status
-            print_status("⚠️ 使用非 HTTPS 端点，API Key 可能被中间人窃取", "WARN")
+            # P3-2: inline print_status 断 L0 延迟环边
+            # 旧代码函数体内 `from .utils import print_status` 触发
+            # llm_service→utils→io_helpers→config→llm_service 延迟环
+            # print_status 仅 print 无依赖, inline 后 llm_service 不再依赖 utils
+            _warn_insecure_endpoint()
         else:
             return "[安全拒绝]: LLM 端点必须使用 HTTPS。设置 CJC_LLM_INSECURE=1 可跳过此检查（不推荐）"
 

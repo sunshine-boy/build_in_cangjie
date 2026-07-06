@@ -1,29 +1,21 @@
 """
 cjc/utils.py - 通用工具函数 (含结构化日志)
 
-O2 拆分: IO/HTTP/命令/安全职责已拆到独立模块, 本模块保留日志/输出核心,
-并 re-export 过渡期兼容 (下游模块无需修改 import 路径)。
+O2 拆分: IO/HTTP/命令/安全职责已拆到独立模块, 本模块仅保留日志/输出核心。
+P3-3: re-export 块已删除 (下游无一使用, 直指 io_helpers/http/cmd/security 的 77 处)。
+      过渡期兼容目标达成, utils 单一职责 (日志/输出)。
 
-拆分去向:
+拆分去向 (下游已直指, 不再经 utils 中转):
   - io_helpers.py: load_text/save_text/load_yaml/save_yaml/load_json/save_json/
-                   atomic_append_jsonl/load_build_context/save_build_context/_ctx_file_path
+                   atomic_append_jsonl/load_build_context/save_build_context/_ctx_file_path/_format_size
   - http.py:       http_get/http_put/http_head
   - cmd.py:        run_cmd/check_tool
-  - security.py:   _safe_extractall
+  - security.py:   _safe_extractall/_compute_sha256
 """
 
 import os
 import json
 from datetime import datetime, timezone
-
-# O2 re-export: 保持向后兼容 (下游 import from .utils 仍可用)
-from .io_helpers import (
-    load_yaml, save_yaml, load_json, save_json, load_text, save_text,
-    atomic_append_jsonl, _ctx_file_path, load_build_context, save_build_context,
-)
-from .http import http_get, http_put, http_head
-from .cmd import run_cmd, check_tool
-from .security import _safe_extractall
 
 
 # === 结构化日志配置 ===
@@ -79,6 +71,8 @@ def log_json(event, data=None):
         entry.update(data)
     line = json.dumps(entry, ensure_ascii=False)
     if _JSON_LOG_FILE:
+        # P3-3: 延迟 import 避顶层 re-export 匙位 (arch-lint reexport_map 守 utils 单一职责)
+        from .io_helpers import atomic_append_jsonl
         atomic_append_jsonl(_JSON_LOG_FILE, line)
     else:
         print(f"  [json] {line}")

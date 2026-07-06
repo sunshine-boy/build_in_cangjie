@@ -16,21 +16,40 @@ class TestReexportMap:
     """utils re-export 表构建 (P1-b)"""
 
     def test_reexport_map_built(self):
-        """utils re-export 表非空 — 含 io_helpers/http/cmd/security 符号"""
+        """utils re-export 表构建 (P3-3 后 utils 删纯候补 re-export 块)
+
+        P3-3: utils 删纯候补 re-export 块 (io_helpers/http/cmd/security 的函数)。
+        utils 内部仍可 import 这些模块的符号供自己使用 (如 log_json 用
+        atomic_append_jsonl), arch-lint 的 _build_reexport_map 用 AST 扫所有
+        import 节点含函数体内延迟 import, 故会扫到 utils 真实使用的符号。
+
+        本用例守 utils 不再纯候补中转 io_helpers/http/cmd/security 的函数:
+        save_text/load_yaml/run_cmd/http_get/_safe_extractall 等不应在 map 中。
+        """
         cjc_dir = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cjc')
         remap = arch_lint._build_reexport_map(cjc_dir)
-        assert remap, "re-export 表不应为空"
-        # 关键符号应映射到真实定义模块
-        assert remap.get("save_text") == "io_helpers"
-        assert remap.get("run_cmd") == "cmd"
-        assert remap.get("http_get") == "http"
-        assert remap.get("_safe_extractall") == "security"
+        # P3-3 后不应存在的纯候补符号 (io_helpers/http/cmd/security 的导出函数)
+        pure_reexport = {"save_text", "load_yaml", "save_yaml", "load_json",
+                         "save_json", "load_text", "_ctx_file_path",
+                         "load_build_context", "save_build_context",
+                         "http_get", "http_put", "http_head",
+                         "run_cmd", "check_tool",
+                         "_safe_extractall", "_compute_sha256", "_format_size"}
+        leaked = pure_reexport & set(remap.keys())
+        assert not leaked, f"utils 不应纯候补中转这些符号: {leaked}, 实测 remap: {remap}"
 
     def test_reexport_map_symbols_count(self):
-        """re-export 符号数 >= 10 (io_helpers 10 + http 3 + cmd 2 + security 1)"""
+        """P3-3 后 utils re-export 表仅含 utils 真实使用的符号 (非纯候补)
+
+        atomic_append_jsonl 是 log_json 内部使用, 属合理残留; 数量应远小于
+        O2 拆分期的 16+ 纯候补符号 (io_helpers 10 + http 3 + cmd 2 + security 1)。
+        """
         cjc_dir = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'cjc')
         remap = arch_lint._build_reexport_map(cjc_dir)
-        assert len(remap) >= 10
+        # utils 真实使用的符号集 (log_json 用 atomic_append_jsonl) 应为唯一合理残留
+        assert len(remap) <= 1, f"utils re-export 表应至多含 1 真实使用符号, 实测: {remap}"
+        if remap:
+            assert "atomic_append_jsonl" in remap, f"仅 atomic_append_jsonl 可残留, 实测: {remap}"
 
 
 class TestResolveTarget:

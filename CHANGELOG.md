@@ -2,6 +2,40 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.1.4 (2026-07-06) — P3 L0 环消除 + utils 单一职责 + 核心叶模块补测 (824→883)
+
+### 架构演进 (P3-2)
+- **L0 延迟环消除**: arch-lint 由"1 违规 (L0-cycle)"变为"**0 违规, 层级依赖干净 L0→L1→L2→L3 单向**"
+  - llm_service.py 函数体内 `from .utils import print_status` 触发
+    llm_service→utils→io_helpers→config→llm_service 延迟环
+  - inline `_warn_insecure_endpoint()` 函数 (print_status 仅 print 无依赖, 4 行 inline)
+  - llm_service 不再依赖 utils, L0 延迟环边断开, import 图首次成为干净 DAG (含 L0)
+
+### 工程化 (P3-3)
+- **utils re-export 块清理**: utils.py 删纯候补 re-export 块 (io_helpers/http/cmd/security 的 16 符号)
+  - 实测下游 71 处 `from .utils import` 全是 utils 真实定义的日志核心 (print_status/format_step/timestamp/log_json/print_handoff/enable_json_logging)
+  - 无任何下游 import utils 的 re-export 符号, 过渡期兼容目标达成, utils 单一职责 (日志/输出)
+  - arch-lint reexport_map 守 utils 不再纯候补中转 (atomic_append_jsonl 是 log_json 内部使用, 非候补)
+
+### 测试盲区补齐 (P3-1)
+- **http.py**: +10 用例, 覆盖 http_get/put/head (成功/4xx不重试/5xx重试/网络错误/UA/自定义头)
+- **io_helpers.py**: +19 用例, 覆盖 _format_size (五级) + YAML/JSON/文本读写 + atomic_append_jsonl (线程安全) + 构建上下文 (JSON + 旧文本回退)
+- **trace.py**: +12 用例, 覆盖 _scan_archives + trace_artifact (文件名/SHA256/大小写) + cmd_trace
+- **kg_index.py**: +7 用例, 覆盖 load_index (TSV 解析 + 空/缺失/纯表头/空行/部分列) + 叶节点约束
+- **agent_memory.py**: +11 用例, 覆盖 _detect_project_types + record/recall_memories + memory_stats + inject_memory
+- 缺测模块 24→19 (消除 http/io_helpers/trace/kg_index/agent_memory 五项 L0-L1 核心叶模块), 测试 824→883 (+59 零回归)
+
+### 观测层验收 (P3-4)
+- EventBus 订阅骨架已由前序 commit `2c77534` 完成: dashboard/live_server 订阅, driver 发布 6 类事件
+- summary 是一次性报告非实时, 订阅 EventBus 收益低且引环 (summary→event_bus→…→summary), 不强行改动
+
+### 变更
+- 测试: 824 → **883 个** (+59, 0 regression), 文件 47→52, 缺测模块 24→19
+- arch-lint: 1 违规 (L0-cycle) → **0 违规** (层级依赖干净, 含 L0 内部)
+- pytest 用时 10.01s
+
+---
+
 ## v12.1.3 (2026-07-06) — P2 安全收口 + CI 3.9 门禁 + 核心模块补测 (795→824)
 
 ### 安全收口 (P2-1)

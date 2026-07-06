@@ -208,7 +208,7 @@ class TestKvParsability:
     def test_all_kv_files_parsable(self):
         """所有 .kv 文件都能被 load_yaml 成功解析"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         kv_dir = GRAPH_DIR
         errors = []
@@ -232,7 +232,7 @@ class TestKvParsability:
     def test_kv_id_matches_filename(self):
         """KV文件中的id字段与文件名一致"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         mismatches = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -255,7 +255,7 @@ class TestKvParsability:
     def test_kv_severity_valid(self):
         """KV的severity字段合法"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         errors = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -274,7 +274,7 @@ class TestKvParsability:
     def test_kv_match_keywords_present(self):
         """KV的match_keywords字段非空"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         empty_kw = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -304,7 +304,7 @@ class TestFixmeStats:
     def test_fixme_count_report(self):
         """统计所有MD中的FIXME标记数量 (非阻塞, 仅信息)"""
         from cjc.config import DOC_DIR
-        from cjc.utils import load_text
+        from cjc.io_helpers import load_text
 
         total_fixmes = 0
         files_with_fixmes = []

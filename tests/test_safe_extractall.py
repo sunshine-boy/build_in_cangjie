@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 
-from cjc.utils import _safe_extractall
+from cjc.security import _safe_extractall
 
 
 def _make_tar(members):

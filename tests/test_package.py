@@ -111,6 +111,6 @@ class TestPackageBuilder:
         assert sbom["metadata"]["component"]["sha256"] == result["sha256"]
 
         # manifest 已写回 package 字段
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
         manifestReloaded = load_yaml(os.path.join(str(ver_path), "manifest.yaml"))
         assert manifestReloaded["build_config"]["package"]["name"] == result["name"]
