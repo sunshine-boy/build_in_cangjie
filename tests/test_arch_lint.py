@@ -106,12 +106,17 @@ class TestLintIntegration:
         root = os.path.join(os.path.dirname(__file__), '..')
         violations, total, deps = arch_lint.lint(root, verbose=False)
         assert total > 50, "应扫到 50+ 模块"
-        # L0-cycle 是已声明残留, 不算回归; 其余违规必须为 0
-        cross_layer = [v for v in violations if v[0] != "L0-cycle"]
-        assert len(cross_layer) == 0, f"不应有跨层违规: {cross_layer}"
+        # L0-cycle 是已声明残留, 不算回归; oversized 是拆分阶段1铺路门禁, 不算回归
+        critical = [v for v in violations if v[0] != "L0-cycle"
+                    and not str(v[0]).startswith("oversized:")]
+        assert len(critical) == 0, f"不应有跨层违规: {critical}"
         # L0-cycle 至多 1 处 (config↔llm_service 延迟环, 已声明)
         l0_cycles = [v for v in violations if v[0] == "L0-cycle"]
         assert len(l0_cycles) <= 1, f"L0 环应至多 1 处: {l0_cycles}"
+        # oversized 是拆分阶段1门禁, 当前会检出 port/kg_cluster 等 >400L 文件
+        # (下一会话机械拆分后即合规); 本用例守门禁已就位, 不强制零 oversized
+        oversized = [v for v in violations if str(v[0]).startswith("oversized:")]
+        assert all("L > 400" in v[2] for v in oversized), f"门禁阈值应为 400: {oversized}"
 
 
 class TestLayerAnnotations:

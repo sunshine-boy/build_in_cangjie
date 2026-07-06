@@ -369,6 +369,20 @@ def lint(project_root=".", verbose=True):
     for cyc in l0_cycles:
         violations.append(("L0-cycle", 0, "<-".join(sorted(cyc)), 0))
 
+    # P3-5 硬检查: 单文件行数门禁 (守未来不超 MAX_FILE_LINES)
+    # 大文件 (port 649/kg_cluster 599) 是可维护性负债, 拆分阶段1铺路:
+    # 本轮先安门禁, 超阈报违规; 下一会话机械拆为叶模块后即合规
+    MAX_FILE_LINES = 400  # 目标上限, 与 utils 拆分后 ~100 行对齐
+    cjc_dir = os.path.join(project_root, "scripts", "cjc")
+    for f in os.listdir(cjc_dir):
+        if not f.endswith(".py") or f == "__init__.py":
+            continue
+        fp = os.path.join(cjc_dir, f)
+        n_lines = sum(1 for _ in open(fp, encoding="utf-8"))
+        if n_lines > MAX_FILE_LINES:
+            violations.append((f"oversized:{f[:-3]}", 0,
+                               f"{n_lines}L > {MAX_FILE_LINES}", 0))
+
     if verbose:
         print(f"📊 arch-lint: {total_mods} 模块, {deps_count} 依赖, {len(violations)} 违规")
         print(f"  P1-b re-export 改判: {reexported_count} 处 from .utils import → 真实模块")
