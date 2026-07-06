@@ -316,6 +316,27 @@ def _run_tasklist(ctx):
     print(f"  5. 主 Agent 运行质量门禁检查, 不通过打回重做")
 
 
+# ─── Strategy 共享 ctx 字段表 (P5 schema 显式化) ─────────────────────────────
+# cmd_dispatch_v2 构造的 ctx 是裸 dict, 各 Strategy 自行读字段。此处集中登记
+# 字段契约, 防新增 Strategy 必须读源码才能知有哪些字段可读、typo 静默 KeyError。
+#
+# 字段名            类型            默认值       由哪些 Strategy 读
+# ─────────────────────────────────────────────────────────────────
+# cmd              str             (必填)       全部 (区分子命令分发用)
+# projects         list[str]       []           全部 (要构建的项目 id 列表)
+# parallel         int             2            plan/run (并行度, 阶段分组/线程池大小)
+# generate_report  bool            False        run (--report: 生成批量报告)
+# do_verify        bool            False        plan/run (--verify: 构建后跑 G0-G5 门禁)
+# max_retries      int             3            plan/run (--max-retries: 门禁不达最大重试)
+# do_tasklist      bool            False        plan/run/tasklist (--tasklist: 生成子任务清单)
+# tasklist_output  str|None        None         plan/run/tasklist (--tasklist-output: 清单输出路径)
+# remote_hosts     list[str]       []           run (--remote: 远程主机列表, C2 分布式构建)
+#
+# 注: dispatch_executor._build_single 的 ctx (含 project_id/version/manifest...)
+#     是另一套结构, 同名但异构 — 见 dispatch_executor.py 模块头注释。
+# ─────────────────────────────────────────────────────────────────
+
+
 # 策略注册表: 子命令名 → 策略函数 (Strategy 模式核心)
 # 与 driver._STEP_HANDLERS 同范式, 但策略不经装饰器, 由本表显式登记
 _DISPATCH_STRATEGIES = {

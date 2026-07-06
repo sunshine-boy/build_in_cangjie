@@ -340,6 +340,11 @@ class _FineRankStage(MatchStage):
     name = "fine_rank"
 
     def __call__(self, matches: "list | None", ctx: dict) -> list:
+        # P5 问题5: 非链首 stage 收 None 说明被误接到链首 — fail-fast 防静默 NPE
+        assert matches is not None, (
+            f"{self.name} 非链首阶段，应收前一阶段输出 list，得 None——"
+            f"检查 stages 列表顺序 (链首应为 _CoarseFilterStage)"
+        )
         return _fine_rank_v2(matches, ctx["error_msg"])
 
 
@@ -349,6 +354,10 @@ class _GenerateSolutionsStage(MatchStage):
     name = "generate_solutions"
 
     def __call__(self, matches: "list | None", ctx: dict) -> list:
+        assert matches is not None, (
+            f"{self.name} 非链首阶段，应收前一阶段输出 list，得 None——"
+            f"检查 stages 列表顺序 (链首应为 _CoarseFilterStage)"
+        )
         return _generate_solutions_v2(matches)
 
 
@@ -358,6 +367,10 @@ class _PrincipleFilterStage(MatchStage):
     name = "principle_filter"
 
     def __call__(self, matches: "list | None", ctx: dict) -> list:
+        assert matches is not None, (
+            f"{self.name} 非链首阶段，应收前一阶段输出 list，得 None——"
+            f"检查 stages 列表顺序 (链首应为 _CoarseFilterStage)"
+        )
         return _principle_filter_v2(matches, ctx.get("platform"))
 
 
@@ -367,6 +380,10 @@ class _OutputStage(MatchStage):
     name = "output"
 
     def __call__(self, matches: "list | None", ctx: dict) -> list:
+        assert matches is not None, (
+            f"{self.name} 非链首阶段，应收前一阶段输出 list，得 None——"
+            f"检查 stages 列表顺序 (链首应为 _CoarseFilterStage)"
+        )
         return _output_v2(matches)
 
 
