@@ -56,7 +56,7 @@ class TestSafeExtractall:
 
         Python 3.12+ 的 data filter 会剥离前导 /, 把 /etc/evil.txt → etc/evil.txt,
         落点必在 dest 内, 不会真的写到 /etc。这是官方推荐的安全行为。
-        旧 Python 走手动校验会抛 ValueError 拒绝。
+        3.9-3.11 走手动校验会抛 ValueError 拒绝 (无 filter='data' 参数)。
         """
         payload = _make_tar([
             ("/etc/evil.txt", b"normalized", None),
@@ -96,7 +96,7 @@ class TestSafeExtractall:
             ("link", None, "../../etc/passwd"),
         ])
         with tarfile.open(fileobj=io.BytesIO(payload), mode="r:gz") as tar:
-            # data filter (3.12+) 会拒绝, 或手动校验拒绝
+            # data filter (3.12+ 可用, 3.9-3.11 走手动校验路径) 会拒绝, 或手动校验拒绝
             with pytest.raises((ValueError, tarfile.LinkOutsideDestinationError,
                                  tarfile.AbsolutePathError, Exception)):
                 _safe_extractall(tar, str(tmp_path))

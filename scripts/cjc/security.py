@@ -30,14 +30,14 @@ def _safe_extractall(tar, path):
     P0-1 修复: 旧代码 `tar.extractall(path)` 直接解压, 恶意 tar 包可写入
     `../../etc/passwd` 等任意路径。本函数:
       - 优先使用 Python 3.12+ 的 `filter='data'` (官方推荐, 拒绝绝对路径/
-        软链接/.. 等危险成员)
+        软链接/.. 等危险成员); 3.9-3.11 无该参数, 回退到逐成员校验
       - 旧版本回退到逐成员校验 (name 不含 .. / 非绝对路径 / 非软链接指向外部)
 
     Args:
         tar: 已打开的 tarfile.TarFile 对象
         path: 解压目标目录
     """
-    # 优先用 3.12+ 的 data filter
+    # 优先用 3.12+ 的 data filter (3.9-3.11 无 filter 参数, 走 TypeError 回退)
     try:
         tar.extractall(path, filter="data")
         return

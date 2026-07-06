@@ -10,7 +10,7 @@
 
 ### 0.1 环境要求
 - 仓颉编译器 v1.0.5 LTS+
-- Python 3.12+
+- Python 3.9+ (推荐 3.12+ 以启用 tarfile data filter 强化路径穿越防护)
 - cjpm 命令可用
 - （可选）clang/gcc 用于 FFI 项目
 

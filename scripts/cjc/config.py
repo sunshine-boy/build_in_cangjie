@@ -5,8 +5,8 @@ cjc/config.py - 全局配置常量
 import os
 import sys
 
-# === Python 版本要求 (与 SKILL.md/README.md 保持一致) ===
-PYTHON_MIN = (3, 12)
+# === Python 版本要求 (与 SKILL.md/README.md/pyproject.toml 保持一致) ===
+PYTHON_MIN = (3, 9)
 
 def check_python_version():
     """启动时校验 Python 版本，不满足则提示并退出。"""

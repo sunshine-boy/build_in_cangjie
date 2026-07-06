@@ -94,7 +94,7 @@ knowledge:
 
 # 环境要求
 requirements:
-  python: ">=3.12"
+  python: ">=3.9"
   cangjie: ">=1.0.5 LTS"
   dependencies:
     - "pyyaml"

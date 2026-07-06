@@ -38,7 +38,9 @@ jobs:
           fi
 
   # ================================================================
-  #  测试矩阵 (Python 3.12 / 3.13) — 与 pyproject.toml requires-python>=3.12 对齐
+  #  测试矩阵 (Python 3.12 / 3.13) — 最低支持 3.9 (pyproject.toml), CI 用推荐版本上限验证
+  #  注: 最低门槛 3.9 由 config.check_python_version + setup_wizard 守护, 不进 CI 矩阵
+  #      (旧 ubuntu LTS apt 源即 3.12, 3.9 需 deadsnakes PPA, 增矩阵成本高收益低)
   # ================================================================
   test:
     name: Test — Python ${{ matrix.python }}
