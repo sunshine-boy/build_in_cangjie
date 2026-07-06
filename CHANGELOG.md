@@ -2,6 +2,36 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.1.3 (2026-07-06) — P2 安全收口 + CI 3.9 门禁 + 核心模块补测 (795→824)
+
+### 安全收口 (P2-1)
+- **skill_spec.py:185 改调 `_safe_extractall`**: 原 `tar.extractall(tmpdir, filter='data')` 绕过统一入口
+  - 在 Python 3.9 (本框架最低支持版本) 上无 filter 参数会抛 TypeError, 改调 security._safe_extractall 含 3.9-3.11 手动校验回退
+  - 路径穿越防护统一入口闭合, 两处 extractall 均走 security 守卫
+
+### 工程化 (P2-2)
+- **CI 增 Python 3.9 兼容性门禁**: 原 test 矩阵仅测 3.12/3.13, 最低支持版本 3.9 无 CI 守护
+  - 新增 `py39-compat` job: 实跑 pytest + 静态 AST 语法扫描
+  - 防止 commit 声称修 3.9 实未触及 (如 a7073da 前的门槛更正事故)
+  - 用 ubuntu-22.04 + actions/setup-python@v5 的 3.9 toolcache
+
+### 可靠性治理 (P2-3)
+- **broad except 静默吞掉已 0 处**: 剩余 52 处均合规记录错误 (log/print/raise)
+- 续治边际收益已递减到接近零, 标记为持续项不强行改动 (收窄已记录错误的 except 类型风险大于收益)
+
+### 测试盲区补齐 (P2-4)
+- **cmd.py**: +12 用例, 覆盖 run_cmd (成功/失败/超时/异常/list/cwd) + check_tool
+- **security.py**: +8 用例, 覆盖 _compute_sha256 (空/小/大chunk/二进制/确定性) — _safe_extractall 已由 test_safe_extractall 详测
+- **llm_service.py**: +9 用例, 覆盖 call_llm (禁用/HTTPS守卫/insecure豁免/API错误/请求失败/prompt截断/system_prompt)
+  - 用 importlib.reload 按用例 env 重算模块级常量, mock urllib.request.urlopen 避真实请求
+- 缺测模块 27→24 (消除 cmd/security/llm_service 三项核心), 测试 795→824 (+29 零回归)
+
+### 变更
+- 测试: 795 → **824 个** (+29, 0 regression), 文件 44→47, 缺测模块 27→24
+- pytest 用时 9.96s, arch-lint 75 模块 312 依赖 (跨层仍 0 违规)
+
+---
+
 ## v12.1.2 (2026-07-06) — P1 测试盲区补齐 + arch-lint L0 环门禁 + vector NaN 守卫
 
 ### 测试盲区补齐 (P1-1/P1-2)

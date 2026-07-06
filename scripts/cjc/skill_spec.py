@@ -182,7 +182,11 @@ def _cmd_skills_install(pkg):
     tmpdir = tempfile.mkdtemp(prefix="skill_install_")
     try:
         with tarfile.open(pkg, "r:gz") as tar:
-            tar.extractall(tmpdir, filter='data')
+            # P2-1: 走统一安全解压入口, 含 3.9-3.11 手动校验回退
+            # 旧代码 tar.extractall(tmpdir, filter='data') 绕过 security._safe_extractall
+            # 在 Python 3.9 (本框架最低支持版本) 上无 filter 参数会抛 TypeError
+            from .security import _safe_extractall
+            _safe_extractall(tar, tmpdir)
 
         items = os.listdir(tmpdir)
         if not items:

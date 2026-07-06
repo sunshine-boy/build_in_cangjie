@@ -140,6 +140,55 @@ jobs:
           " 2>&1 || echo "⚠️ Some YAML files may have issues (check output)"
 
   # ================================================================
+  #  Python 3.9 兼容性门禁 (P2-2)
+  #  最低支持版本 3.9 (pyproject.toml requires-python), 但 test 矩阵仅测 3.12/3.13
+  #  本 job 守护最低版本: 实跑 pytest + 静态语法/API 兼容性扫描
+  #  防止 commit 声称修 3.9 实未触及 (如 a7073da 前的门槛更正事故)
+  # ================================================================
+  py39-compat:
+    name: Python 3.9 Compat
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pytest pyyaml
+
+      - name: Run tests on Python 3.9
+        run: |
+          pytest tests/ --tb=short --color=yes
+        env:
+          PYTHONPATH: scripts
+
+      - name: Static syntax check (3.9 AST)
+        run: |
+          python -c "
+          import ast, os, sys
+          # 3.9 不支持的语法在此 import 阶段即抛 SyntaxError
+          for root, dirs, files in os.walk('scripts'):
+              for f in files:
+                  if f.endswith('.py'):
+                      fp = os.path.join(root, f)
+                      try:
+                          with open(fp) as fh:
+                              ast.parse(fh.read(), filename=fp)
+                      except SyntaxError as e:
+                          print(f'❌ 3.9 语法不兼容: {fp}:{e.lineno}: {e.msg}')
+                          sys.exit(1)
+          print('✅ 全部源码 3.9 AST 解析通过')
+          "
+
+  # ================================================================
   #  知识图谱完整性
   # ================================================================
   knowledge-check:

@@ -8,7 +8,7 @@
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
 [![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
-[![Tests](https://img.shields.io/badge/tests-795_passed-success)]()
+[![Tests](https://img.shields.io/badge/tests-824_passed-success)]()
 
 ---
 
@@ -76,7 +76,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 │  诊断    │ root-cause 根因分析 + auto-fix AI 修复建议              │
 │  插件    │ @step/@verify/@package 钩子 + plugins/ 动态发现         │
 │  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘 + Gantt   │
-│  测试    │ pytest: 795 用例 / 44 文件 / 10s                        │
+│  测试    │ pytest: 824 用例 / 47 文件 / 10s                        │
 │  CI/CD   │ setup.sh + build_and_test.sh + upload.sh               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -211,7 +211,7 @@ build_in_cangjie/
 ├── plugins/                   # ★ 插件系统
 │   └── __init__.py            # @step 装饰器模板 + 自动发现
 │
-├── tests/                     # ★ 测试套件 (44 文件 / 795 用例)
+├── tests/                     # ★ 测试套件 (47 文件 / 824 用例)
 │   ├── conftest.py            # 共享夹具
 │   ├── test_config.py         # 配置
 │   ├── test_utils.py          # 工具
@@ -585,7 +585,7 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 |------|------|
 | Python 模块 | **67 个** (55 主模块 + 12 steps 子包) |
 | CLI 命令 | **40 个** (含 v2 子命令 + 扩展命令) |
-| 测试用例 | **795 个** (44 文件, 10s) |
+| 测试用例 | **824 个** (47 文件, 10s) |
 | 知识图谱条目 | **273 条** (index.tsv) |
 | KV 知识文件 | 273 个 |
 | 质量门禁 | **6 道** (G0-G5, 含自动打回) |
