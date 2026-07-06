@@ -37,7 +37,14 @@ _TOP_K_DEFAULT = 15            # 默认返回 top-K
 # ================================================================
 
 def _get_vector_index(force_rebuild=False):
-    """获取 / 初始化向量索引, 返回 (VectorIndex, success_bool)"""
+    """获取 / 初始化向量索引, 返回 (VectorIndex, success_bool)
+
+    与 vector_recall.get_vector_index 单例的关系 (P6 审查问题3 澄清):
+      vector_recall.get_vector_index 是单例入口 (懒加载 _index_singleton);
+      本函数是其 Adapter, 多了 (success_bool) 返回值 + force_rebuild 转发到
+      VectorIndex.initialize(force_rebuild=)。force_rebuild=True 会触发矩阵
+      重算 (kg_cluster cmd_rebuild 路径用), 非虚设参数。
+    """
     try:
         from .vector_recall import get_vector_index
         idx = get_vector_index()

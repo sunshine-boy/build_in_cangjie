@@ -7,9 +7,11 @@ cjc/cache.py - 构建缓存与增量构建哈希管理 (核心)
   incremental_cache.py: C4 文件级+符号级增量构建
   remote_cache.py:     C1 远程构建缓存
 
-本模块保留向后兼容导入:
-  from cjc.cache import compute_file_hashes   # → incremental_cache
-  from cjc.cache import push_remote_cache     # → remote_cache
+边界契约 (P6 审查更正): 本模块**不**做 re-export 转发。下游应直指真实模块:
+  from .incremental_cache import compute_file_hashes   # 而非 from .cache
+  from .remote_cache     import push_remote_cache       # 而非 from .cache
+本模块仅提供: step_incremental_hash / check_step_incremental / save_step_incremental
+             compute_src_hash / check_cache / save_cache
 """
 
 import os

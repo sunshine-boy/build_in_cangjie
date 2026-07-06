@@ -50,7 +50,11 @@ def run_finish(project_id, version, ver_path, manifest):
     # Step 2: 更新 manifest 状态
     print_status("[2/6] 更新构建状态...", "STEP")
     from .build_state import transition as _transition, BuildState as _BuildState
-    _transition(manifest, _BuildState.SUCCESS)
+    # P6 审查问题2: force=True 让收尾场景的终态确认幂等 — cmd_finish 入口可能已
+    # 把 manifest 转到用户指定终态 (如 partial/built), 此处再强写 SUCCESS 会因
+    # 转移表守卫抛 ValueError 中断收尾。step10 路径 manifest 是 BUILDING → SUCCESS
+    # (force 不改语义, 本就合法); 测试空 manifest current=None 跳过守卫亦通过。
+    _transition(manifest, _BuildState.SUCCESS, force=True)
     manifest["finished_at"] = timestamp()
     
     manifest_path = os.path.join(ver_path, "manifest.yaml")
@@ -139,26 +143,41 @@ def run_finish(project_id, version, ver_path, manifest):
 
 
 def cmd_finish(args):
-    """CLI 入口: cjc-run.py finish <project_id> [version] [status]"""
+    """CLI 入口: cjc-run.py finish <project_id> [version] [status]
+
+    P6 审查问题2: final_status 改走 build_state.transition() 守卫, 防任意字符串
+    落 manifest 绕过 State 模式 (此前 cmd_finish 入口直写 build_status, 与
+    run_finish 内部走 transition 的合规做法不一致)。
+    """
     if not args:
         print("用法: cjc-run.py finish <project_id> [version] [status]")
+        print("  status 合法值: registered, building, success, partial, built, failed")
         sys.exit(1)
-    
+
     project_id = args[0]
     version = args[1] if len(args) > 1 else "latest"
     final_status = args[2] if len(args) > 2 else "success"
-    
+
+    # 校验 final_status 是合法 BuildState, 防任意字符串污染 manifest
+    from .build_state import transition as _transition, BuildState as _BuildState, _coerce_state
+    try:
+        target_state = _coerce_state(final_status)
+    except ValueError as e:
+        print_status(f"非法终态: {final_status} (合法: {[s.value for s in _BuildState]})", "ERROR")
+        sys.exit(1)
+
     from .registry import _resolve_project_path
     project_path = _resolve_project_path(project_id)
     ver_path = os.path.join(project_path, version)
-    
+
     manifest_path = os.path.join(ver_path, "manifest.yaml")
     if not os.path.exists(manifest_path):
         print_status("项目未注册", "ERROR")
         sys.exit(1)
-    
+
     manifest = load_yaml(manifest_path)
-    manifest["build_status"] = final_status
-    
+    # 走 transition() 守卫而非直写 — force=True 允许从任意态跳转 (CLI 显式收尾场景)
+    _transition(manifest, target_state, force=True)
+
     print(format_step("收尾归档"))
     run_finish(project_id, version, ver_path, manifest)

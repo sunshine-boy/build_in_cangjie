@@ -10,6 +10,12 @@ D3 新增:
   - plugin search: 搜索插件注册表
   - plugin create: 脚手架生成新插件
   - @verify / @package 钩子支持 (除 @step 外)
+
+边界契约 (P6 审查问题4): 本模块与 plugin_loader.py 职责切分 —
+  plugin_manager (本文件) = 市场管理 CLI:   list/info/enable/disable/install/search/create
+  plugin_loader            = 运行时加载器:   importlib 动态发现 + @step 注册副作用
+两者无交叉调用, manager 是独立 CLI 入口, loader 被 driver.cmd_build 调。
+新读者勿被一字之差的命名混: 想改「插件市场 CLI」→ manager; 想改「插件能否被发现」→ loader。
 """
 
 import os
