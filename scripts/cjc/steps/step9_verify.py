@@ -5,7 +5,8 @@ import tempfile
 import tarfile
 
 from ..driver import step
-from ..utils import print_status, _safe_extractall
+from ..utils import print_status
+from ..security import _safe_extractall
 
 
 @step("Step9")
@@ -40,5 +41,5 @@ def _step9_verify(ctx):
                     fpath = os.path.join(root, f)
                     if os.access(fpath, os.X_OK) and not os.path.islink(fpath):
                         print_status(f"可执行文件: {f}", "INFO")
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print_status(f"解压验证失败: {e}", "WARN")

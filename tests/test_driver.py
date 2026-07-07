@@ -122,9 +122,92 @@ class TestIncrementalBuild:
 
 class TestPluginDiscovery:
     """插件系统测试"""
-    
+
     def test_discover_plugins(self):
         """_discover_plugins 返回插件发现数 (int 或 None)"""
         from cjc.driver import _discover_plugins
         result = _discover_plugins()
         assert isinstance(result, int) or result is None
+
+
+class TestStepDecoratorConflict:
+    """@step 装饰器冲突检测 (D1 设计模式合规性)"""
+
+    def test_normal_register(self):
+        """正常注册: key 未冲突 → 写入 _STEP_HANDLERS"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Step", None)
+        @driver.step("UT_Step")
+        def fn(ctx): pass
+        assert "UT_Step" in driver._STEP_HANDLERS
+        driver._STEP_HANDLERS.pop("UT_Step", None)
+
+    def test_duplicate_register_raises(self):
+        """冲突注册: 同 key 重复 → RuntimeError 防静默覆盖"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Step", None)
+        @driver.step("UT_Step")
+        def fn1(ctx): pass
+        with pytest.raises(RuntimeError, match="已注册"):
+            @driver.step("UT_Step")
+            def fn2(ctx): pass
+        driver._STEP_HANDLERS.pop("UT_Step", None)
+
+
+class TestRegisterStepExplicit:
+    """_register_step 显式注册入口 (P2-c Registry 合规性)"""
+
+    def test_explicit_register(self):
+        """_register_step 显式写入注册表"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+        def fn(ctx): pass
+        driver._register_step("UT_Explicit", fn)
+        assert "UT_Explicit" in driver._STEP_HANDLERS
+        assert driver._STEP_HANDLERS["UT_Explicit"] is fn
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+
+    def test_explicit_register_conflict_raises(self):
+        """显式注册冲突 → RuntimeError (与装饰器同守卫)"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+        def fn1(ctx): pass
+        def fn2(ctx): pass
+        driver._register_step("UT_Explicit", fn1)
+        with pytest.raises(RuntimeError, match="已注册"):
+            driver._register_step("UT_Explicit", fn2)
+        driver._STEP_HANDLERS.pop("UT_Explicit", None)
+
+    def test_decorator_delegates_to_register(self):
+        """@step 装饰器内部转调 _register_step (同一守卫)"""
+        from cjc import driver
+        driver._STEP_HANDLERS.pop("UT_Delegate", None)
+        @driver.step("UT_Delegate")
+        def fn(ctx): pass
+        # 应已通过 _register_step 写入
+        assert "UT_Delegate" in driver._STEP_HANDLERS
+        # 显式重复注册应同守卫抛错
+        with pytest.raises(RuntimeError):
+            driver._register_step("UT_Delegate", fn)
+        driver._STEP_HANDLERS.pop("UT_Delegate", None)
+
+
+class TestExecuteStepFailFast:
+    """_execute_step fail-fast 行为 (P0-a Registry 合规性)"""
+
+    def test_unknown_step_raises(self):
+        """未知 step_key → LookupError, 不静默 WARN 跳过"""
+        from cjc import driver
+        with pytest.raises(LookupError, match="未知步骤"):
+            driver._execute_step("UT_UnknownStep", {})
+
+    def test_empty_registry_raises(self):
+        """注册表为空 → LookupError, 防静默降级"""
+        from cjc import driver
+        saved = dict(driver._STEP_HANDLERS)
+        try:
+            driver._STEP_HANDLERS.clear()
+            with pytest.raises(LookupError, match="注册表为空"):
+                driver._execute_step("Step1", {})
+        finally:
+            driver._STEP_HANDLERS.update(saved)

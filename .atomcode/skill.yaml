@@ -6,7 +6,7 @@
 
 name: build_in_cangjie
 version: "12.1.0"
-description: "仓颉语言 AI 智能化编译与移植框架。10步构建管线 + 273条错误知识图谱 + engine v2五维评分 + G0-G5质量门禁 + 多平台编译适配 (macOS/Linux/Windows/HarmonyOS)。"
+description: "仓颉语言 AI 智能化编译与移植框架。11步构建管线 + 273条错误知识图谱 + engine v2五维评分 + G0-G5质量门禁 + 多平台编译适配 (macOS/Linux/Windows/HarmonyOS)。"
 author: "CodexBai & allincoding"
 license: "MIT"
 
@@ -85,16 +85,16 @@ tools:
 knowledge:
   graph_count: 273
   categories:
-    - compile (174)
-    - link (15)
-    - platform (21)
-    - dependency (16)
+    - compile (76)
+    - link (57)
+    - platform (61)
+    - dependency (29)
     - toolchain (19)
-    - runtime (28)
+    - runtime (31)
 
 # 环境要求
 requirements:
-  python: ">=3.12"
+  python: ">=3.9"
   cangjie: ">=1.0.5 LTS"
   dependencies:
     - "pyyaml"

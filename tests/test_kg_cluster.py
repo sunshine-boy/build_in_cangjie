@@ -59,7 +59,7 @@ def fake_index(monkeypatch):
     idx = _FakeVectorIndex(entry_ids, matrix)
 
     # monkeypatch _get_vector_index 返回 (idx, True)
-    import cjc.kg_cluster as kc
+    import cjc.kg_cluster_core as kc
     monkeypatch.setattr(kc, "_get_vector_index", lambda: (idx, True))
     return idx
 
@@ -67,7 +67,7 @@ def fake_index(monkeypatch):
 @pytest.fixture
 def no_index(monkeypatch):
     """向量索引不可用"""
-    import cjc.kg_cluster as kc
+    import cjc.kg_cluster_core as kc
     monkeypatch.setattr(kc, "_get_vector_index", lambda: (None, False))
 
 
@@ -248,7 +248,7 @@ class TestBuildEntriesMap:
             {"id": "C002", "title": "Error B", "match_keywords": "baz"},
         ]
         # monkeypatch _load_index_entries
-        import cjc.kg_cluster as kc
+        import cjc.kg_cluster_core as kc
         monkeypatch.setattr(kc, "_load_index_entries", lambda: entries)
         m = _build_entries_map()
         assert m["C001"]["title"] == "Error A"
@@ -256,6 +256,68 @@ class TestBuildEntriesMap:
 
     def test_empty_index(self, monkeypatch):
         from cjc.kg_cluster import _build_entries_map
-        import cjc.kg_cluster as kc
+        import cjc.kg_cluster_core as kc
         monkeypatch.setattr(kc, "_load_index_entries", lambda: [])
         assert _build_entries_map() == {}
+
+
+class TestQueryRelevantEntries:
+    """query_relevant_entries 查询召回 (P2-2 补测)"""
+
+    def test_empty_query_returns_empty(self, monkeypatch):
+        from cjc.kg_cluster import query_relevant_entries
+        assert query_relevant_entries("") == []
+        assert query_relevant_entries("   ") == []
+
+    def test_no_vector_index_returns_empty(self, monkeypatch):
+        """向量索引不可用 → 空"""
+        from cjc import kg_cluster_core as kc
+        monkeypatch.setattr(kc, "_get_vector_index", lambda force=False: (None, False))
+        assert kc.query_relevant_entries("compile error") == []
+
+    def test_returns_enriched_with_metadata(self, monkeypatch):
+        """召回结果补充 title/category 元信息"""
+        from cjc import kg_cluster_core as kc
+        class FakeIdx:
+            def recall(self, q, top_k=10):
+                return [{"id": "C001", "score": 0.9}]
+        monkeypatch.setattr(kc, "_get_vector_index", lambda force=False: (FakeIdx(), True))
+        monkeypatch.setattr(kc, "_build_entries_map", lambda: {
+            "C001": {"title": "Error A", "category": "compile", "severity": "error"}
+        })
+        results = kc.query_relevant_entries("compile error", top_k=5)
+        assert len(results) == 1
+        assert results[0]["id"] == "C001"
+        assert results[0]["title"] == "Error A"
+        assert results[0]["category"] == "compile"
+
+
+class TestPreloadForProject:
+    """preload_for_project 跨项目预加载 (P2-2 补测)"""
+
+    def test_empty_project_id_returns_empty(self, monkeypatch):
+        from cjc.kg_cluster import preload_for_project
+        # _build_project_query 返回空 → 直接空
+        import cjc.kg_cluster_core as kc
+        monkeypatch.setattr(kc, "_build_project_query", lambda pid, ver: "")
+        assert preload_for_project("") == []
+
+    def test_no_index_returns_empty(self, monkeypatch):
+        from cjc import kg_cluster_core as kc
+        monkeypatch.setattr(kc, "_build_project_query", lambda pid, ver: "fake query")
+        monkeypatch.setattr(kc, "_get_vector_index", lambda force=False: (None, False))
+        assert kc.preload_for_project("foo/bar") == []
+
+    def test_returns_results_when_index_ok(self, monkeypatch):
+        from cjc import kg_cluster_core as kc
+        monkeypatch.setattr(kc, "_build_project_query", lambda pid, ver: "fake query")
+        class FakeIdx:
+            def recall(self, q, top_k=10):
+                return [{"id": "C001", "score": 0.85}]
+        monkeypatch.setattr(kc, "_get_vector_index", lambda force=False: (FakeIdx(), True))
+        monkeypatch.setattr(kc, "_build_entries_map", lambda: {
+            "C001": {"title": "Err", "category": "compile", "severity": "error"}
+        })
+        results = kc.preload_for_project("foo/bar", version="0.1")
+        assert len(results) == 1
+        assert results[0]["id"] == "C001"

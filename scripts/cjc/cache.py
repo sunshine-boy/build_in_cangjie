@@ -7,9 +7,11 @@ cjc/cache.py - 构建缓存与增量构建哈希管理 (核心)
   incremental_cache.py: C4 文件级+符号级增量构建
   remote_cache.py:     C1 远程构建缓存
 
-本模块保留向后兼容导入:
-  from cjc.cache import compute_file_hashes   # → incremental_cache
-  from cjc.cache import push_remote_cache     # → remote_cache
+边界契约 (P6 审查更正): 本模块**不**做 re-export 转发。下游应直指真实模块:
+  from .incremental_cache import compute_file_hashes   # 而非 from .cache
+  from .remote_cache     import push_remote_cache       # 而非 from .cache
+本模块仅提供: step_incremental_hash / check_step_incremental / save_step_incremental
+             compute_src_hash / check_cache / save_cache
 """
 
 import os
@@ -17,7 +19,8 @@ import json
 import hashlib
 
 from .config import ARCHIVES_DIR, CACHE_DIR, INCREMENTAL_DIR
-from .utils import timestamp, print_status, save_text, load_text, log_json
+from .utils import timestamp, print_status, log_json
+from .io_helpers import save_text, load_text
 
 
 # === 缓存目录 ===
@@ -50,7 +53,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                             with open(fp, 'rb') as fh:
                                 for chunk in iter(lambda: fh.read(8192), b''):
                                     hasher.update(chunk)
-                        except Exception as e:
+                        except OSError as e:
                             log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key == "Step2":
             for name in ("cjpm.toml", "cjpm.lock"):
@@ -59,7 +62,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                     try:
                         with open(fp, 'rb') as fh:
                             hasher.update(fh.read())
-                    except Exception as e:
+                    except OSError as e:
                         log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
         elif step_key in ("Step8", "Step9"):
             target = os.path.join(src_dir, "target")
@@ -71,7 +74,7 @@ def step_incremental_hash(step_key, src_dir, project_id, version):
                             try:
                                 with open(fp, 'rb') as fh:
                                     hasher.update(fh.read())
-                            except Exception as e:
+                            except OSError as e:
                                 log_json("cache_warn", {"action": "step_hash_read", "step": step_key, "file": fp, "error": str(e)})
 
     return hasher.hexdigest(), cache_file
@@ -85,7 +88,7 @@ def check_step_incremental(step_key, src_dir, project_id, version):
             cached_hash = load_text(cache_file).strip()
             if cached_hash == current_hash:
                 return True
-        except Exception as e:
+        except OSError as e:
             log_json("cache_warn", {"action": "step_hash_check", "step": step_key, "error": str(e)})
     return False
 
@@ -95,7 +98,7 @@ def save_step_incremental(step_key, src_dir, project_id, version):
     current_hash, cache_file = step_incremental_hash(step_key, src_dir, project_id, version)
     try:
         save_text(cache_file, current_hash)
-    except Exception as e:
+    except OSError as e:
         log_json("cache_warn", {"action": "step_hash_save", "step": step_key, "error": str(e)})
 
 
@@ -118,7 +121,7 @@ def compute_src_hash(src_dir):
                     with open(fpath, 'rb') as fh:
                         for chunk in iter(lambda: fh.read(8192), b''):
                             hasher.update(chunk)
-                except Exception as e:
+                except OSError as e:
                     log_json("cache_warn", {"action": "src_hash_read", "file": fpath, "error": str(e)})
     return hasher.hexdigest()
 
@@ -134,7 +137,7 @@ def check_cache(project_id, version, src_dir):
         current_hash = compute_src_hash(src_dir)
         if current_hash and cache.get("src_hash") == current_hash:
             return cache
-    except Exception as e:
+    except OSError as e:
         log_json("cache_warn", {"action": "check_cache", "project": project_id, "version": version, "error": str(e)})
     return None
 

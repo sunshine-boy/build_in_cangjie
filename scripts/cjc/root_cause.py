@@ -22,7 +22,8 @@ from datetime import datetime, timezone
 from collections import Counter
 
 from .config import ARCHIVES_DIR, BUILD_CONTEXT_DIR, GRAPH_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml
 
 
 # 步骤→根因类别映射
@@ -191,14 +192,15 @@ def analyze_failure(project_id, version="latest", error_msg=None, step=None):
     result["kg_matches"] = []
     if error_msg:
         try:
-            from .engine_v2 import match_error_v2
+            from .engine_core import match_error_v2
             matches = match_error_v2(error_msg, enable_rag=True)
             if matches:
                 result["kg_matches"] = [{"id": m["id"], "title": m.get("title", ""),
                                           "confidence": m.get("confidence", "")}
                                          for m in matches[:3]]
             result["kg_hit"] = len(matches) > 0
-        except Exception:
+        except (ImportError, OSError) as e:
+            log_json("root_cause_warn", {"action": "kg_match", "project": result.get("project",""), "error": str(e)})
             result["kg_hit"] = False
 
     return result

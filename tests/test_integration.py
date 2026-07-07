@@ -292,7 +292,7 @@ class TestParallelExecution:
 
     def test_parallel_group_all_success(self):
         """并行组: 全部成功"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:Par1", "Test:Par2", "Test:Par3"]:
@@ -311,7 +311,7 @@ class TestParallelExecution:
             ctx["_par3"] = True
 
         ctx = {"_par1": False, "_par2": False, "_par3": False}
-        results = _run_parallel_group(["Test:Par1", "Test:Par2", "Test:Par3"], ctx)
+        results = _run_parallel_group(["Test:Par1", "Test:Par2", "Test:Par3"], ctx, _execute_step)
 
         assert ctx["_par1"] is True
         assert ctx["_par2"] is True
@@ -323,7 +323,7 @@ class TestParallelExecution:
 
     def test_parallel_group_error_isolation(self):
         """并行组: 某步骤失败不影响其他步骤"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         for k in ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"]:
@@ -343,7 +343,7 @@ class TestParallelExecution:
 
         ctx = {}
         results = _run_parallel_group(
-            ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"], ctx
+            ["Test:ParOk", "Test:ParFail", "Test:ParAlsoOk"], ctx, _execute_step
         )
 
         assert ctx.get("_ok") is True
@@ -355,7 +355,7 @@ class TestParallelExecution:
 
     def test_parallel_single_step(self):
         """并行组: 单步骤正常完成"""
-        from cjc.driver import step, _STEP_HANDLERS
+        from cjc.driver import step, _STEP_HANDLERS, _execute_step
         from cjc.parallel import run_parallel_group as _run_parallel_group
 
         _STEP_HANDLERS.pop("Test:Single", None)
@@ -365,7 +365,7 @@ class TestParallelExecution:
             ctx["_done"] = True
 
         ctx = {}
-        results = _run_parallel_group(["Test:Single"], ctx)
+        results = _run_parallel_group(["Test:Single"], ctx, _execute_step)
         assert ctx["_done"] is True
         assert len(results) == 1
 
@@ -417,7 +417,7 @@ class TestHandoffRecovery:
 
     def test_save_and_load_context(self):
         """保存→加载 构建上下文"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-handoff-recovery", "1.0.0"
 
@@ -431,7 +431,7 @@ class TestHandoffRecovery:
 
     def test_load_nonexistent_context(self):
         """加载不存在的上下文返回空 dict"""
-        from cjc.utils import load_build_context
+        from cjc.io_helpers import load_build_context
 
         ctx = load_build_context("test-ghost", "99.99.99")
         assert isinstance(ctx, dict)
@@ -439,7 +439,7 @@ class TestHandoffRecovery:
 
     def test_resume_from_context(self):
         """从上下文提取恢复点"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-resume-point", "2.0.0"
 
@@ -460,7 +460,7 @@ class TestHandoffRecovery:
 
     def test_context_override(self):
         """多次保存覆盖旧值"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "test-override-ctx", "1.0.0"
 
@@ -473,7 +473,7 @@ class TestHandoffRecovery:
 
     def test_context_slash_in_project_id(self):
         """含 / 的 project_id 被正确转义为 -"""
-        from cjc.utils import save_build_context, load_build_context
+        from cjc.io_helpers import save_build_context, load_build_context
 
         pid, ver = "org/test-slash", "3.0.0"
 

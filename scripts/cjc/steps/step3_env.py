@@ -5,7 +5,8 @@ import sys
 
 from ..driver import step
 from ..config import CJPM_CMD
-from ..utils import print_status, save_yaml
+from ..utils import print_status
+from ..io_helpers import save_yaml
 
 
 @step("Step3")

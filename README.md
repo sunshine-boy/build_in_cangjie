@@ -6,9 +6,9 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 [![Cangjie](https://img.shields.io/badge/cangjie-1.0.5_LTS+-orange)](https://developer.huawei.com/consumer/cn/cangjie/)
-[![Python](https://img.shields.io/badge/python-3.12+-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.9+-blue)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Win%20%7C%20HarmonyOS-green)]()
-[![Tests](https://img.shields.io/badge/tests-460_passed-success)]()
+[![Tests](https://img.shields.io/badge/tests-1079_passed-success)]()
 
 ---
 
@@ -58,9 +58,9 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│                    build_in_cangjie v12.0                         │
+│                    build_in_cangjie v12.1.0                       │
 ├──────────────────────────────────────────────────────────────────┤
-│  CLI     │ 37 个命令: build/engine/agent/root-cause/rollback…    │
+│  CLI     │ 40 个命令: build/engine/agent/root-cause/rollback…    │
 │  构建    │ 11 步管线: 注册→补丁→预扫描→编译→测试→Lint→覆盖率    │
 │  知识库  │ 273 条错误模式 (compile/link/platform/dep/toolchain/rt)│
 │  智能    │ engine_v2: TF-IDF + Jaccard 五维评分 + CorpusRAG 兜底  │
@@ -76,7 +76,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 │  诊断    │ root-cause 根因分析 + auto-fix AI 修复建议              │
 │  插件    │ @step/@verify/@package 钩子 + plugins/ 动态发现         │
 │  可观测  │ JSON Lines 日志 + 构建耗时分析 + HTML 仪表盘 + Gantt   │
-│  测试    │ pytest: 460 用例 / 27 文件 / 12s                        │
+│  测试    │ pytest: 1079 用例 / 71 文件 / 13s                        │
 │  CI/CD   │ setup.sh + build_and_test.sh + upload.sh               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -90,7 +90,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 | 组件 | 版本 | 说明 |
 |------|------|------|
 | 仓颉 SDK | **1.0.5 LTS+** | `cjpm` / `cjc` 工具链 |
-| Python | 3.12+ | 框架运行环境 + pytest |
+| Python | 3.9+ | 框架运行环境 + pytest (推荐 3.12+ 启用 tarfile data filter) |
 | Git | 2.x | 版本控制 |
 | AtomCode | latest | AI 编码助手 (可选) |
 
@@ -151,14 +151,14 @@ python3 cjc-run.py install hello4cj
 ```
 build_in_cangjie/
 │
-├── cjc-run.py                 # ★ CLI 统一入口 (37 个命令)
+├── cjc-run.py                 # ★ CLI 统一入口 (40 个命令)
 │
 ├── scripts/
 │   ├── setup_wizard.sh        # 13 步环境配置向导 (AtomCode 版)
 │   ├── setup_atomcode.sh      # 8 步 Skill 安装子脚本
 │   ├── setup_atomcode.ps1     # Windows PowerShell 版
 │   │
-│   └── cjc/                   # 核心引擎 (49 个 Python 模块)
+│   └── cjc/                   # 核心引擎 (67 个 Python 模块: 55 主模块 + 12 steps 子包)
 │       ├── driver.py          # 11 步构建管线 (注册表模式 + 并行 + 缓存 + 增量)
 │       ├── engine_v2.py       # 错误引擎 v2 (五维评分 + CorpusRAG 兜底)
 │       ├── pre_scan.py        # 预扫描 (8 条规则)
@@ -211,7 +211,7 @@ build_in_cangjie/
 ├── plugins/                   # ★ 插件系统
 │   └── __init__.py            # @step 装饰器模板 + 自动发现
 │
-├── tests/                     # ★ 测试套件 (27 文件 / 460 用例)
+├── tests/                     # ★ 测试套件 (71 文件 / 1079 用例)
 │   ├── conftest.py            # 共享夹具
 │   ├── test_config.py         # 配置
 │   ├── test_utils.py          # 工具
@@ -264,7 +264,7 @@ build_in_cangjie/
 │   ├── skill.yaml             # Skill 注册清单
 │   └── config.json            # Agent 配置模板
 │
-├── SKILL.md                   # Agent 契约 (12 条铁律)
+├── SKILL.md                   # Agent 契约 (15 条铁律 R1-R15)
 ├── .gitignore                 # 12 类忽略规则
 ├── README.md                  # 本文档
 ├── CONTRIBUTING.md            # 贡献指南
@@ -583,9 +583,9 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 
 | 指标 | 数值 |
 |------|------|
-| Python 模块 | **49 个** (含扩展模块 + 拆分模块) |
-| CLI 命令 | **37 个** (含 v2 子命令 + 扩展命令) |
-| 测试用例 | **460 个** (27 文件, 12s) |
+| Python 模块 | **67 个** (55 主模块 + 12 steps 子包) |
+| CLI 命令 | **40 个** (含 v2 子命令 + 扩展命令) |
+| 测试用例 | **1079 个** (71 文件, 13s) |
 | 知识图谱条目 | **273 条** (index.tsv) |
 | KV 知识文件 | 273 个 |
 | 质量门禁 | **6 道** (G0-G5, 含自动打回) |

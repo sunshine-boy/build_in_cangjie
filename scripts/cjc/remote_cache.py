@@ -17,7 +17,11 @@ import gzip
 import io
 
 from .config import ARCHIVES_DIR, CACHE_DIR, REMOTE_CACHE_URL, REMOTE_CACHE_ENABLED, CACHE_COMPRESS_LEVEL
-from .utils import print_status, timestamp, save_text, load_text, log_json, run_cmd, _safe_extractall, http_get, http_put, http_head
+from .utils import print_status, timestamp, log_json
+from .io_helpers import save_text, load_text
+from .http import http_get, http_put, http_head
+from .cmd import run_cmd
+from .security import _safe_extractall
 
 
 def _remote_cache_key(project_id, version, src_hash):
@@ -45,7 +49,7 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
         with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=CACHE_COMPRESS_LEVEL) as tar:
             tar.add(build_artifacts_dir, arcname=".")
         payload = buf.getvalue()
-    except Exception as e:
+    except OSError as e:
         log_json("remote_cache_warn", {"action": "compress", "error": str(e)})
         return False
 
@@ -59,7 +63,7 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
                            stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE)
             stdout, stderr = proc.communicate(input=payload, timeout=120)
             success = proc.returncode == 0
-        except Exception as e:
+        except OSError as e:
             log_json("remote_cache_warn", {"action": "cj-pkgs_push", "error": str(e)})
     elif url.startswith(("http://", "https://")):
         r = http_put(f"{url}/{cache_key}", payload,
@@ -74,7 +78,7 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
             with open(local_path, "wb") as f:
                 f.write(payload)
             success = True
-        except Exception as e:
+        except OSError as e:
             log_json("remote_cache_warn", {"action": "local_write", "error": str(e)})
 
     if success:
@@ -106,7 +110,7 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
             stdout, stderr = proc.communicate(timeout=60)
             if proc.returncode == 0:
                 payload = stdout
-        except Exception as e:
+        except OSError as e:
             log_json("remote_cache_warn", {"action": "cj-pkgs_pull", "error": str(e)})
     elif url.startswith(("http://", "https://")):
         r = http_get(f"{url}/{cache_key}")
@@ -120,7 +124,7 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
             try:
                 with open(local_path, "rb") as f:
                     payload = f.read()
-            except Exception as e:
+            except OSError as e:
                 log_json("remote_cache_warn", {"action": "local_read", "error": str(e)})
 
     if payload is None:
@@ -135,7 +139,7 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
         print_status(f"远程缓存命中: {cache_key} ({size_kb:.0f} KB) → {output_dir}", "OK")
         log_json("remote_cache", {"action": "pull_hit", "key": cache_key, "size_kb": round(size_kb)})
         return True
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("remote_cache_warn", {"action": "decompress", "error": str(e)})
         return False
 
@@ -154,7 +158,7 @@ def check_remote_cache(project_id, version, src_hash):
         try:
             result = run_cmd(["cj-pkgs", "exists", f"{url}/{cache_key}"], timeout=30)
             return result["success"]
-        except Exception as e:
+        except OSError as e:
             log_json("remote_cache_warn", {"action": "cj-pkgs_exists", "error": str(e)})
             return False
     else:
@@ -206,7 +210,7 @@ def _cmd_cache_push(project_id, version):
         return
     try:
         cache = json.loads(load_text(cache_path))
-    except Exception as e:
+    except (OSError, ValueError) as e:
         print_status(f"缓存文件损坏: {e}", "ERROR")
         return
     src_hash = cache.get("src_hash", "")

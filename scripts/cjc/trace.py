@@ -13,9 +13,11 @@ import os
 import sys
 import json
 import hashlib
+import yaml
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, load_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, load_text
 
 
 def _scan_archives():
@@ -49,7 +51,7 @@ def _scan_archives():
                 if os.path.exists(manifest_path):
                     try:
                         manifest = load_yaml(manifest_path)
-                    except Exception as e:
+                    except (OSError, yaml.YAMLError) as e:
                         log_json("trace_warn", {"action": "load_manifest", "file": manifest_path, "error": str(e)})
 
                 # 读取 patches 信息
@@ -78,7 +80,7 @@ def _scan_archives():
                     if os.path.exists(sha_file):
                         try:
                             sha256 = load_text(sha_file).split()[0]
-                        except Exception as e:
+                        except (OSError, ValueError) as e:
                             log_json("trace_warn", {"action": "load_sha256", "file": sha_file, "error": str(e)})
 
                     pkg_info = manifest.get("build_config", {}).get("package", {})
@@ -101,13 +103,8 @@ def _scan_archives():
     return artifacts
 
 
-def _compute_sha256(filepath):
-    """计算文件 SHA256"""
-    sha = hashlib.sha256()
-    with open(filepath, 'rb') as f:
-        while chunk := f.read(8192):
-            sha.update(chunk)
-    return sha.hexdigest()
+# N1 下沉: _compute_sha256 统一到 security.py (三副本消除)
+from .security import _compute_sha256
 
 
 def trace_artifact(query, use_sha256=False):

@@ -15,6 +15,8 @@ from .config import PROJECT_ROOT
 from .utils import print_status, format_step
 
 
+# CI 模板用 Python 3.12/3.13 测试矩阵 — 最低支持 3.9 (pyproject.toml),
+# 最低门槛 3.9 由 config.check_python_version 守护, 不进 CI 矩阵 (apt 源即 3.12)
 CI_TEMPLATE = """\
 name: CI — Test & Lint
 

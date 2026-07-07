@@ -12,7 +12,8 @@ import os
 from datetime import datetime
 
 from .config import ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, save_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import save_text
 
 # 从 agent_task 导入任务管理函数 (同 agent_runner.py 的原始导入路径)
 from .agent_task import (

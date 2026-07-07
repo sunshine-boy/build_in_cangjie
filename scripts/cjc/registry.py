@@ -7,7 +7,7 @@ import os
 import sys
 
 from .config import ARCHIVES_DIR, BUILD_CONTEXT_DIR, BUILD_STEPS
-from .utils import load_yaml, save_yaml, load_build_context, save_build_context
+from .io_helpers import load_yaml, save_yaml, load_build_context, save_build_context
 from .utils import format_step, print_status, timestamp, log_json
 
 
@@ -126,18 +126,42 @@ def cmd_init(args):
 
 # ─── D1 项目模板脚手架 ──────────────────────────────────
 
+# P2-b Factory 模式修复: 各模板自带 placeholders 字段, 占位符表隔离防误伤。
+# 此前 6 占位符全量替换, 模板 A 的占位符可能被模板 B 的替换规则误中。
+# _replace_placeholders 缺省 placeholders 时用 _DEFAULT_PLACEHOLDERS 兜底 (兼容旧测试)。
+_DEFAULT_PLACEHOLDERS = {
+    "mylib4cj": "{project_name}4cj",
+    "mycli": "{project_name}",
+    "myffi4cj": "{project_name}4cj",
+    "TODO: 一句话描述库功能": "{project_name} — Cangjie 库",
+    "TODO: CLI 工具描述": "{project_name} — Cangjie CLI 工具",
+    "TODO: FFI 绑定描述 (如 libfoo4cj)": "{project_name} — Cangjie FFI 绑定",
+}
+
 _TEMPLATE_MAP = {
     "lib": {
         "dir": "cjpm-lib",
         "desc": "Cangjie 库项目模板 (src/ + test/)",
+        "placeholders": {
+            "mylib4cj": "{project_name}4cj",
+            "TODO: 一句话描述库功能": "{project_name} — Cangjie 库",
+        },
     },
     "cli": {
         "dir": "cjpm-cli",
         "desc": "Cangjie CLI 命令行工具模板 (src/main.cj + [bin])",
+        "placeholders": {
+            "mycli": "{project_name}",
+            "TODO: CLI 工具描述": "{project_name} — Cangjie CLI 工具",
+        },
     },
     "ffi": {
         "dir": "cjpm-ffi",
         "desc": "Cangjie FFI 绑定模板 (src/ + native/)",
+        "placeholders": {
+            "myffi4cj": "{project_name}4cj",
+            "TODO: FFI 绑定描述 (如 libfoo4cj)": "{project_name} — Cangjie FFI 绑定",
+        },
     },
 }
 
@@ -186,9 +210,10 @@ def _scaffold_from_template(project_id, version, version_path, template_name):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copy2(fp, target)
 
-            # 替换占位符
+            # 替换占位符 (P2-b: 优先用模板自带 placeholders, 避模板间误伤)
             if fn in ("cjpm.toml", "README.md") or fn.endswith((".cj", ".cangjie")):
-                _replace_placeholders(target, project_name)
+                _replace_placeholders(target, project_name,
+                                        placeholders=template_info.get("placeholders"))
             copied += 1
 
     print_status(f"模板 {template_name}: 已生成 {copied} 个文件", "OK")
@@ -207,23 +232,25 @@ def _scaffold_from_template(project_id, version, version_path, template_name):
     _create_default_notes(project_id, version, version_path)
 
 
-def _replace_placeholders(filepath, project_name):
-    """替换模板文件中的占位符"""
+def _replace_placeholders(filepath, project_name, placeholders=None):
+    """替换模板文件中的占位符 (P2-b: 接收 placeholders 隔离表)
+
+    Args:
+        placeholders: {old: new_pattern} 字典, new_pattern 含 {project_name} 占位;
+                      缺省用 _DEFAULT_PLACEHOLDERS (兼容旧 2 参数调用)
+    """
     try:
         content = open(filepath, 'r', encoding='utf-8').read()
+        table = placeholders if placeholders is not None else _DEFAULT_PLACEHOLDERS
         replacements = {
-            "mylib4cj": f"{project_name}4cj",
-            "mycli": project_name,
-            "myffi4cj": f"{project_name}4cj",
-            "TODO: 一句话描述库功能": f"{project_name} — Cangjie 库",
-            "TODO: CLI 工具描述": f"{project_name} — Cangjie CLI 工具",
-            "TODO: FFI 绑定描述 (如 libfoo4cj)": f"{project_name} — Cangjie FFI 绑定",
+            old: new_tpl.format(project_name=project_name) if "{project_name}" in new_tpl else new_tpl
+            for old, new_tpl in table.items()
         }
         for old, new in replacements.items():
             content = content.replace(old, new)
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(content)
-    except Exception as e:
+    except (OSError, ValueError) as e:
         log_json("error", {"phase": "registry", "action": "template_fill", "filepath": filepath, "error": str(e)})
         print_status(f"模板填充失败: {e}", "WARN")
 

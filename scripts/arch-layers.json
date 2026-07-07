@@ -1,0 +1,22 @@
+{
+  "_comment": "arch-lint 层级归属配置 — 与 scripts/arch-lint.py 内嵌常量同步维护",
+  "_doc": "层定义: L0 公共底座 / L1 数据层 / L2 业务层 / L3 编排层(steps)",
+  "_rule": "禁止下层依赖上层; L0 允许全向被依赖; kg_index 必须仅依赖 config (叶节点硬检查)",
+  "_updated": "2026-07-05",
+
+  "L0_tool": [
+    "config", "utils", "io_helpers", "http", "cmd", "security", "llm_service", "event_bus", "build_state"
+  ],
+  "L1_data": [
+    "kg_index", "knowledge", "registry", "cache", "incremental_cache",
+    "edit_tracker", "agent_task", "agent_memory", "vector_recall",
+    "skills_store", "platform", "trace", "dispatch_report"
+  ],
+  "L2_business": "(动态: 全部主模块减去 L0/L1)",
+  "L3_orchestration": "scripts/cjc/steps/*",
+
+  "_leaf_checks": {
+    "kg_index": ["config"],
+    "_comment2": "叶节点硬检查: 列出的模块仅允许依赖指定模块集"
+  }
+}

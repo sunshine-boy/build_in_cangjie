@@ -31,9 +31,10 @@ import tarfile
 
 from .config import BUILD_STEPS, BUILD_CONTEXT_DIR, ARCHIVES_DIR, PROJECT_ROOT
 from .config import CJPM_CMD, CJC_CMD, CJFMT_CMD, CJLINT_CMD, CJCOV_CMD
-from .utils import (format_step, print_status, print_handoff, timestamp, log_json,
-                    save_build_context, load_build_context, run_cmd, load_yaml, save_yaml, save_text, load_text,
-                    _safe_extractall)
+from .utils import format_step, print_status, print_handoff, timestamp, log_json
+from .io_helpers import save_build_context, load_build_context, load_yaml, save_yaml, save_text, load_text
+from .cmd import run_cmd
+from .security import _safe_extractall
 from .registry import _resolve_project_path
 
 # 拆分自本模块的子模块 (driver.py 保留为入口与步骤注册中心)
@@ -43,6 +44,8 @@ from .cache import (compute_src_hash, step_incremental_hash,
 from .parallel import (run_parallel_group, execute_step_safe,
                        _PARALLEL_GROUPS)
 from .plugin_loader import discover_plugins
+from .event_bus import bus as _event_bus
+from .build_state import transition as _transition, BuildState as _BuildState
 
 
 # ================================================================
@@ -66,19 +69,56 @@ def _discover_plugins():
 
 
 def step(step_key):
-    """装饰器: 将函数注册为管线步骤处理器"""
+    """装饰器: 将函数注册为管线步骤处理器
+
+    冲突检测: 同一 step_key 重复注册时 raise RuntimeError, 防静默覆盖
+    (D1 设计模式合规性修复: 装饰器副作用式注册无冲突告警是潜在 bug)
+    """
     def decorator(fn):
-        _STEP_HANDLERS[step_key] = fn
+        _register_step(step_key, fn)
         return fn
     return decorator
 
 
+def _register_step(step_key, handler_fn):
+    """显式注册步骤处理器 (P2-c Registry 显式入口)
+
+    step() 装饰器的副作用式注册靠 import 触发, 时序耦合隐性。本函数提供
+    显式入口供测试/插件注入, 降低时序耦合 — 装饰器内部转调本函数。
+
+    Args:
+        step_key: 步骤键 (如 "Step4" 或测试用 "Test:Foo")
+        handler_fn: 处理器函数 signature(ctx) -> None
+    Raises:
+        RuntimeError: 同 key 重复注册 (防静默覆盖, 与装饰器同守卫)
+    """
+    if step_key in _STEP_HANDLERS:
+        raise RuntimeError(
+            f"步骤 {step_key} 已注册为 {_STEP_HANDLERS[step_key].__name__}, "
+            f"无法覆盖为 {handler_fn.__name__}"
+        )
+    _STEP_HANDLERS[step_key] = handler_fn
+
+
 def _execute_step(step_key, ctx):
-    """执行单个构建步骤 (通过注册表分发)"""
+    """执行单个构建步骤 (通过注册表分发)
+
+    Registry 合规性 (P0-a 设计模式修复):
+        handler 缺失时 raise LookupError, 不静默 WARN 跳过。
+        静默降级会让"Registry 未加载 / step_key 笔误"伪成功通过构建,
+        是装饰器注册式 Registry 的隐性 bug — 必须 fail-fast。
+    """
+    if not _STEP_HANDLERS:
+        raise LookupError(
+            "步骤注册表为空 — steps 子包未加载或插件发现未执行。"
+            "请在调度前调用 from . import steps 或 cmd_build 入口触发加载。"
+        )
     handler = _STEP_HANDLERS.get(step_key)
     if handler is None:
-        print_status(f"未知步骤: {step_key}", "WARN")
-        return True
+        raise LookupError(
+            f"未知步骤: {step_key} — 未在 _STEP_HANDLERS 注册。"
+            f"已注册步骤: {sorted(_STEP_HANDLERS.keys())[:10]}..."
+        )
     handler(ctx)
     return True
 
@@ -137,10 +177,23 @@ def cmd_build(args):
     
     # 步骤列表
     step_keys = list(BUILD_STEPS.keys())
-    
+
+    # 显式触发 steps 子包加载 (Registry 合规性 P0-a)
+    #   from . import steps 在模块末尾已执行过, 但若本函数被独立调用
+    #   (例如测试只 import driver 而未 import steps) 注册表会为空,
+    #   下游 _execute_step 会 fail-fast 而非静默降级。
+    from . import steps as _steps_pkg  # noqa: F401 — 触发 @step 装饰器注册
+
     # 自动发现外部插件
     _discover_plugins()
     step_keys = list(BUILD_STEPS.keys())  # 刷新 (可能新增插件步骤)
+
+    # Registry 入口断言: steps 必须已注册 (P0-a 设计模式合规性)
+    if not _STEP_HANDLERS:
+        raise RuntimeError(
+            "步骤注册表为空 — steps 子包加载失败。"
+            "请检查 scripts/cjc/steps/__init__.py 是否可正常 import。"
+        )
     
     start_idx = 0
     if resume_from:
@@ -159,9 +212,13 @@ def cmd_build(args):
         print(f"  从 {resume_from} 恢复")
     print(f"{'=' * 60}")
     
-    manifest["build_status"] = "building"
+    _transition(manifest, _BuildState.BUILDING)
     save_yaml(manifest_path, manifest)
     save_build_context(project_id, version, CURRENT_STEP=step_keys[start_idx])
+    _event_bus.publish("build_start", {
+        "project_id": project_id, "version": version,
+        "total_steps": len(step_keys), "resume_from": resume_from,
+    })
     
     # === 逐步骤执行 (含并行组和缓存优化) ===
     step_keys = list(BUILD_STEPS.keys())
@@ -184,6 +241,7 @@ def cmd_build(args):
             # 并行执行整组
             print(format_step(f"{parallel_group[0]}→{parallel_group[-1]}: 质量检查并行组"))
             log_json("step_start", {"step": "parallel", "group": parallel_group})
+            _event_bus.publish("step_start", {"step": "parallel", "group": parallel_group, "project_id": ctx["project_id"]})
             group_start = time.time()
             
             results = run_parallel_group(parallel_group, ctx, _execute_step)
@@ -191,6 +249,7 @@ def cmd_build(args):
             
             elapsed = time.time() - group_start
             log_json("step_end", {"step": "parallel", "duration_ms": int(elapsed * 1000), "failed": len(failed)})
+            _event_bus.publish("step_end", {"step": "parallel", "duration_ms": int(elapsed * 1000), "failed": len(failed), "project_id": ctx["project_id"]})
             
             for k in parallel_group:
                 save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=k, LAST_STEP_TIME=timestamp())
@@ -204,7 +263,7 @@ def cmd_build(args):
             cache = check_cache(ctx["project_id"], ctx["version"], ctx["src_dir"])
             if cache:
                 print_status(f"缓存命中 (src_hash: {cache['src_hash'][:12]}...)，跳过构建", "INFO")
-                ctx["manifest"]["build_status"] = "success"
+                _transition(ctx["manifest"], _BuildState.SUCCESS)
                 ctx["manifest"]["build_cache"] = {"cached_at": cache["cached_at"]}
                 save_yaml(ctx["manifest_path"], ctx["manifest"])
                 log_json("metric", {"metric": "cache_hit", "step": "Step4"})
@@ -224,6 +283,7 @@ def cmd_build(args):
         
         print(format_step(f"{step_key}: {step_name}"))
         log_json("step_start", {"step": step_key, "name": step_name})
+        _event_bus.publish("step_start", {"step": step_key, "name": step_name, "project_id": ctx["project_id"], "version": ctx["version"]})
         step_start = time.time()
         
         try:
@@ -232,15 +292,17 @@ def cmd_build(args):
             raise
         except Exception as e:
             print_handoff(ctx["project_id"], ctx["version"], step_key, str(e))
-            ctx["manifest"]["build_status"] = "failed"
+            _transition(ctx["manifest"], _BuildState.FAILED)
             save_yaml(ctx["manifest_path"], ctx["manifest"])
             save_build_context(ctx["project_id"], ctx["version"], CURRENT_STEP=step_key, LAST_ERROR=str(e))
             log_json("error", {"step": step_key, "error": str(e)})
+            _event_bus.publish("step_error", {"step": step_key, "error": str(e), "project_id": ctx["project_id"], "version": ctx["version"]})
             sys.exit(1)
         
         elapsed = time.time() - step_start
         ctx["step_durations"][step_key] = elapsed
         log_json("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000)})
+        _event_bus.publish("step_end", {"step": step_key, "duration_ms": int(elapsed * 1000), "project_id": ctx["project_id"], "version": ctx["version"]})
         
         # 保存增量构建标记
         save_step_incremental(step_key, ctx["src_dir"], ctx["project_id"], ctx["version"])
@@ -260,6 +322,11 @@ def cmd_build(args):
     print(f"  ✅ 构建管线完成 ({len(step_keys)} 步, {total_elapsed:.1f}s)")
     print(f"{'═' * 60}")
     log_json("metric", {"metric": "build_total", "value": total_elapsed, "unit": "seconds"})
+    _event_bus.publish("build_end", {
+        "project_id": ctx["project_id"], "version": ctx["version"],
+        "total_steps": len(step_keys), "duration_seconds": total_elapsed,
+        "status": ctx["manifest"].get("build_status", "unknown"),
+    })
     
     # 记录构建耗时数据
     try:

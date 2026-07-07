@@ -8,6 +8,12 @@ cjc/plugin_loader.py - plugins/ 目录外部步骤插件自动发现
   - 插件中用 @step 装饰器的函数会自动注册到 driver._STEP_HANDLERS
   - 同步更新 BUILD_STEPS 让新步骤出现在管线清单中
 
+边界契约 (P6 审查问题4): 本模块与 plugin_manager.py 职责切分 —
+  plugin_loader  (本文件) = 运行时加载器: importlib 动态发现 + @step 注册副作用
+  plugin_manager            = 市场管理 CLI:   list/info/enable/disable/install/search/create
+两者无交叉调用, loader 被 driver.cmd_build 调, manager 是独立 CLI 入口。
+新读者勿被一字之差的命名混: 想改「插件能否被发现」→ loader; 想改「插件市场 CLI」→ manager。
+
 依赖注入设计:
   插件通过 `from cjc.driver import step` 使用装饰器，@step 会写入
   driver._STEP_HANDLERS。本模块需要读取该字典以发现新注册的步骤，

@@ -25,105 +25,16 @@ import tempfile
 from datetime import datetime
 
 from .config import PROJECT_ROOT
-from .utils import print_status, format_step, timestamp, run_cmd, load_text, save_text, load_yaml
+from .utils import print_status, format_step, timestamp
+from .io_helpers import load_text, save_text, load_yaml
+from .cmd import run_cmd
 
-# ─── 路径定义 ──────────────────────────────────────────────────
-
-SKILLS_DIR = os.path.join(PROJECT_ROOT, ".agents", "skills")
-INDEX_FILE = "skills_index.json"
-SKILL_MAP = {
-    "register": ["cjpm", "cjc", "project-setup"],
-    "deps": ["cjpm", "dependency"],
-    "build": ["cjpm", "cjc", "cffi", "compile_option", "macro"],
-    "test": ["unittest", "cjpm"],
-    "verify": ["cjfmt", "cjlint", "cjcov", "cangjie-regulations"],
-    "package": ["cjpm", "packaging"],
-}
-
-# 项目类型 → 推荐技能映射 (v2 动态解析用)
-PROJECT_SKILL_MAP = {
-    "markdown": ["markdown", "parser", "plugin"],
-    "mustache": ["template", "parser"],
-    "pinyin": ["string", "encoding"],
-    "string": ["string", "encoding"],
-    "native": ["ffi", "cffi", "native"],
-    "hello": ["basic", "project-setup"],
-    "default": ["cjpm", "cjc", "compile_option"],
-}
-
-
-# ─── 索引管理 ──────────────────────────────────────────────────
-
-def _get_skills_path(*subpaths):
-    return os.path.join(SKILLS_DIR, *subpaths) if subpaths else SKILLS_DIR
-
-
-def _skills_index_path():
-    return _get_skills_path(INDEX_FILE)
-
-
-def _build_skills_index():
-    """构建 CangjieSkills 索引"""
-    if not os.path.exists(SKILLS_DIR):
-        return {"status": "not_synced", "skills": []}
-
-    # 扫描 .agents/skills 目录下的所有 skill
-    # SKILLS_DIR = PROJECT_ROOT/.agents/skills, 直接用 (P3-6 修复)
-    skills_base = SKILLS_DIR
-
-    skills = []
-    for root, dirs, filenames in os.walk(skills_base):
-        # 跳过隐藏目录
-        if any(p.startswith('.') for p in root.split(os.sep)):
-            continue
-
-        for fn in filenames:
-            if fn not in ("README.md", "SKILL.md", ".skillspec"):
-                continue
-
-            fp = os.path.join(root, fn)
-            rel_path = os.path.relpath(fp, skills_base)
-            skill_name = os.path.dirname(rel_path) if os.sep in rel_path else os.path.basename(root)
-
-            content = load_text(fp)
-
-            # 提取标题和描述
-            title = ""
-            desc = ""
-            for line in content.split("\n"):
-                if line.startswith("# ") and not title:
-                    title = line[2:].strip()
-                elif line.startswith("## ") and title and not desc:
-                    desc = line[2:].strip()
-
-            if not title:
-                title = skill_name
-
-            # 提取一级标题作为描述
-            if not desc:
-                for line in content.split("\n"):
-                    if line.startswith("# ") and line[2:].strip() != title:
-                        desc = line[2:].strip()
-                        break
-
-            skills.append({
-                "name": skill_name,
-                "title": title,
-                "description": desc[:200] if desc else "",
-                "path": rel_path,
-                "abs_path": fp,
-                "size": os.path.getsize(fp),
-                "type": fn.replace(".md", ""),
-            })
-
-    index = {
-        "built_at": timestamp(),
-        "skills": skills,
-        "total": len(skills),
-    }
-
-    save_text(_skills_index_path(), json.dumps(index, ensure_ascii=False, indent=2))
-    return index
+# O1 循环依赖消除: 存储底层提取到 skills_store 叶模块 (N5 重命名, 去前导下划线)
+# skill_spec 不再从 skills_manager 导入, skills_manager 也不再延迟 import skill_spec
+from .skills_store import (
+    SKILLS_DIR, INDEX_FILE, SKILL_MAP, PROJECT_SKILL_MAP,
+    _get_skills_path, _skills_index_path, _build_skills_index, _cmd_skills_use,
+)
 
 
 # ─── CLI 命令 ──────────────────────────────────────────────────
@@ -283,37 +194,6 @@ def _cmd_skills_list():
     for s in sorted(skills, key=lambda x: x["name"]):
         size_str = f"{s.get('size', 0)}B"
         print(f"  {s['name']:<20} {s['title']:<30} {s['type']:<10} {size_str:<8}")
-
-
-def _cmd_skills_use(skill_name):
-    """查看技能内容"""
-    index_path = _skills_index_path()
-    if not os.path.exists(index_path):
-        print_status("CangjieSkills 未同步", "WARN")
-        return
-
-    index = json.loads(load_text(index_path))
-
-    # 查找技能
-    match = None
-    for s in index["skills"]:
-        if skill_name.lower() in s["name"].lower() or skill_name.lower() in s["title"].lower():
-            match = s
-            break
-
-    if not match:
-        print_status(f"未找到技能: {skill_name}", "ERROR")
-        print("  使用 cjc-run.py skills list 查看所有技能")
-        return
-
-    print(format_step(f"技能: {match['name']}"))
-    print(f"  标题: {match.get('title', '')}")
-    print(f"  描述: {match.get('description', '')}")
-    print(f"  路径: {match.get('abs_path', '')}")
-    print(f"\n{'─' * 40}")
-
-    content = load_text(match["abs_path"])
-    print(content[:2000])  # 截取前 2000 字符
 
 
 # ─── 技能注入 ──────────────────────────────────────────────────

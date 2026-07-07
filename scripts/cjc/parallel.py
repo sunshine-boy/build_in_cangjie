@@ -17,6 +17,8 @@ import os
 import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from .utils import log_json
+
 
 # ================================================================
 #  可并行执行的步骤组 (组内步骤互不依赖)
@@ -53,41 +55,40 @@ _PARALLEL_GROUPS = _get_parallel_groups()
 #  并行执行
 # ================================================================
 
-def execute_step_safe(step_key, ctx, execute_step_fn=None):
+def execute_step_safe(step_key, ctx, execute_step_fn):
     """安全执行步骤 (供并行使用，返回结果而非 sys.exit)
+
+    P3-a 依赖注入合规性: execute_step_fn 改为强制参数, 去掉 lazy import 兜底。
+    原兜底是反模式 — 让调用方可以"忘记注入", 并行首帧会因 import 锁串行化。
+    单一真实调用点 driver.run_parallel_group 已显式传入, 无兼容成本。
 
     Args:
         step_key: 如 "Step5"
         ctx: 构建上下文
-        execute_step_fn: 步骤执行函数 (driver._execute_step)，
-                         通过依赖注入避免循环导入；
-                         未传入时按需 lazy import driver._execute_step
-                         (函数级导入，此时 driver.py 已完成模块加载)
+        execute_step_fn: 步骤执行函数 (driver._execute_step), 必传
     Returns:
         (ok: bool, msg: str)
     """
-    if execute_step_fn is None:
-        # 延迟导入: 运行时 driver.py 已加载完毕，不会触发模块级循环依赖
-        from .driver import _execute_step as execute_step_fn
     try:
         execute_step_fn(step_key, ctx)
         return True, "完成"
     except SystemExit:
         return False, "退出"
     except Exception as e:
+        log_json("parallel_warn", {"action": "execute_step", "step": step_key, "error": str(e)})
         return False, str(e)
 
 
-def run_parallel_group(step_keys, ctx, execute_step_fn=None):
+def run_parallel_group(step_keys, ctx, execute_step_fn):
     """并行执行一组独立步骤
+
+    P3-a: execute_step_fn 改强制参数 (去掉 lazy import 兜底反模式)。
+    测试调用需显式传入 driver._execute_step 或 stub。
 
     Args:
         step_keys: ["Step5", "Step6", "Step7"]
         ctx: 构建上下文
-        execute_step_fn: 步骤执行函数 (driver._execute_step)，
-                         通过依赖注入避免循环导入；
-                         未传入时由 execute_step_safe 内部 lazy import
-                         (保留旧 2 参数调用兼容: run_parallel_group(keys, ctx))
+        execute_step_fn: 步骤执行函数 (driver._execute_step), 必传
     Returns:
         {step_key: {"ok": bool, "msg": str}}
     """
@@ -111,6 +112,7 @@ def run_parallel_group(step_keys, ctx, execute_step_fn=None):
                 icon = "✅" if ok else "⚠ "
                 print(f"  {icon} {key}: {msg}")
             except Exception as e:
+                log_json("parallel_warn", {"action": "future_result", "step": key, "error": str(e)})
                 results[key] = {"ok": False, "msg": str(e)}
                 print(f"  ❌ {key}: {e}")
 

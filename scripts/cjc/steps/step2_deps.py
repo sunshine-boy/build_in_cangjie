@@ -5,7 +5,8 @@ import sys
 
 from ..driver import step
 from ..config import CJPM_CMD
-from ..utils import print_status, print_handoff, run_cmd, log_json
+from ..utils import print_status, print_handoff, log_json
+from ..cmd import run_cmd
 
 
 @step("Step2")

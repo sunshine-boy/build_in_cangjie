@@ -59,6 +59,60 @@ class TestReplacePlaceholders:
         assert "some unrelated content" in content
 
 
+class TestTemplatePlaceholderIsolation:
+    """P2-b: 各模板自带 placeholders 字段, 占位符表隔离防误伤"""
+
+    def test_template_map_has_placeholders(self):
+        """3 模板都自带 placeholders 字段"""
+        from cjc.registry import _TEMPLATE_MAP
+        for name, info in _TEMPLATE_MAP.items():
+            assert "placeholders" in info, f"{name} 模板应有 placeholders"
+            assert isinstance(info["placeholders"], dict)
+
+    def test_lib_template_only_lib_placeholders(self):
+        """lib 模板仅含 mylib4cj + 库描述, 不含 cli/ffi"""
+        from cjc.registry import _TEMPLATE_MAP
+        lib_p = _TEMPLATE_MAP["lib"]["placeholders"]
+        assert "mylib4cj" in lib_p
+        assert "mycli" not in lib_p, "lib 模板不应含 cli 占位符"
+        assert "myffi4cj" not in lib_p, "lib 模板不应含 ffi 占位符"
+
+    def test_cli_template_only_cli_placeholders(self):
+        from cjc.registry import _TEMPLATE_MAP
+        cli_p = _TEMPLATE_MAP["cli"]["placeholders"]
+        assert "mycli" in cli_p
+        assert "mylib4cj" not in cli_p
+
+    def test_ffi_template_only_ffi_placeholders(self):
+        from cjc.registry import _TEMPLATE_MAP
+        ffi_p = _TEMPLATE_MAP["ffi"]["placeholders"]
+        assert "myffi4cj" in ffi_p
+        assert "mycli" not in ffi_p
+
+    def test_custom_placeholders_isolate(self, tmp_path):
+        """传入 placeholders= 只替换表内占位符, 不误伤表外"""
+        from cjc.registry import _replace_placeholders
+        tpl = tmp_path / "tpl.txt"
+        tpl.write_text("lib: mylib4cj\ncli: mycli\nffi: myffi4cj\n")
+        # 仅传 lib 占位符表 — mycli/myffi4cj 应保留不动
+        _replace_placeholders(str(tpl), "foo",
+                              placeholders={"mylib4cj": "{project_name}4cj"})
+        content = tpl.read_text()
+        assert "foo4cj" in content, "mylib4cj 应被替换"
+        assert "mycli" in content, "mycli 不应被 lib 模板误伤"
+        assert "myffi4cj" in content, "myffi4cj 不应被 lib 模板误伤"
+
+    def test_default_placeholders_compat(self, tmp_path):
+        """缺省 placeholders 用 _DEFAULT_PLACEHOLDERS (兼容旧 2 参数)"""
+        from cjc.registry import _replace_placeholders
+        tpl = tmp_path / "tpl.txt"
+        tpl.write_text("mylib4cj\nmycli\nmyffi4cj\n")
+        _replace_placeholders(str(tpl), "ut")
+        content = tpl.read_text()
+        assert "ut4cj" in content
+        assert "ut" in content
+
+
 class TestCreateDefaultReadme:
     """_create_default_readme (project_id, version, version_path)"""
 

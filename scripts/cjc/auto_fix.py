@@ -20,7 +20,8 @@ import re
 from datetime import datetime, timezone
 
 from .config import LLM_ENABLED, LLM_MODEL
-from .utils import print_status, format_step, timestamp, log_json, load_text
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_text
 from .llm_service import call_llm
 
 
@@ -147,7 +148,7 @@ def cmd_auto_fix(args):
             try:
                 context_text = load_text(ctx_path)
                 print_status(f"已加载上下文: {ctx_path}", "INFO")
-            except Exception as e:
+            except (OSError, ValueError) as e:
                 print_status(f"上下文加载失败: {e}", "WARN")
 
     print(format_step(f"AI 自动修复 ({'LLM' if LLM_ENABLED else '规则'}模式)"))
@@ -155,7 +156,7 @@ def cmd_auto_fix(args):
 
     # 尝试从 engine 获取知识图谱匹配作为参考
     try:
-        from .engine_v2 import match_error_v2
+        from .engine_core import match_error_v2
         kg_matches = match_error_v2(error_msg, enable_rag=False)[:3]
         if kg_matches:
             print_status(f"知识图谱匹配 {len(kg_matches)} 条做为参考", "INFO")

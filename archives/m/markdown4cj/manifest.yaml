@@ -2,6 +2,7 @@ name: markdown4cj
 id: m/markdown4cj
 description: 'Markdown4cj — 仓颉语言原生 Markdown 解析与展示库 (鸿蒙 HarmonyOS UI 组件, 上游 gitcode/Cangjie-TPC 镜像)'
 license: Apache-2.0
+cangjie_version: '1.0.5'  # 本工程调度基准; 上游 hvigor 工程实际用 cjc 0.53.18 (har 包)
 platforms: [harmonyos]
 repo_url: 'https://gitcode.com/Cangjie-TPC/markdown4cj'
 tags: [cangjie, markdown, native, harmonyos, ui-component]

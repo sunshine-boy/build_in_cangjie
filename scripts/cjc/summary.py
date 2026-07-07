@@ -12,7 +12,8 @@ from datetime import datetime
 from collections import Counter, defaultdict
 
 from .config import PROJECT_ROOT, ARCHIVES_DIR, GRAPH_DIR
-from .utils import print_status, format_step, timestamp, load_yaml
+from .utils import print_status, format_step, timestamp
+from .io_helpers import load_yaml
 
 
 def generate_summary():

@@ -16,7 +16,8 @@ from datetime import datetime
 from collections import Counter, defaultdict
 
 from .config import GRAPH_DIR, DOC_DIR
-from .utils import print_status, format_step, timestamp, load_yaml, save_yaml, save_text, load_text, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml, save_yaml, save_text, load_text
 
 
 # ============================================================

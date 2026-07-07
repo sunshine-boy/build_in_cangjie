@@ -13,12 +13,8 @@ from unittest.mock import patch, MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 
-from cjc.dispatch_v2 import (
-    _print_progress,
-    _generate_batch_report,
-    generate_atomcode_tasklist,
-    _build_remote,
-)
+from cjc.dispatch_v2 import _print_progress, _build_remote
+from cjc.dispatch_report import _generate_batch_report, generate_atomcode_tasklist
 
 
 def _mock_run_cmd(success=True, stdout="", stderr=""):
@@ -138,7 +134,7 @@ class TestBuildRemote:
     def test_ssh_init_fails(self):
         """SSH init 失败 → error 状态"""
         from cjc.dispatch_v2 import _build_remote
-        with patch("cjc.dispatch_v2.run_cmd", _mock_run_cmd(success=False, stderr="Connection refused")):
+        with patch("cjc.dispatch_v2_core.run_cmd", _mock_run_cmd(success=False, stderr="Connection refused")):
             d = {}
             _build_remote("proj/p", "1.0", "host1", d)
         assert d["proj/p"]["status"] == "error"
@@ -147,7 +143,7 @@ class TestBuildRemote:
     def test_ssh_init_success_then_build_success(self):
         """SSH init + rsync + build 全成功 → success 状态"""
         from cjc.dispatch_v2 import _build_remote
-        with patch("cjc.dispatch_v2.run_cmd", _mock_run_cmd(success=True)) as mock:
+        with patch("cjc.dispatch_v2_core.run_cmd", _mock_run_cmd(success=True)) as mock:
             d = {}
             _build_remote("proj/p", "2.0", "host2", d)
         assert d["proj/p"]["status"] == "success"
@@ -166,7 +162,7 @@ class TestBuildRemote:
             {"success": True, "returncode": 0, "stdout": "synced", "stderr": ""},
             {"success": False, "returncode": 1, "stdout": "", "stderr": "compile error"},
         ]
-        with patch("cjc.dispatch_v2.run_cmd", run_cmd_mock):
+        with patch("cjc.dispatch_v2_core.run_cmd", run_cmd_mock):
             d = {}
             _build_remote("proj/p", "1.0", "host3", d)
         assert d["proj/p"]["status"] == "failed"
@@ -175,7 +171,7 @@ class TestBuildRemote:
     def test_initial_status_is_remote_pending(self):
         """初始状态标记为 remote_pending"""
         from cjc.dispatch_v2 import _build_remote
-        with patch("cjc.dispatch_v2.run_cmd", _mock_run_cmd(success=True)):
+        with patch("cjc.dispatch_v2_core.run_cmd", _mock_run_cmd(success=True)):
             d = {}
             _build_remote("proj/p", "1.0", "host4", d)
         assert d["proj/p"]["status"] == "success"
@@ -183,7 +179,7 @@ class TestBuildRemote:
     def test_remote_command_contains_project_and_host(self):
         """SSH 命令包含项目和主机信息"""
         from cjc.dispatch_v2 import _build_remote
-        with patch("cjc.dispatch_v2.run_cmd", _mock_run_cmd(success=True)) as mock:
+        with patch("cjc.dispatch_v2_core.run_cmd", _mock_run_cmd(success=True)) as mock:
             d = {}
             _build_remote("ns/proj", "3.0", "remote-node", d)
 
@@ -196,7 +192,7 @@ class TestBuildRemote:
     def test_rsync_only_source_matches_project(self):
         """rsync 命令的源路径匹配项目名"""
         from cjc.dispatch_v2 import _build_remote
-        with patch("cjc.dispatch_v2.run_cmd", _mock_run_cmd(success=True)) as mock:
+        with patch("cjc.dispatch_v2_core.run_cmd", _mock_run_cmd(success=True)) as mock:
             d = {}
             _build_remote("ns/my-project", "1.0", "host", d)
 
@@ -219,7 +215,7 @@ class TestExecRemoteDispatch:
         """1 项目 1 主机分发"""
         from cjc.dispatch_v2 import _exec_remote_dispatch
         mock_run_cmd = _mock_run_cmd(success=True)
-        with patch("cjc.dispatch_v2.run_cmd", mock_run_cmd), \
+        with patch("cjc.dispatch_v2_core.run_cmd", mock_run_cmd), \
              patch("cjc.registry._resolve_project_path", return_value="/tmp/fake/path"), \
              patch("os.listdir", return_value=["1.0.0"]), \
              patch("os.path.exists", return_value=True), \
@@ -231,7 +227,7 @@ class TestExecRemoteDispatch:
         """2 项目 2 主机轮询分配"""
         from cjc.dispatch_v2 import _exec_remote_dispatch
         mock_run_cmd = _mock_run_cmd(success=True)
-        with patch("cjc.dispatch_v2.run_cmd", mock_run_cmd), \
+        with patch("cjc.dispatch_v2_core.run_cmd", mock_run_cmd), \
              patch("cjc.registry._resolve_project_path", return_value="/tmp/fake"), \
              patch("os.listdir", return_value=["1.0.0"]), \
              patch("os.path.exists", return_value=True), \
@@ -244,7 +240,7 @@ class TestExecRemoteDispatch:
         """主机数多于项目数"""
         from cjc.dispatch_v2 import _exec_remote_dispatch
         mock_run_cmd = _mock_run_cmd(success=True)
-        with patch("cjc.dispatch_v2.run_cmd", mock_run_cmd), \
+        with patch("cjc.dispatch_v2_core.run_cmd", mock_run_cmd), \
              patch("cjc.registry._resolve_project_path", return_value="/tmp/fake"), \
              patch("os.listdir", return_value=["1.0.0"]), \
              patch("os.path.exists", return_value=True), \
@@ -260,7 +256,7 @@ class TestExecRemoteDispatch:
             "success": False, "returncode": 1,
             "stdout": "", "stderr": "SSH timeout",
         })
-        with patch("cjc.dispatch_v2.run_cmd", run_cmd_mock), \
+        with patch("cjc.dispatch_v2_core.run_cmd", run_cmd_mock), \
              patch("cjc.registry._resolve_project_path", return_value="/tmp/fake"), \
              patch("os.listdir", return_value=["1.0.0"]), \
              patch("os.path.exists", return_value=True), \
@@ -276,12 +272,12 @@ class TestExecRemoteDispatch:
         import time
 
         run_cmd_mock = MagicMock(side_effect=RuntimeError("SSH crash"))
-        with patch("cjc.dispatch_v2.run_cmd", run_cmd_mock), \
+        with patch("cjc.dispatch_v2_core.run_cmd", run_cmd_mock), \
              patch("cjc.registry._resolve_project_path", return_value="/tmp/fake"), \
              patch("os.listdir", return_value=["1.0.0"]), \
              patch("os.path.exists", return_value=True), \
              patch("os.path.isdir", return_value=True), \
-             patch("cjc.dispatch_v2.log_json", MagicMock()):
+             patch("cjc.dispatch_v2_core.log_json", MagicMock()):
             result = _exec_remote_dispatch(["p/crash"], 1, ["node1"])
         assert result["p/crash"]["status"] == "failed"
         assert "SSH crash" in result["p/crash"]["error"]
@@ -316,3 +312,29 @@ class TestCLIRouting:
         from cjc.dispatch_v2 import cmd_dispatch_v2
         cmd_dispatch_v2(["plan", "proj-a", "--remote=node1,node2"])
         assert "proj-a" in capsys.readouterr().out
+
+
+class TestStrategyDispatch:
+    """P1-a Strategy 模式分发契约"""
+
+    def test_strategies_registered(self):
+        """4 子命令都登记到 _DISPATCH_STRATEGIES"""
+        from cjc.dispatch_v2 import _DISPATCH_STRATEGIES
+        for sub in ["plan", "run", "status", "tasklist"]:
+            assert sub in _DISPATCH_STRATEGIES, f"{sub} 应登记"
+            assert callable(_DISPATCH_STRATEGIES[sub])
+
+    def test_unknown_subcmd_exits(self):
+        """未知子命令 → SystemExit (策略不存在)"""
+        from cjc.dispatch_v2 import cmd_dispatch_v2
+        with pytest.raises(SystemExit):
+            cmd_dispatch_v2(["frobnicate", "proj-a"])
+
+    def test_strategy_receives_ctx(self):
+        """策略函数接收共享 ctx dict (签名契约)"""
+        from cjc.dispatch_v2 import _run_plan, _run_status, _run_tasklist
+        # _run_plan 不应抛 TypeError (接收 dict)
+        _run_plan({"projects": ["p"], "parallel": 1, "do_verify": False,
+                   "max_retries": 1, "do_tasklist": False, "tasklist_output": None})
+        _run_status({"projects": []})
+        _run_tasklist({"projects": [], "tasklist_output": None})

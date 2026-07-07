@@ -31,6 +31,7 @@ from collections import Counter
 import numpy as np
 
 from .config import GRAPH_DIR, ARCHIVES_DIR
+from .utils import log_json
 
 
 # ================================================================
@@ -259,8 +260,8 @@ class VectorIndex:
             try:
                 self._load_cache()
                 return
-            except Exception:
-                pass  # 缓存损坏, 重建
+            except (OSError, ValueError, EOFError, KeyError) as e:  # 缓存损坏, 重建
+                log_json("vector_recall_warn", {"action": "load_cache", "error": str(e)})
 
         # 从 index_entries 或文件加载
         if index_entries is None:
@@ -314,7 +315,12 @@ class VectorIndex:
             return []
 
         # 余弦相似度 (矩阵已 L2 归一化, 点积即余弦)
-        scores = (self.matrix @ query_vec.T).ravel()  # (n_entries,)
+        # P1-4 NaN 守卫: char n-gram 矩阵在极端查询下可能触发数值溢出 (RuntimeWarning: overflow/invalid)
+        # 一旦 scores 含 NaN, argpartition/argsort 排序行为异常, NaN 会占据 top-K 挤掉有效结果
+        with np.errstate(invalid="ignore", over="ignore", divide="ignore"):
+            scores = (self.matrix @ query_vec.T).ravel()  # (n_entries,)
+        if not np.all(np.isfinite(scores)):
+            scores = np.where(np.isfinite(scores), scores, -1.0)  # NaN/inf 降为 -1, 必落 top-K 外
 
         # top-K
         k = min(top_k, len(scores))
@@ -368,8 +374,10 @@ def vector_recall(error_msg, top_k=TOP_K_RECALL):
     try:
         idx = get_vector_index()
         return idx.recall(error_msg, top_k=top_k)
-    except Exception:
+    except Exception as e:
         # 向量召回失败不影响主流程, engine_v2 会 fallback 到关键词匹配
+        # numpy 矩阵运算内部异常不可控, 保留 broad 但加日志
+        log_json("vector_recall_warn", {"action": "recall", "error": str(e)})
         return []
 
 

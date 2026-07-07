@@ -1,5 +1,171 @@
 # CHANGELOG
 
+> 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
+
+## v12.1.6 (2026-07-06) — 残留项批次 2: L2 业务层补测 + workflow_checks 源码 bug 修复 (935→984)
+
+### 测试盲区补齐 (缺测 14→8)
+- **agent_topology.py**: +4 用例, 覆盖 _show_agent_topology (空会话/有节点/门禁条形图)
+- **atomcode_runner.py**: +9 用例, 覆盖 get_skill_context (知识图谱+平台+速查表) + system_prompt + install_cmd + cmd_atomcode
+- **workflow_checks.py**: +15 用例, 覆盖 W1-W5 (git_sync/pr_atomicity/ci_simulation/knowledge_integrity/run_all_checks)
+- **skill_spec.py**: +11 用例, 覆盖 _find_skill_dir (直接/索引/未找到) + _cmd_skills_info + _cmd_skills_search
+- **summary.py**: +5 用例, 覆盖 generate_summary (空archives/项目收录/知识图谱分类/写文件/跳dot目录)
+- **ci_generator.py**: +5 用例, 覆盖 cmd_ci_init (--workflow=ci/release/all + --output=)
+- 缺测模块 14→8, 测试 935→984 (+49 零回归)
+
+### 源码 bug 修复 (workflow_checks.py)
+- **check_git_sync 第 34 行 run_cmd 解包 bug**: `rc, _ = run_cmd(...)` 解包 dict 必失败
+  - run_cmd 返回 dict 非元组, ValueError: too many values to unpack
+  - 修复为 `remote_check = run_cmd(...); if not remote_check["success"]:`
+  - 本 bug 自模块创建即存在, 从未触发因实际环境无 git fetch 路径走通, 补测时暴露
+
+### 变更
+- 测试: 935 → **984 个** (+49, 0 regression), 文件 57→63, 缺测模块 14→8
+- pytest 用时 11.36s
+
+---
+
+## v12.1.5 (2026-07-06) — 残留项批次 1: L2 业务层补测 (883→935)
+
+### 测试盲区补齐 (缺测 19→14)
+- **runner.py**: +9 用例, 覆盖 cmd_test/cmd_lint/cmd_cov (cjpm/cjfmt/cjlint/cjcov mock)
+- **parallel.py**: +12 用例, 覆盖 _get_parallel_groups (默认/env覆盖/无效回退) + execute_step_safe (成功/SystemExit/Exception) + run_parallel_group (空/多/混合)
+- **dependency.py**: +7 用例, 覆盖 cmd_resolve_deps (无参/--install/无cjpm.toml/依赖满足/未解析/安装成功失败)
+- **plugin_loader.py**: +8 用例, 覆盖 discover_plugins (无目录/空/跳_前缀/跳非.py/注册新步骤/加载失败/多文件)
+- **topology.py**: +16 用例, 覆盖 parse_dependencies (标准/测试/FFI/空) + topology_sort (Kahn算法/循环检测) + print_dep_tree + cmd_topology
+- 缺测模块 19→14 (消除五项 L2 业务层), 测试 883→935 (+52 零回归)
+
+### 变更
+- 测试: 883 → **935 个** (+52, 0 regression), 文件 52→57, 缺测模块 19→14
+- pytest 用时 10.05s
+
+---
+
+## v12.1.4 (2026-07-06) — P3 L0 环消除 + utils 单一职责 + 核心叶模块补测 (824→883)
+
+### 架构演进 (P3-2)
+- **L0 延迟环消除**: arch-lint 由"1 违规 (L0-cycle)"变为"**0 违规, 层级依赖干净 L0→L1→L2→L3 单向**"
+  - llm_service.py 函数体内 `from .utils import print_status` 触发
+    llm_service→utils→io_helpers→config→llm_service 延迟环
+  - inline `_warn_insecure_endpoint()` 函数 (print_status 仅 print 无依赖, 4 行 inline)
+  - llm_service 不再依赖 utils, L0 延迟环边断开, import 图首次成为干净 DAG (含 L0)
+
+### 工程化 (P3-3)
+- **utils re-export 块清理**: utils.py 删纯候补 re-export 块 (io_helpers/http/cmd/security 的 16 符号)
+  - 实测下游 71 处 `from .utils import` 全是 utils 真实定义的日志核心 (print_status/format_step/timestamp/log_json/print_handoff/enable_json_logging)
+  - 无任何下游 import utils 的 re-export 符号, 过渡期兼容目标达成, utils 单一职责 (日志/输出)
+  - arch-lint reexport_map 守 utils 不再纯候补中转 (atomic_append_jsonl 是 log_json 内部使用, 非候补)
+
+### 测试盲区补齐 (P3-1)
+- **http.py**: +10 用例, 覆盖 http_get/put/head (成功/4xx不重试/5xx重试/网络错误/UA/自定义头)
+- **io_helpers.py**: +19 用例, 覆盖 _format_size (五级) + YAML/JSON/文本读写 + atomic_append_jsonl (线程安全) + 构建上下文 (JSON + 旧文本回退)
+- **trace.py**: +12 用例, 覆盖 _scan_archives + trace_artifact (文件名/SHA256/大小写) + cmd_trace
+- **kg_index.py**: +7 用例, 覆盖 load_index (TSV 解析 + 空/缺失/纯表头/空行/部分列) + 叶节点约束
+- **agent_memory.py**: +11 用例, 覆盖 _detect_project_types + record/recall_memories + memory_stats + inject_memory
+- 缺测模块 24→19 (消除 http/io_helpers/trace/kg_index/agent_memory 五项 L0-L1 核心叶模块), 测试 824→883 (+59 零回归)
+
+### 观测层验收 (P3-4)
+- EventBus 订阅骨架已由前序 commit `2c77534` 完成: dashboard/live_server 订阅, driver 发布 6 类事件
+- summary 是一次性报告非实时, 订阅 EventBus 收益低且引环 (summary→event_bus→…→summary), 不强行改动
+
+### 变更
+- 测试: 824 → **883 个** (+59, 0 regression), 文件 47→52, 缺测模块 24→19
+- arch-lint: 1 违规 (L0-cycle) → **0 违规** (层级依赖干净, 含 L0 内部)
+- pytest 用时 10.01s
+
+---
+
+## v12.1.3 (2026-07-06) — P2 安全收口 + CI 3.9 门禁 + 核心模块补测 (795→824)
+
+### 安全收口 (P2-1)
+- **skill_spec.py:185 改调 `_safe_extractall`**: 原 `tar.extractall(tmpdir, filter='data')` 绕过统一入口
+  - 在 Python 3.9 (本框架最低支持版本) 上无 filter 参数会抛 TypeError, 改调 security._safe_extractall 含 3.9-3.11 手动校验回退
+  - 路径穿越防护统一入口闭合, 两处 extractall 均走 security 守卫
+
+### 工程化 (P2-2)
+- **CI 增 Python 3.9 兼容性门禁**: 原 test 矩阵仅测 3.12/3.13, 最低支持版本 3.9 无 CI 守护
+  - 新增 `py39-compat` job: 实跑 pytest + 静态 AST 语法扫描
+  - 防止 commit 声称修 3.9 实未触及 (如 a7073da 前的门槛更正事故)
+  - 用 ubuntu-22.04 + actions/setup-python@v5 的 3.9 toolcache
+
+### 可靠性治理 (P2-3)
+- **broad except 静默吞掉已 0 处**: 剩余 52 处均合规记录错误 (log/print/raise)
+- 续治边际收益已递减到接近零, 标记为持续项不强行改动 (收窄已记录错误的 except 类型风险大于收益)
+
+### 测试盲区补齐 (P2-4)
+- **cmd.py**: +12 用例, 覆盖 run_cmd (成功/失败/超时/异常/list/cwd) + check_tool
+- **security.py**: +8 用例, 覆盖 _compute_sha256 (空/小/大chunk/二进制/确定性) — _safe_extractall 已由 test_safe_extractall 详测
+- **llm_service.py**: +9 用例, 覆盖 call_llm (禁用/HTTPS守卫/insecure豁免/API错误/请求失败/prompt截断/system_prompt)
+  - 用 importlib.reload 按用例 env 重算模块级常量, mock urllib.request.urlopen 避真实请求
+- 缺测模块 27→24 (消除 cmd/security/llm_service 三项核心), 测试 795→824 (+29 零回归)
+
+### 变更
+- 测试: 795 → **824 个** (+29, 0 regression), 文件 44→47, 缺测模块 27→24
+- pytest 用时 9.96s, arch-lint 75 模块 312 依赖 (跨层仍 0 违规)
+
+---
+
+## v12.1.2 (2026-07-06) — P1 测试盲区补齐 + arch-lint L0 环门禁 + vector NaN 守卫
+
+### 测试盲区补齐 (P1-1/P1-2)
+- **auto_learn.py**: +27 用例, 覆盖 _miss_dir/record_miss/has_miss/_extract_keywords/_summarize_error/_next_draft_id/_build_draft_md/_cleanup_miss/cmd_auto_learn
+- **plugin_manager.py**: +23 用例, 覆盖 _extract_hooks/_extract_steps/_extract_description/_fmt_hooks/_get_plugins/_cmd_enable/disable/info/list/_load/_save_plugin_manifest/_update_manifest_for
+- 缺测模块 28→27 (auto_learn+plugin_manager 两大文件补齐), 测试 745→795 (+50 零回归)
+
+### 工程化 (P1-3)
+- **arch-lint 增 L0 内部环硬检查**: 原 L0 工具层豁免层间互依赖, 但层内若成环则模块级 import 图不再干净 DAG — PROJECT_REVIEW §2.1 声明失真即因此
+- 新增 `_detect_cycles_in_subgraph` 函数 (DFS 三色标记找环), 检出残留 L0 延迟环 `config←io_helpers←llm_service←utils`
+- arch-lint 由"0 违规"改为"1 违规 (L0-cycle 已声明残留)"; 跨层违规仍 0
+
+### 可靠性 (P1-4)
+- **vector_recall matmul NaN 守卫**: char n-gram 矩阵在极端查询下触发数值溢出 (overflow/invalid/divide by zero RuntimeWarning)
+- 一旦 scores 含 NaN, argpartition/argsort 排序行为异常, NaN 占据 top-K 挤掉有效结果
+- 解法: `np.errstate(invalid/over/divide="ignore")` 包裹乘法 + NaN/inf 降为 -1.0 必落 top-K 外
+- 87 warnings 中 7 次来自此处 → 0
+
+### 变更
+- 测试: 745 → **795 个** (+50, 0 regression), 缺测模块 28→27
+- arch-lint: 0 违规 → 1 违规 (L0-cycle 已声明残留, 跨层仍 0)
+- pytest 用时 9.84s
+
+---
+
+## v12.1.1 (2026-07-06) — 文档漂移根治复发修复 + 循环依赖声明失真更正
+
+### 文档同步 (P2 复发)
+- **P2 复发根治**: README.md 4 处 + SUMMARY.md 2 处 + ci/cangjie/build_and_test.sh 1 处测试数 "539 用例 / 32 文件 / 12s" → "745 用例 / 42 文件 / 10s"（commit `3191a01` 后补测累计 +105 用例未回填文档）
+- **声明真实性更正**: PROJECT_REVIEW.md §2.1 §2.7 §3 §5 声称"模块级循环依赖 0 处、import 图干净 DAG"实为失真 — L0 工具层内残留 1 延迟环 `io_helpers→config→llm_service→(函数体内)utils→io_helpers`，arch-lint 豁免层内依赖故未报。本轮更正为"跨层循环 0 处，L0 内残留 1 延迟环"
+
+### 变更
+- 测试基线文档同步: 声明 539/640 → 实测 745 用例 / 42 文件 (9.91s)
+- PROJECT_REVIEW 循环依赖声明失真更正（不改代码，仅改报告声明）
+
+---
+
+## v12.1.0 (2026-07-05) — 文档漂移根治 + 持续治理
+
+### 文档同步 (P2)
+- **P2-3 (跨四轮遗留)**: skill.yaml + SUMMARY.md categories 六数字改为实际值 (compile 174→76 / link 15→57 / platform 21→61 / dependency 16→29 / runtime 28→31)
+- **P2-4 (跨三轮遗留)**: skill.yaml + pyproject.toml description "10步构建管线" → "11步构建管线"
+- **P2-7**: README 4 处测试数 "512 用例 / 29 文件" → "539 用例 / 32 文件" + badge
+- **P2-8**: SUMMARY.md 全量重生成（版本 v1.0→v12.1.0 / 模块 21→67 / 门禁 G0-G4→G0-G5 / 步骤 10→11 / categories / 项目 7→8 含 httpclient4cj）
+- **P2-9**: ci/cangjie/build_and_test.sh G0 注释 "460 用例门禁" → "539 用例门禁"
+- **P2-10**: 统一 semver 版本号，本条目对应 pyproject.toml v12.1.0
+
+### 持续治理 (延续 v12.1)
+- broad except 治理三批：5 处高危静默吞掉 + 35 处 IO/JSON 边界 + 8 处 YAML/subprocess 边界 (净治理 28 处，105→77)
+- P1 并发写入竞态修复：JSONL 追加用 Lock + os.write 原子化
+- P1-1 远程分发路径命令注入面闭合 (dispatch_v2._build_remote 白名单 + shlex.quote)
+- 新增移植范式模板 templates/porting/ (C/C++/Rust/Go/Java → Cangjie)
+- 归档数据漂移修正：markdown4cj 重建 + httpclient4cj 新建
+
+### 变更
+- 测试从 461 → **539 个** (+78, 0 regression)
+- 测试文件从 27 → **32 个**
+- pytest 全量用时 ~12s (539 passed)
+
+---
+
 ## v12.1 (2026-07-04) — 安全审计 + 单测补齐 (P2/P3)
 
 ### 架构规划

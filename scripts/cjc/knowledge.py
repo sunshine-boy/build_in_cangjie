@@ -5,7 +5,8 @@ cjc/knowledge.py - 知识图谱管理
 import os
 import sys
 from .config import GRAPH_DIR, DOC_DIR
-from .utils import print_status, format_step, save_yaml, save_text, load_text
+from .utils import print_status, format_step
+from .io_helpers import save_yaml, save_text, load_text
 
 
 def cmd_graph(args):

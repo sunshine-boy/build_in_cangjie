@@ -16,7 +16,8 @@ import os
 import sys
 
 from .config import PROJECT_ROOT, GRAPH_DIR, DOC_DIR, ARCHIVES_DIR
-from .utils import print_status, format_step, timestamp, run_cmd
+from .utils import print_status, format_step, timestamp
+from .cmd import run_cmd
 
 
 def check_git_sync(blocking=False):
@@ -30,8 +31,8 @@ def check_git_sync(blocking=False):
         return 2
 
     # 检查远程是否存在
-    rc, _ = run_cmd("git remote get-url origin", capture=True)
-    if not rc:
+    remote_check = run_cmd("git remote get-url origin", capture=True)
+    if not remote_check["success"]:
         return 0  # 无远程，跳过
 
     print_status("W1: 检查主仓库同步状态...", "STEP")
@@ -265,4 +266,4 @@ def cmd_workflow_check(args):
 
 
 # 为了兼容 utils 中的 load_yaml 导入
-from .utils import load_yaml
+from .io_helpers import load_yaml

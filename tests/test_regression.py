@@ -43,7 +43,7 @@ class TestGoldenPatterns:
 
     def test_tokenize_rootword_extraction(self):
         """分词: 提取根词"""
-        from cjc.engine_v2 import _tokenize
+        from cjc.engine_core import _tokenize
 
         tokens = _tokenize("unresolved reference to std.collection")
         assert "unresolv" in tokens or "unresolved" in tokens
@@ -52,7 +52,7 @@ class TestGoldenPatterns:
 
     def test_tokenize_chinese_patterns(self):
         """分词: 中文错误消息"""
-        from cjc.engine_v2 import _tokenize
+        from cjc.engine_core import _tokenize
 
         tokens = _tokenize("类型不匹配：期望 Int64，实际为 String")
         assert len(tokens) > 0
@@ -62,7 +62,7 @@ class TestGoldenPatterns:
 
     def test_load_index_no_crash(self):
         """_load_index 不抛异常且返回非空"""
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         assert isinstance(index, list)
@@ -70,7 +70,7 @@ class TestGoldenPatterns:
 
     def test_match_error_known_patterns(self):
         """已知错误模式能匹配到结果"""
-        from cjc.engine_v2 import match_error_v2
+        from cjc.engine_core import match_error_v2
 
         for error_msg, expected_id, desc in KNOWN_PATTERNS:
             results = match_error_v2(error_msg, enable_rag=False)
@@ -84,14 +84,14 @@ class TestGoldenPatterns:
 
     def test_empty_error_returns_empty(self):
         """空错误消息返回空列表"""
-        from cjc.engine_v2 import match_error_v2
+        from cjc.engine_core import match_error_v2
 
         assert match_error_v2("", enable_rag=False) == []
         assert match_error_v2(None, enable_rag=False) == []
 
     def test_platform_filtering(self):
         """平台感知过滤功能正常"""
-        from cjc.engine_v2 import match_error_v2
+        from cjc.engine_core import match_error_v2
 
         # macOS 平台错误
         results = match_error_v2("dylib not found", platform="macos",
@@ -105,7 +105,7 @@ class TestGoldenPatterns:
 
     def test_confidence_levels(self):
         """匹配结果包含置信度"""
-        from cjc.engine_v2 import match_error_v2
+        from cjc.engine_core import match_error_v2
 
         results = match_error_v2("unresolved reference", enable_rag=False)
         if results:
@@ -124,7 +124,7 @@ class TestIndexIntegrity:
 
     def test_no_duplicate_ids_in_index(self):
         """索引中无重复ID"""
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         ids = [e.get("id") for e in index if e.get("id")]
@@ -159,7 +159,7 @@ class TestIndexIntegrity:
     def test_index_entries_match_kv_files(self):
         """index.tsv 条目数与 .kv 文件数一致"""
         from cjc.config import GRAPH_DIR
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         kv_count = len([f for f in os.listdir(GRAPH_DIR)
@@ -171,7 +171,7 @@ class TestIndexIntegrity:
 
     def test_all_entries_have_required_fields(self):
         """index.tsv 中每条记录都有必需字段"""
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         required = ["id", "title", "category"]
@@ -186,7 +186,7 @@ class TestIndexIntegrity:
 
     def test_category_values_valid(self):
         """category 值合法"""
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         valid_cats = {"compile", "link", "platform", "dependency",
@@ -208,7 +208,7 @@ class TestKvParsability:
     def test_all_kv_files_parsable(self):
         """所有 .kv 文件都能被 load_yaml 成功解析"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         kv_dir = GRAPH_DIR
         errors = []
@@ -232,7 +232,7 @@ class TestKvParsability:
     def test_kv_id_matches_filename(self):
         """KV文件中的id字段与文件名一致"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         mismatches = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -255,7 +255,7 @@ class TestKvParsability:
     def test_kv_severity_valid(self):
         """KV的severity字段合法"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         errors = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -274,7 +274,7 @@ class TestKvParsability:
     def test_kv_match_keywords_present(self):
         """KV的match_keywords字段非空"""
         from cjc.config import GRAPH_DIR
-        from cjc.utils import load_yaml
+        from cjc.io_helpers import load_yaml
 
         empty_kw = []
         for fname in sorted(os.listdir(GRAPH_DIR)):
@@ -304,7 +304,7 @@ class TestFixmeStats:
     def test_fixme_count_report(self):
         """统计所有MD中的FIXME标记数量 (非阻塞, 仅信息)"""
         from cjc.config import DOC_DIR
-        from cjc.utils import load_text
+        from cjc.io_helpers import load_text
 
         total_fixmes = 0
         files_with_fixmes = []
@@ -343,7 +343,7 @@ class TestKnowledgeSnapshot:
 
     def test_category_distribution(self):
         """各分类有合理数量 (防单分类全失效)"""
-        from cjc.engine_v2 import _load_index
+        from cjc.engine_core import _load_index
 
         index = _load_index()
         cats = {}

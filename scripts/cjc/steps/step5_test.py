@@ -2,7 +2,8 @@
 
 from ..driver import step
 from ..config import CJPM_CMD
-from ..utils import print_status, run_cmd
+from ..utils import print_status
+from ..cmd import run_cmd
 
 
 @step("Step5")

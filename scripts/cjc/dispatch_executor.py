@@ -7,6 +7,11 @@ G1 拆分: 从 ~750 行的 dispatch_v2.py 中独立出执行相关函数。
   - _build_single()      单个项目的构建执行器 (子线程)
   - _verify_single()     单个项目 G0-G5 质量门禁验证
   - _verify_and_retry()  构建 + 质量门禁 + 自动打回重做循环
+
+命名消歧 (P5 问题3): 本模块 _build_single 内构造的 ctx (含 project_id /
+version / ver_path / manifest ...) 是「构建上下文」, 与 dispatch_v2.py 的
+ctx (含 projects / parallel / do_verify ...) 是「调度上下文」同名但异构。
+两者无任何字段交集, 互不可通用。下文统一称 build_ctx / dispatch_ctx 以别。
 """
 
 import os
@@ -14,7 +19,8 @@ import time
 import json
 
 from .config import ARCHIVES_DIR, BUILD_STEPS
-from .utils import print_status, format_step, timestamp, load_yaml, log_json
+from .utils import print_status, format_step, timestamp, log_json
+from .io_helpers import load_yaml
 
 
 def _build_single(project_id, version, results_dict):
@@ -34,8 +40,9 @@ def _build_single(project_id, version, results_dict):
 
     results_dict[project_id] = {"status": "building", "started": timestamp(), "steps_completed": 0}
 
-    # 构造 ctx 上下文对象 (对接 driver.py @step 注册表)
-    ctx = {
+    # 构造 build_ctx 构建上下文 (对接 driver.py @step 注册表)
+    # 注意: 这是「构建上下文」, 与 dispatch_v2.py 的「调度上下文」ctx 同名异构, 见模块头注释
+    build_ctx = {
         "project_id": project_id,
         "version": version,
         "ver_path": ver_path,
@@ -54,7 +61,7 @@ def _build_single(project_id, version, results_dict):
 
             try:
                 from .driver import _execute_step
-                _execute_step(step_key, ctx)
+                _execute_step(step_key, build_ctx)
                 results_dict[project_id]["steps_completed"] = len(
                     [k for k in steps[:steps.index(step_key) + 1]]
                 )
@@ -71,6 +78,8 @@ def _build_single(project_id, version, results_dict):
         results_dict[project_id]["completed"] = timestamp()
 
     except Exception as e:
+        # _execute_step 内部已捕获已知异常并 sys.exit, 到此的是真未知异常, 保留 broad 但加日志
+        log_json("error", {"phase": "dispatch_build", "project": project_id, "error": str(e)})
         results_dict[project_id]["status"] = "failed"
         results_dict[project_id]["error"] = str(e)
         results_dict[project_id]["resume_cmd"] = f"cjc-run.py build {project_id} {version}"
@@ -170,8 +179,12 @@ def _verify_and_retry(project_id, version, max_retries=3, results_dict=None):
                 "WARN"
             )
             # 从断点恢复 (重试完整管线, 让缓存跳过已完成步骤)
-            _build_single(project_id, version, {})
+            # P5 问题4: 传同一 status dict 而非空 {}, 首次的 steps_completed/started
+            #           否则被空 dict 覆盖丢失, 最终 results_dict 只反映最后一次
+            retry_status = {"steps_completed": 0}
+            _build_single(project_id, version, retry_status)
             status["retries"] = attempt
+            status["steps_completed"] = retry_status.get("steps_completed", 0)
         else:
             # 超过最大重试次数
             status["status"] = "rejected"

@@ -44,7 +44,7 @@ RUN apt-get update -y && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # ================================================================
-#  Python 3.12+ (pip + pytest + pyyaml)
+#  Python 3.9+ (pip + pytest + pyyaml) — ubuntu:24.04 apt 源即 3.12, 满足最低 + 推荐
 # ================================================================
 RUN apt-get update -y && apt-get install -y --no-install-recommends \
     python3 \

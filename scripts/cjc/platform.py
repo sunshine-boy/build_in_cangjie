@@ -16,7 +16,8 @@ import os
 import sys
 import platform as sys_platform
 
-from .utils import print_status, format_step, run_cmd
+from .utils import print_status, format_step
+from .cmd import run_cmd
 
 
 # === 平台检测 ===
