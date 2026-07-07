@@ -43,11 +43,11 @@ def test_detect_project_types_namespace_agnostic():
 
 def test_record_then_recall(monkeypatch, tmp_path):
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
     # 重置模块级 _MEMORY_DIR 缓存
     import importlib
-    import cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    import cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     record_experience("t/echo4cj", "1.0.0", build_success=True,
                      error_patterns=["type mismatch"],
@@ -60,18 +60,18 @@ def test_record_then_recall(monkeypatch, tmp_path):
 
 def test_recall_memories_empty(monkeypatch, tmp_path):
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
     assert recall_memories("t/anything") == []
 
 
 def test_recall_memories_related_project_scores(monkeypatch, tmp_path):
     """同类项目 (相同类型) recall 评分应高于不相关项目"""
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     record_experience("t/echo4cj", "1.0.0", build_success=True)
     # recall 一个同类项目 (含 echo 关键词)
@@ -87,9 +87,9 @@ def test_record_experience_appends(monkeypatch, tmp_path):
     本用例守此真实行为 (非 bug, 历史经验可重复记录供时序分析)。
     """
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     record_experience("t/proj", "1.0.0", build_success=False)
     record_experience("t/proj", "1.0.0", build_success=True)
@@ -101,9 +101,9 @@ def test_record_experience_appends(monkeypatch, tmp_path):
 
 def test_memory_stats_empty(monkeypatch, tmp_path):
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
     stats = memory_stats()
     assert stats["total"] == 0
     assert stats["success_rate"] == 0
@@ -112,9 +112,9 @@ def test_memory_stats_empty(monkeypatch, tmp_path):
 
 def test_memory_stats_after_records(monkeypatch, tmp_path):
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     record_experience("t/echo4cj", "1.0.0", build_success=True)
     record_experience("t/json4cj", "0.1.0", build_success=False,
@@ -129,9 +129,9 @@ def test_memory_stats_after_records(monkeypatch, tmp_path):
 
 def test_inject_memory_empty(monkeypatch, tmp_path):
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     ctx = {"project_id": "t/new", "version": "1.0"}
     inject_memory_to_context(ctx, "t/new")
@@ -142,9 +142,9 @@ def test_inject_memory_empty(monkeypatch, tmp_path):
 def test_inject_memory_adds_key(monkeypatch, tmp_path):
     """有历史记忆时注入 related_memories 键"""
     monkeypatch.setattr("cjc.config.BUILD_CONTEXT_DIR", str(tmp_path))
-    monkeypatch.setattr("cjc.agent_memory.BUILD_CONTEXT_DIR", str(tmp_path))
-    import importlib, cjc.agent_memory
-    importlib.reload(cjc.agent_memory)
+    monkeypatch.setattr("cjc.agent_memory_core.BUILD_CONTEXT_DIR", str(tmp_path))
+    import importlib, cjc.agent_memory_core
+    importlib.reload(cjc.agent_memory_core)
 
     record_experience("t/echo4cj", "1.0.0", build_success=True,
                      error_patterns=["type err"])

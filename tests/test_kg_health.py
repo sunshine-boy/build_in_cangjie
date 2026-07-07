@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'scripts'))
 @pytest.fixture
 def isolated_health_dir(monkeypatch, tmp_path):
     """隔离健康度量目录到临时路径"""
-    import cjc.kg_health as kh
+    import cjc.kg_health_core as kh
     monkeypatch.setattr(kh, "_HEALTH_DIR", str(tmp_path / "kg_health"))
     return str(tmp_path / "kg_health")
 

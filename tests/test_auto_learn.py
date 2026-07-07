@@ -42,15 +42,15 @@ def test_miss_dir_slash_safety():
 # ─── record_miss / has_miss: 记录写入与检测 ─────────────────────
 
 def test_record_miss_writes_json(monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._AUTO_LEARN_DIR", str(tmp_path / ".al"))
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._AUTO_LEARN_DIR", str(tmp_path / ".al"))
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     record_miss("error: type mismatch", "t/proj", "1.0.0")
     assert has_miss("t/proj", "1.0.0")
 
 
 def test_record_miss_truncates_long_error(monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     long_err = "x" * 5000
     record_miss(long_err, "p", "0.1.0")
@@ -61,7 +61,7 @@ def test_record_miss_truncates_long_error(monkeypatch, tmp_path):
 
 
 def test_has_miss_false_when_absent(monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     assert not has_miss("no/such", "0.0.0")
 
@@ -196,8 +196,8 @@ def test_cleanup_miss_keeps_other_files(tmp_path):
 # ─── cmd_auto_learn: CLI 入口分流 ───────────────────────────────
 
 def test_cmd_auto_learn_no_args_prints(capsys, monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._AUTO_LEARN_DIR", str(tmp_path / ".al"))
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._AUTO_LEARN_DIR", str(tmp_path / ".al"))
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     cmd_auto_learn([])
     out = capsys.readouterr().out
@@ -205,16 +205,16 @@ def test_cmd_auto_learn_no_args_prints(capsys, monkeypatch, tmp_path):
 
 
 def test_cmd_auto_learn_list(capsys, monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._AUTO_LEARN_DIR", str(tmp_path / ".al"))
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._AUTO_LEARN_DIR", str(tmp_path / ".al"))
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     cmd_auto_learn(["list"])
     capsys.readouterr()  # 不报错即通过
 
 
 def test_cmd_auto_learn_drafts(capsys, monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.auto_learn._AUTO_LEARN_DIR", str(tmp_path / ".al"))
-    monkeypatch.setattr("cjc.auto_learn._miss_dir",
+    monkeypatch.setattr("cjc.auto_learn_core._AUTO_LEARN_DIR", str(tmp_path / ".al"))
+    monkeypatch.setattr("cjc.auto_learn_core._miss_dir",
                         lambda pid, v: os.path.join(tmp_path / ".al", pid.replace("/", "-"), v))
     cmd_auto_learn(["drafts"])
     capsys.readouterr()
