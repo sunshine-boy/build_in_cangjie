@@ -120,9 +120,9 @@ def test_get_plugins_scans_both_dirs(monkeypatch, tmp_path):
     disabled.mkdir()
     (active / "a.py").write_text('# desc a\n')
     (disabled / "b.py").write_text('# desc b\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(disabled))
-    monkeypatch.setattr("cjc.plugin_manager._load_plugin_manifest", lambda: {})
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(disabled))
+    monkeypatch.setattr("cjc.plugin_manager_core._load_plugin_manifest", lambda: {})
     plugins = _get_plugins()
     assert "a.py" in plugins and "b.py" in plugins
     assert plugins["a.py"]["enabled"] is True
@@ -135,9 +135,9 @@ def test_get_plugins_skips_underscore_dot(monkeypatch, tmp_path):
     (active / "_init.py").write_text('x=1\n')
     (active / ".hidden.py").write_text('x=1\n')
     (active / "real.py").write_text('# r\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(tmp_path / "dis"))
-    monkeypatch.setattr("cjc.plugin_manager._load_plugin_manifest", lambda: {})
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(tmp_path / "dis"))
+    monkeypatch.setattr("cjc.plugin_manager_core._load_plugin_manifest", lambda: {})
     plugins = _get_plugins()
     assert "real.py" in plugins
     assert "_init.py" not in plugins
@@ -149,9 +149,9 @@ def test_get_plugins_manifest_meta_priority(monkeypatch, tmp_path):
     active = tmp_path / "active"
     active.mkdir()
     (active / "p.py").write_text('# file desc\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(tmp_path / "dis"))
-    monkeypatch.setattr("cjc.plugin_manager._load_plugin_manifest",
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(tmp_path / "dis"))
+    monkeypatch.setattr("cjc.plugin_manager_core._load_plugin_manifest",
                         lambda: {"p": {"description": "manifest desc", "version": "2.0.0", "author": "tester"}})
     plugins = _get_plugins()
     assert plugins["p.py"]["description"] == "manifest desc"
@@ -163,7 +163,7 @@ def test_get_plugins_manifest_meta_priority(monkeypatch, tmp_path):
 
 def test_save_load_plugin_manifest_roundtrip(monkeypatch, tmp_path):
     manifest_file = tmp_path / "plugin.json"
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(manifest_file))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(manifest_file))
     data = {"p": {"description": "d", "enabled": True}}
     _save_plugin_manifest(data)
     loaded = _load_plugin_manifest()
@@ -171,13 +171,13 @@ def test_save_load_plugin_manifest_roundtrip(monkeypatch, tmp_path):
 
 
 def test_load_plugin_manifest_missing_returns_empty(monkeypatch, tmp_path):
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "no.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "no.json"))
     assert _load_plugin_manifest() == {}
 
 
 def test_update_manifest_for_existing(monkeypatch, tmp_path):
     manifest_file = tmp_path / "plugin.json"
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(manifest_file))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(manifest_file))
     _save_plugin_manifest({"p": {"description": "d"}})
     _update_manifest_for("p", enabled=False)
     loaded = _load_plugin_manifest()
@@ -192,9 +192,9 @@ def test_cmd_enable_moves_disabled_to_active(monkeypatch, tmp_path):
     active.mkdir()
     disabled.mkdir()
     (disabled / "p.py").write_text('# p\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(disabled))
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "m.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(disabled))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "m.json"))
     _cmd_enable("p")
     assert not os.path.exists(disabled / "p.py")
     assert os.path.exists(active / "p.py")
@@ -205,9 +205,9 @@ def test_cmd_enable_missing_plugin(monkeypatch, tmp_path, capsys):
     disabled = tmp_path / "disabled"
     active.mkdir()
     disabled.mkdir()
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(disabled))
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "m.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(disabled))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "m.json"))
     _cmd_enable("no_such")
     out = capsys.readouterr().out
     assert "禁用区无此插件" in out
@@ -219,9 +219,9 @@ def test_cmd_disable_moves_active_to_disabled(monkeypatch, tmp_path):
     active.mkdir()
     disabled.mkdir()
     (active / "p.py").write_text('# p\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(disabled))
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "m.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(disabled))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "m.json"))
     _cmd_disable("p")
     assert not os.path.exists(active / "p.py")
     assert os.path.exists(disabled / "p.py")
@@ -233,18 +233,18 @@ def test_cmd_info_known(monkeypatch, tmp_path, capsys):
     active = tmp_path / "active"
     active.mkdir()
     (active / "p.py").write_text('# my plugin\n@step("build")\n')
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(active))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(tmp_path / "dis"))
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "m.json"))
-    monkeypatch.setattr("cjc.plugin_manager._load_plugin_manifest", lambda: {})
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(active))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(tmp_path / "dis"))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "m.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core._load_plugin_manifest", lambda: {})
     _cmd_info("p")
     out = capsys.readouterr().out
     assert "my plugin" in out or "p" in out
 
 
 def test_cmd_list_empty(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr("cjc.plugin_manager.PLUGINS_DIR", str(tmp_path / "a"))
-    monkeypatch.setattr("cjc.plugin_manager.DISABLED_DIR", str(tmp_path / "d"))
-    monkeypatch.setattr("cjc.plugin_manager.MANIFEST_FILE", str(tmp_path / "m.json"))
+    monkeypatch.setattr("cjc.plugin_manager_core.PLUGINS_DIR", str(tmp_path / "a"))
+    monkeypatch.setattr("cjc.plugin_manager_core.DISABLED_DIR", str(tmp_path / "d"))
+    monkeypatch.setattr("cjc.plugin_manager_core.MANIFEST_FILE", str(tmp_path / "m.json"))
     _cmd_list()
     capsys.readouterr()  # 不报错即通过
