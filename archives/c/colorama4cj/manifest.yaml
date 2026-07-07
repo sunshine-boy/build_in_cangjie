@@ -1,0 +1,10 @@
+name: colorama4cj
+id: c/colorama4cj
+description: 'colorama 0.4.7dev1 的仓颉语言移植版 (跨平台 ANSI 终端颜色, Python → Cangjie 完整移植)'
+license: BSD-3-Clause
+cangjie_version: '1.0.5'
+platforms: [macos, linux, windows, harmonyos]
+repo_url: 'https://github.com/tartley/colorama'
+tags: [cangjie, ansi, terminal, color, ported]
+category: 终端UI
+build_status: built
