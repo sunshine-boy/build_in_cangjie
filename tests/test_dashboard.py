@@ -77,7 +77,7 @@ class TestLoadBuildHeatmapData:
     def test_each_has_day_count(self):
         data = _load_build_heatmap_data(days=3)
         for item in data:
-            assert "day" in item
+            assert "full" in item
             assert "count" in item
 
 
