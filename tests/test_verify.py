@@ -161,7 +161,7 @@ class TestRunVerify:
 
     def test_g0_cached_skip(self, tmp_path, monkeypatch):
         """G0: src_hash 未变化 + 产物存在 → 跳过构建 pass"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {
             "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc123"},
@@ -179,7 +179,7 @@ class TestRunVerify:
 
     def test_g0_rebuild_when_hash_diff(self, tmp_path, monkeypatch):
         """G0: 源码变更 → 执行干净构建"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "old"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "new_hash")
@@ -190,7 +190,7 @@ class TestRunVerify:
 
     def test_g1_no_target_fail(self, tmp_path, monkeypatch):
         """G1: 无 target 目录 → fail"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
@@ -203,7 +203,7 @@ class TestRunVerify:
 
     def test_g1_missing_products_fail(self, tmp_path, monkeypatch):
         """G1: target 存在但无产物 → fail"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
@@ -217,7 +217,7 @@ class TestRunVerify:
 
     def test_g2_run_pass(self, tmp_path, monkeypatch):
         """G2: cjpm run 成功 → pass"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
@@ -231,7 +231,7 @@ class TestRunVerify:
 
     def test_g2_run_fail(self, tmp_path, monkeypatch):
         """G2: cjpm run 失败 → fail"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
@@ -246,7 +246,7 @@ class TestRunVerify:
 
     def test_g3_platforms_partial(self, tmp_path, monkeypatch):
         """G3: 仅 1 平台 → partial, ≥2 平台 → pass"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {
             "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
@@ -263,7 +263,7 @@ class TestRunVerify:
 
     def test_g3_platforms_pass(self, tmp_path, monkeypatch):
         """G3: ≥2 平台 → pass"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {
             "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
@@ -280,7 +280,7 @@ class TestRunVerify:
 
     def test_g4_missing_fields_fail(self, tmp_path, monkeypatch):
         """G4: 缺必填字段 → fail"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
@@ -294,7 +294,7 @@ class TestRunVerify:
 
     def test_g4_all_fields_present_pass(self, tmp_path, monkeypatch):
         """G4: 字段齐 + notes.md 存在 → pass"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {
             "build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"},
@@ -313,7 +313,7 @@ class TestRunVerify:
 
     def test_g5_skipped_when_check_false(self, tmp_path, monkeypatch):
         """G5: check_g5=False → skipped"""
-        from cjc import verify
+        from cjc import verify_core as verify
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
