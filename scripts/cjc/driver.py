@@ -316,7 +316,13 @@ def cmd_build(args):
     except Exception as e:
         log_json("error", {"phase": "post_build", "action": "save_cache", "error": str(e)})
         print_status(f"构建缓存保存失败 (不影响产物): {e}", "WARN")
-    
+
+    # State 模式合规收尾: 全步骤成功走完 → BUILDING 转 SUCCESS
+    # 此前漏写, build_status 傅留 BUILDING, finish.py 读 manifest 误判未完成。
+    # 走 transition() 守卫而非直写, 与 cmd_build 启动时 transition(BUILDING) 对称。
+    _transition(ctx["manifest"], _BuildState.SUCCESS)
+    save_yaml(ctx["manifest_path"], ctx["manifest"])
+
     total_elapsed = time.time() - ctx["start_time"]
     print(f"\n{'═' * 60}")
     print(f"  ✅ 构建管线完成 ({len(step_keys)} 步, {total_elapsed:.1f}s)")
