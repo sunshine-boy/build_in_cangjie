@@ -61,6 +61,17 @@ def _run_g5_check(project_id, ver_path, manifest):
         dict: {"status": "pass"|"partial"|"fail", "detail": {...}}
     """
     src_dir = manifest.get("build_config", {}).get("src_dir", "")
+    # 多模块项目: src_dir 指向 demo 子包时, G5 完备性应扫描上层 src/ 整个目录
+    # 判据: src_dir 下无 cjpm.toml (即非构建根) 则原样用; 若是构建根子包则向上一层
+    if src_dir and os.path.isdir(src_dir):
+        src_parent = os.path.dirname(src_dir)
+        # src_dir 是构建根 (含 cjpm.toml) 且父目录含其他子模块 → 扫父目录
+        if os.path.exists(os.path.join(src_dir, "cjpm.toml")) and os.path.isdir(src_parent):
+            sub_siblings = [d for d in os.listdir(src_parent)
+                            if os.path.isdir(os.path.join(src_parent, d))
+                            and os.path.exists(os.path.join(src_parent, d, "cjpm.toml"))]
+            if len(sub_siblings) >= 2:   # 多模块项目
+                src_dir = src_parent
     modules = _scan_src_modules(src_dir) if src_dir else {}
 
     total_modules = len(modules)
@@ -185,7 +196,10 @@ def run_verify(project_id, version, ver_path, manifest, check_g5=True):
         if not artifacts_exist:
             reason.append("产物缺失")
         print_status(f"G0:{'; '.join(reason)}，执行干净构建...", "INFO")
-        result = run_cmd("cjpm build --clean", cwd=build_dir, timeout=300)
+        # cjpm 1.0.5 的 build 子命令不支持 --clean flag (clean 是独立子命令)
+        # 用 cjpm clean && cjpm build 实现干净构建, 避开 flag 不兼容
+        clean_result = run_cmd("cjpm clean", cwd=build_dir, timeout=60)
+        result = run_cmd("cjpm build", cwd=build_dir, timeout=300)
         passed = result["success"]
         results["G0"] = {"status": "pass" if passed else "fail"}
         if passed and src_hash:
@@ -194,16 +208,32 @@ def run_verify(project_id, version, ver_path, manifest, check_g5=True):
         print_status(f"G0 结果: {results['G0']['status']}",
                      "OK" if results["G0"]["status"] == "pass" else "ERROR")
 
-    # G1: 产物完整性
+    # G1: 产物完整性 — cjpm 产物在 build/release/ 下 (非 target/release/), 多模块项目产物分布各子包
     print_status("G1: 产物完整性...", "STEP")
-    target_dir = os.path.join(build_dir, "target")
+    # 优先扫 build_dir/build/release; 若无产物则向上扫同级各子包 (多模块项目)
+    release_dir = os.path.join(build_dir, "build", "release")
     has_products = False
-    if os.path.exists(target_dir):
-        for root, dirs, files in os.walk(target_dir):
-            if any(not f.endswith(('.o', '.d', '.tmp')) for f in files):
+    scan_dirs = [release_dir]
+    # 多模块项目: src_dir 指向 demo 子包时, 补充扫描同级各子包的 build/release/
+    src_parent = os.path.dirname(build_dir)
+    if os.path.isdir(src_parent) and src_parent != build_dir:
+        for sub in os.listdir(src_parent):
+            sub_release = os.path.join(src_parent, sub, "build", "release")
+            if os.path.isdir(sub_release) and sub_release not in scan_dirs:
+                scan_dirs.append(sub_release)
+    for rd in scan_dirs:
+        if not os.path.exists(rd):
+            continue
+        for root, dirs, files in os.walk(rd):
+            if any(not f.endswith(('.o', '.d', '.tmp', '.o.d', '-cache.json', '.build-logs'))
+                   and not f.endswith('.log')
+                   for f in files):
                 has_products = True
                 break
-    g1_detail = {"has_target_dir": os.path.exists(target_dir), "has_products": has_products}
+        if has_products:
+            break
+    g1_detail = {"has_release_dir": os.path.exists(release_dir), "has_products": has_products,
+                 "scanned_dirs": len(scan_dirs)}
     results["G1"] = {"status": "pass" if has_products else "fail", "detail": g1_detail}
     print_status(f"G1 结果: {results['G1']['status']}",
                  "OK" if results["G1"]["status"] == "pass" else "WARN")
