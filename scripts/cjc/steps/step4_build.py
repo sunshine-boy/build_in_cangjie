@@ -54,7 +54,10 @@ def _step4_build(ctx):
                 print(f"     → {m.get('solution', m.get('root_cause', ''))[:150]}")
         else:
             print_status("知识图谱未匹配到结果，可尝试 cjc-run.py corpus search 搜索官方文档", "INFO")
-            # A2 自动学习闭环: 记录引擎未命中的错误
+        # A2 自动学习闭环: 无 high/medium 置信度匹配时记录 miss 供后续沉淀
+        # (低置信度 low 通用条目对用户无实际帮助, 应触发 miss 记录)
+        has_confident_match = any(m.get("confidence") in ("high", "medium") for m in matches)
+        if not has_confident_match:
             try:
                 from ..auto_learn import record_miss
                 record_miss(error_msg, project_id, version,

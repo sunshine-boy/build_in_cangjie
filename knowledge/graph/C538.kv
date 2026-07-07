@@ -1,0 +1,11 @@
+id: C538
+title: "仓颉 Int64.parse 不存在, 用 tryParse + std.convert"
+category: compile
+severity: error
+match_keywords: "undeclared identifier 'parse', Int64.parse, Int64 tryParse"
+root_cause: |
+  仓颉 Int64 解析用 tryParse(s): Option<Int64> (Parsable 接口), 需 import std.convert.*
+solution: |
+  Int64.parse(s) → Int64.tryParse(s) + import std.convert.*; 返回 Option<Int64> 用 match 解包
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

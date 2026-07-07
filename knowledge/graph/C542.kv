@@ -1,0 +1,11 @@
+id: C542
+title: "仓颉 init 是关键字, 不能作普通函数名"
+category: compile
+severity: error
+match_keywords: "expected a func name after keyword 'func', found keyword 'init', func init"
+root_cause: |
+  仓颉 init 是构造器关键字, 不能作普通函数名; 移植 Python init() 时须改名
+solution: |
+  func init(...) → func initConsole(...)/initialize(...); 同步更新所有调用方
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

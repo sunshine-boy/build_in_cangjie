@@ -1,0 +1,11 @@
+id: C534
+title: "仓颉无 Tuple 类型, 用 struct 替代"
+category: compile
+severity: error
+match_keywords: "undeclared type name 'Tuple', Option<Tuple<"
+root_cause: |
+  仓颉没有 Python 的 Tuple 类型, 多值返回须用 struct/class 封装
+solution: |
+  自定义 struct 替代 Tuple (如 struct CsiMatch { let start: Int64; ... }); 仓颉无多元组
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

@@ -1,0 +1,11 @@
+id: C533
+title: "仓颉 Unit 字面量是 () 非 Unit()"
+category: compile
+severity: error
+match_keywords: "expected expression after '(', found keyword 'Unit', Some(Unit())"
+root_cause: |
+  仓颉 Unit 是类型, 字面量是 () (空元组), 不是构造器; Some(Unit()) 非法
+solution: |
+  Some(Unit()) → Some(()); Unit 字面量统一用 ()
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

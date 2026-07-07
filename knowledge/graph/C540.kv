@@ -1,0 +1,11 @@
+id: C540
+title: "仓颉 1.0.5 泛型构造 Array<T>(size,repeat!:) 解析缺陷"
+category: compile
+severity: error
+match_keywords: "unclosed delimiter, Array<Int64>(size:, repeat!:, generic constructor named parameter"
+root_cause: |
+  仓颉 1.0.5 (cjpm) 对 泛型构造 + �命名参数 的解析有缺陷, 即使 size 是位置参数也报 unclosed delimiter
+solution: |
+  用字面量 [] + concat 绕开动态扩容; 或预分配字面量 [0,0,0] + fill; 避免 Array<T>(size, repeat!:)
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

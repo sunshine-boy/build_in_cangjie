@@ -1,0 +1,11 @@
+id: C536
+title: "仓颉 String.runes() 返回迭代器不可下标, 用 toRuneArray()"
+category: compile
+severity: error
+match_keywords: "invalid subscript operator [] on Class-Iterator, runes(), Iterator<Rune>"
+root_cause: |
+  仓颉 String.runes() 返回 Iterator<Rune> (不能下标访问); 需随机访问须用 Array<Rune>
+solution: |
+  let runes = text.runes() → let runes: Array<Rune> = text.toRuneArray(); Array 支持 [] 和切片 [a..b]
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

@@ -1,0 +1,11 @@
+id: C537
+title: "仓颉 String.fromRunes 不存在, 用 String(Array<Rune>)"
+category: compile
+severity: error
+match_keywords: "'fromRunes' is not a member of struct 'String', String from runes"
+root_cause: |
+  仓颉 String 无 fromRunes 方法, 用 init(value: Array<Rune>) 构造器
+solution: |
+  String.fromRunes(arr) → String(arr) (Array<Rune> 切片可直接传入)
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

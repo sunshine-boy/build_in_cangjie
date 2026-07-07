@@ -1,0 +1,11 @@
+id: C535
+title: '仓颉 Rune 字面量用 r"x" 非 Rune("x")'
+category: compile
+severity: error
+match_keywords: 'numeric type conversion must have a numeric type, Rune construction'
+root_cause: |
+  仓颉 Rune("0") 会尝试把字符串转数值, 不是从字符构造; Rune 字面量用 r"x" 前缀
+solution: |
+  Rune("x") → r"x" (Rune 字面量); Unicode 转义 r"\\u{1B}"; 比较 Rune 直接用 >= <= ==
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

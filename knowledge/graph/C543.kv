@@ -1,0 +1,11 @@
+id: C543
+title: "仓颉命名实参调用用 name: expr 不带 !"
+category: compile
+severity: error
+match_keywords: "unclosed delimiter, named argument call, name!: expr, named parameter prefix"
+root_cause: |
+  仓颉命名参数 ! 仅在定义处; 调用处用 name: expr (不带 !); 带 ! 会报 unclosed delimiter
+solution: |
+  调用方 name!: expr → name: expr; 定义处保留 name!: T = expr
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

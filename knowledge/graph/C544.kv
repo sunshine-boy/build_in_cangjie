@@ -1,0 +1,11 @@
+id: C544
+title: "仓颉 late 字段仅 struct 可用, class 不可"
+category: compile
+severity: error
+match_keywords: "expected declaration, found 'late', late let in class, late binding"
+root_cause: |
+  仓颉 late 姊迟绑定仅适用于 struct, class 不支持; class 需姊迟绑定用 var + Option 先占位
+solution: |
+  class 中 late let x → var x: Option<T> = None, init 完成后赋值 Some(...)
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]
