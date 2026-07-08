@@ -1,0 +1,9 @@
+[README.OpenSource]
+Name = dashu4cj
+Version = 0.4.4
+Upstream = https://github.com/cmpute/dashu
+UpstreamVersion = v0.4.4
+License = MIT OR Apache-2.0
+Language = Cangjie
+CjcVersion = 1.0.5
+Description = 任意精度大数库 — Rust dashu v0.4.4 的仓颉语言移植

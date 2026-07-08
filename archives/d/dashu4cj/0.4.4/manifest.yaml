@@ -1,0 +1,54 @@
+version: '0.4.4'
+build_status: registered
+cangjie_version: '1.0.5'
+dependencies: []
+
+source:
+  upstream: 'https://github.com/cmpute/dashu'
+  upstream_version: 'v0.4.4'
+  adaptation: 'Rust → Cangjie: 任意精度大数库移植'
+  source_dir: 'src/'
+  modules:
+    - name: dashu4cj-base
+      src: src/
+      description: 通用 trait 定义 (Rust dashu-base)
+      upstream: dashu-base
+      upstream_lines: 850
+    - name: dashu4cj-int
+      src: src/
+      description: 任意精度整数 (Rust dashu-int)
+      upstream: dashu-int
+      upstream_lines: 3200
+    - name: dashu4cj-float
+      src: src/
+      description: 任意精度浮点数 (Rust dashu-float)
+      upstream: dashu-float
+      upstream_lines: 2800
+    - name: dashu4cj-ratio
+      src: src/
+      description: 任意精度有理数 (Rust dashu-ratio)
+      upstream: dashu-ratio
+      upstream_lines: 1500
+    - name: dashu4cj-macros
+      src: src/
+      description: 宏用于创建大数 (Rust dashu-macros)
+      upstream: dashu-macros
+      upstream_lines: 200
+
+quality_gates:
+  G0: pending
+  G1: pending
+  G2: pending
+  G3: pending
+  G4: pending
+  G5: pending
+  G6: pending
+
+tpc:
+  release: 'v0.4.4'
+  cjc: '1.0.5'
+  cjcov: pending
+  state: 孵化
+  domain: HOS
+
+notes: ''
