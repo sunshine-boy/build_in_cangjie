@@ -1,0 +1,15 @@
+[package]
+name = "colorama4cj_ansitowin32"
+version = "1.0.0"
+description = "AnsiToWin32 stream proxy + StreamWrapper converter (port of colorama/ansitowin32.py)"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "static"
+[package.build-options]
+compile-option = ""
+link-option = ""
+[dependencies]
+colorama4cj_ansi = { path = "../colorama4cj-ansi" }
+colorama4cj_winterm = { path = "../colorama4cj-winterm" }
+colorama4cj_win32 = { path = "../colorama4cj-win32" }

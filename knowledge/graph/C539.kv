@@ -1,0 +1,11 @@
+id: C539
+title: "仓颉 Option 无 getOrElse, 用 match 解包"
+category: compile
+severity: error
+match_keywords: "'getOrElse' is not a member of enum 'Option', Option getOrElse unwrap_or"
+root_cause: |
+  仓颉 Option 无 getOrElse/getOrElse 方法 (与 Rust 不同), 用 match 解包
+solution: |
+  opt.getOrElse(default) → match (opt) { case Some(v) => v; case None => default }
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

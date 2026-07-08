@@ -1,0 +1,11 @@
+id: C531
+title: '仓颉 Unicode 转义须大括号 \\u{XX}'
+category: compile
+severity: error
+match_keywords: 'expected curly brace in unicode escape, unicode escape'
+root_cause: |
+  仓颉字符串/字符 Unicode 转义要求大括号包裹 \u{XX}, 不接受 Python/C 的 \u00XX 4 位写法
+solution: |
+  全项目 \\u00XX → \\u{XX} (如 \\u001B → \\u{1B}); Rune 字面量用 r"\\u{1B}"
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

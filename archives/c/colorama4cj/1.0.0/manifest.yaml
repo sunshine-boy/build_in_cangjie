@@ -1,0 +1,68 @@
+build_config:
+  platform: darwin
+  src_dir: archives/c/colorama4cj/1.0.0/src/colorama4cj-demo
+build_status: built
+cangjie_version: 1.0.5
+dependencies: []
+last_verified_at: '2026-07-07 23:13:00'
+notes: '适配完成: 6 模�全部编译通过, 仅链接器环境问题阻塞 (同 cjson4cj 坑#8)'
+platform_results: {}
+previous_status: registered
+quality_gates:
+  G0: pending
+  G1: pending
+  G2: pending
+  G3: pending
+  G4: pending
+  G5: pending
+quality_gates_detail: {}
+rework_count: 0
+source:
+  adaptation: Python → Cangjie 完整移植 (上游7模块全覆盖)
+  modules:
+  - description: ANSI 转义码生成模块 — Fore/Back/Style/Cursor 颜色代码
+    language: Cangjie
+    name: colorama4cj-ansi
+    src: src/colorama4cj-ansi/
+    upstream: colorama/ansi.py
+    upstream_lines: 73
+  - description: 初始化模块 — init/deinit/reinit/just_fix_windows_console
+    language: Cangjie
+    name: colorama4cj-initialise
+    src: src/colorama4cj-initialise/
+    upstream: colorama/initialise.py
+    upstream_lines: 120
+  - description: AnsiToWin32 流代理模块 — StreamWrapper + AnsiToWin32 转换器
+    language: Cangjie
+    name: colorama4cj-ansitowin32
+    src: src/colorama4cj-ansitowin32/
+    upstream: colorama/ansitowin32.py
+    upstream_lines: 154
+  - description: Win32 API 绑定模块 — windll/winapi_test (非Windows平台 stub)
+    language: Cangjie
+    name: colorama4cj-win32
+    src: src/colorama4cj-win32/
+    upstream: colorama/win32.py
+    upstream_lines: 95
+  - description: Windows 终端模块 — WinTerm/WinColor/WinStyle + enable_vt_processing
+    language: Cangjie
+    name: colorama4cj-winterm
+    src: src/colorama4cj-winterm/
+    upstream: colorama/winterm.py
+    upstream_lines: 180
+  - description: 功能验证程序 — 端到端用例 (Fore/Back/Style/Cursor/init)
+    language: Cangjie
+    name: colorama4cj-demo
+    src: src/colorama4cj-demo/
+    upstream: demos.py (上游 demo)
+  source_dir: src/
+  upstream: https://github.com/tartley/colorama
+  upstream_version: 0.4.7dev1
+stdx_version: 1.0.5
+tpc:
+  cjc: 1.0.5
+  cjcov: pending
+  domain: HOS
+  release: v1.0.0
+  state: 孵化
+version: 1.0.0

@@ -1,0 +1,11 @@
+id: C532
+title: "仓颉函数默认参数仅命名参数可设"
+category: compile
+severity: error
+match_keywords: "expected ',' or ')', found '=', function parameter default, named parameter"
+root_cause: |
+  仓颉只能为命名参数(带 ! 后缀)设默认值, 非命名参数不能有默认值; 语法 defaultParameter: identifier '!' ':' type '=' expression
+solution: |
+  所有带默认值的参数改为 name!: T = expr (加 ! 后缀); 调用方用 name: expr (不带 !)
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]

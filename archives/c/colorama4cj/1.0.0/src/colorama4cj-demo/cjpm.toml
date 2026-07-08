@@ -1,0 +1,15 @@
+[package]
+name = "colorama4cj_demo"
+version = "1.0.0"
+description = "End-to-end demo — Fore/Back/Style/Cursor/init usage (port of colorama demos)"
+cjc-version = "1.0.5"
+src-dir = ""
+target-dir = "build"
+output-type = "executable"
+[dependencies]
+colorama4cj_initialise = { path = "../colorama4cj-initialise" }
+colorama4cj_ansi = { path = "../colorama4cj-ansi" }
+colorama4cj_ansitowin32 = { path = "../colorama4cj-ansitowin32" }
+[package.build-options]
+compile-option = ""
+link-option = ""

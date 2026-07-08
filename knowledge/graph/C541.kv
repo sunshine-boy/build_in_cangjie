@@ -1,0 +1,11 @@
+id: C541
+title: "仓颉 match case 分支体不能用块语句"
+category: compile
+severity: error
+match_keywords: "expected '=>' in lambda expression, match case block statement, case Some => {"
+root_cause: |
+  仓颉 match case 分支是表达式, 不能含块语句 {...}; 多步操作要拆到分支外
+solution: |
+  case Some(x) => { result[idx] = x; idx++ } → 拆成 case Some(x) => result[idx] = x; 外部 idx++
+verify: "cjc-run.py engine \"<错误消息>\""
+principles: ["P001", "P005"]
