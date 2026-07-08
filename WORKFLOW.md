@@ -110,7 +110,7 @@ python3 cjc-run.py verify-build m/markdown4cj
 主Agent
   │
   ├─ Step 1: agent spawn <project> [version]
-  │   └─ 生成子Agent上下文（SKILL铁律 + CangjieSkills动态技能 + G0-G5）
+  │   └─ 生成子Agent上下文（SKILL铁律 + CangjieSkills动态技能 + G0-G6）
   │
   ├─ Step 2: agent dispatch <proj1> [proj2...]
   │   ├─ 子Agent 1: build → verify → report  ✅
@@ -118,7 +118,7 @@ python3 cjc-run.py verify-build m/markdown4cj
   │   └─ 子Agent N: build → verify → report  ✅
   │
   ├─ Step 3: agent collect [task-id...]
-  │   ├─ 汇总 G0-G5 全部结果
+  │   ├─ 汇总 G0-G6 全部结果
   │   ├─ 生成质量汇总报告表
   │   └─ 不合格项目自动标记打回
   │
@@ -135,7 +135,7 @@ python3 cjc-run.py verify-build m/markdown4cj
 | 内容 | 来源 | 说明 |
 |------|------|------|
 | 6 条铁律 | SKILL.md §1 | R1/R2/R3/R8/R10/R15 |
-| G0-G5 门禁要求 | SKILL.md §4 | 质量检查标准 |
+| G0-G6 门禁要求 | SKILL.md §4 | 质量检查标准 |
 | CangjieSkills | skills_manager.py | 按项目名+任务类型动态解析 |
 | 构建步骤 | BUILD_STEPS | 11 步管线命令 |
 | 完成协议 | agent_runner.py | 子Agent完成后必须 report |
@@ -176,7 +176,7 @@ python3 cjc-run.py workflow-check m/markdown4cj
 ```
   W1: 源码最新?          ✅
   W2: PR 原子性?        ✅ (feat/markdown4cj-1.0.0)
-  W3: 本地验证?          ✅ (G0-G5 passed)
+  W3: 本地验证?          ✅ (G0-G6 passed)
   W4: 知识图谱完整?      ✅ (273 KV⇔MD 全部配套)
   W5: 打回协议?          ✅ (无重做记录)
 ```

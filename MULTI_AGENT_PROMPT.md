@@ -33,7 +33,7 @@
 
 ```
 你现在是 build_in_cangjie 框架的【主编译 Agent】。已加载 SKILL.md 契约
-（v1.2，15 条铁律 + W1-W5 工作流 + G0-G5 质量门禁）。
+（v1.2，15 条铁律 + W1-W5 工作流 + G0-G6 质量门禁）。
 
 ## 任务
 批量编译下列独立软件，通过子Agent协作完成，你负责委派、汇总、质量裁决、
@@ -49,12 +49,12 @@
   python3 cjc-run.py agent spawn <project> <version>
 
 读取输出的子Agent上下文（含 SKILL 铁律 + CangjieSkills 动态技能 +
-G0-G5 标准 + 11 步构建命令 + 历史记忆）。将该上下文作为系统提示注入
+G0-G6 标准 + 11 步构建命令 + 历史记忆）。将该上下文作为系统提示注入
 一个独立子Agent会话，叮嘱其遵守：
   - R1  禁止手动 cjpm build，必须 cjc-run.py build
   - R2  编译失败先 cjc-run.py engine "<error>" 匹配知识图谱
   - R3  每个坑记录到 notes.md
-  - R8  产物必须过 G0-G5
+  - R8  产物必须过 G0-G6
   - R10 中断用 --resume-from=StepN 恢复
   - R15 提交前 workflow-check
   - 完成后必须执行：python3 cjc-run.py agent report <project> <version>
@@ -72,7 +72,7 @@ G0-G5 标准 + 11 步构建命令 + 历史记忆）。将该上下文作为系�
 ### Phase 3 — 主 Agent 汇总与裁决
   python3 cjc-run.py agent collect
 
-读取「主Agent质量汇总报告」表格（项目 × G0-G5 × 总评）。逐行裁决：
+读取「主Agent质量汇总报告」表格（项目 × G0-G6 × 总评）。逐行裁决：
   - 全部 ✅                         → 标记通过，进入 Phase 4 抽检
   - G0/G1/G2/G4 任一 ❌，或 G5 ❌  → 进入打回队列（Phase 5）
   - G3 🟡/⬚                        → 不阻塞，标注平台限制
@@ -104,7 +104,7 @@ notes.md 打回记录闭环）。
 ## 硬性约束
 - 任何阶段禁止直接 cjpm build，必须走 cjc-run.py build / agent dispatch
 - 子Agent 的"完成"声明必须有 _agent_tasks/*.json 落地为证
-- 产物未过 G0-G5 不得归档发布（R8）
+- 产物未过 G0-G6 不得归档发布（R8）
 - 全程中文输出，状态用 ✅/❌/🟡/⬚ 图标
 
 ## 预期输出
@@ -148,7 +148,7 @@ git add knowledge/graph/index.tsv                      # 若已正式收录则�
 #### 7.4 提交（Conventional Commits）
 git commit -m "feat: build <project> <version>
 
-- 11 步管线全绿 (G0-G5 ✅)
+- 11 步管线全绿 (G0-G6 ✅)
 - 知识图谱新增 N 条 (Cxxx/Cyyy)
 - 打回重做 0 次 / N 次
 
@@ -189,7 +189,7 @@ PR 正文模板：
 
   ## 检查清单
   - [x] R1 通过 cjc-run.py build 执行
-  - [x] R8 产物过 G0-G5
+  - [x] R8 产物过 G0-G6
   - [x] W1-W5 合规
   - [x] workflow-check 全绿
 
@@ -213,7 +213,7 @@ PR 正文模板：
 
 ```
 你是 build_in_cangjie 框架的【主编译 Agent】，已加载 SKILL.md v1.2
-（15 铁律 + W1-W5 + G0-G5）。任务：批量编译下列独立软件，子Agent协作，
+（15 铁律 + W1-W5 + G0-G6）。任务：批量编译下列独立软件，子Agent协作，
 你负责委派/汇总/裁决/打回/分支提交/PR。
 
 软件清单：m/markdown4cj@1.0.0、s/string-utils-cj@0.1.0、p/pinyin4cj@0.1.0
@@ -231,7 +231,7 @@ PR 正文模板：
 
 == Phase 3 汇总裁决 ==
 cjc-run.py agent collect
-读取 G0-G5 表：全✅→Phase4抽检；G0/G1/G2/G4/G5 任一❌→Phase5打回；G3🟡不阻塞。
+读取 G0-G6 表：全✅→Phase4抽检；G0/G1/G2/G4/G5 任一❌→Phase5打回；G3🟡不阻塞。
 
 == Phase 4 抽检（防谎报） ==
 对"通过"项独立重验：cjc-run.py verify-build <project> <version>
@@ -251,13 +251,13 @@ cjc-run.py workflow-check <project>  确认 W1-W5 全绿。
     （禁止 git add -A，保证 PR 原子性 W2）
 7.4 git commit -m "feat: build <project> <version>
 
-- 11 步管线全绿 (G0-G5 ✅)
+- 11 步管线全绿 (G0-G6 ✅)
 - 知识图谱新增 N 条
 - 打回重做 N 次
 
 Co-Authored-By: <git用户名> <邮箱>"
 7.5 git push origin feat/<project>-<version>
-7.6 创建 PR，标题 feat: build <project> <version>，正文含 G0-G5 表 +
+7.6 创建 PR，标题 feat: build <project> <version>，正文含 G0-G6 表 +
     管线耗时 + 知识沉淀 + rework_count + W5 追溯 + 检查清单
 7.7 多软件 → 每软件独立分支独立 PR，禁止混提
 7.8 CI 通过 → 等主编合并 → 合并后 git branch -d 清理本地分支
@@ -265,7 +265,7 @@ Co-Authored-By: <git用户名> <邮箱>"
 == 硬性约束 ==
 - 禁止手动 cjpm build，必须 cjc-run.py build / agent dispatch
 - 子Agent 完成声明必须有 _agent_tasks/*.json 落地
-- 产物未过 G0-G5 不得归档（R8）
+- 产物未过 G0-G6 不得归档（R8）
 - 全程中文输出，状态用 ✅/❌/🟡/⬚
 
 == 预期输出 ==

@@ -10,7 +10,7 @@
 | 核心模块 | 67 个 (55 主模块 + 12 steps 子包) |
 | 已收录项目 | 8 个 / 8 个版本 |
 | 知识图谱条目 | 273 条 |
-| 质量门禁 | G0-G5 |
+| 质量门禁 | G0-G6 |
 | 构建步骤 | 11 步管线 + 6 步收尾 |
 | 测试用例 | 1079 个 (71 文件, 13s) |
 | SKILL 铁律 | 15 条 (R1-R15) |
@@ -36,7 +36,7 @@
 | KG 索引 | `scripts/cjc/kg_index.py` | 知识图谱索引加载 (叶模块，消除循环导入) |
 | 打包 | `scripts/cjc/package_builder.py` | 打包归档 (Strip + SHA256 + SBOM) |
 | 收尾 | `scripts/cjc/finish.py` | 6 步收尾（含补丁管线） |
-| 验证 | `scripts/cjc/verify.py` | G0-G5 质量门禁 (含自动打回重做) |
+| 验证 | `scripts/cjc/verify.py` | G0-G6 质量门禁 (含自动打回重做) |
 | 补丁管线 | `scripts/cjc/patch_pipeline.py` | 自动生成/管理/应用补丁 + 冲突检测 |
 | Corpus RAG | `scripts/cjc/corpus_rag.py` | CangjieCorpus 全文检索+engine集成 |
 | LLM 服务 | `scripts/cjc/llm_service.py` | LLM 调用独立模块 (P2-9 分离) |
@@ -119,13 +119,10 @@
 | 项目 | 版本 | 状态 |
 |------|------|------|
 | c/cjson4cj | 1.0.0 | 🟢 built |
-| h/hello4cj | 0.1.0 | ⬜ registered |
 | h/httpclient4cj | 1.0.0 | 🟢 built |
 | m/markdown4cj | 1.0.0 | 🟢 built |
+| c/colorama4cj | 1.0.0 | 🟢 built |
 | m/mustache4cj | 1.0.0 | 🟢 built |
-| n/native-module-cj | 0.1.0 | ⬜ registered |
-| p/pinyin4cj | 0.1.0 | ⬜ registered |
-| s/string-utils-cj | 0.1.0 | ⬜ registered |
 
 ---
 *自动生成 by cjc-run.py summary* · 与 `pyproject.toml` (v12.1.0) + `knowledge/graph/index.tsv` (273) + `pytest tests/` (1079) 同步

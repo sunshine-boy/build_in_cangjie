@@ -67,7 +67,7 @@ AI (逻辑推理) + 结构化约束 (SKILL/铁律) + 经验闭环 (知识图谱)
 │  平台    │ macOS / Linux / Windows / HarmonyOS 四平台             │
 │  Agent   │ 子Agent协作 v2: 主→子委派 + SKILL注入(15条铁律) + 质量汇总│
 │  批量    │ dispatch/agent dispatch: 并行编译 + 远程分发           │
-│  质量    │ G0-G5 六道门禁 + 自动打回重做 (--rework=N)            │
+│  质量    │ G0-G6 七道门禁 + 自动打回重做 (--rework=N)            │
 │  补丁    │ 生成→验证→冲突检测→自动应用→回滚                       │
 │  缓存    │ 本地 SHA256 + 远程缓存 (cj-pkgs/HTTP/文件)             │
 │  增量    │ 步骤级 hash → 文件级 hash → 符号级依赖图               │
@@ -162,7 +162,7 @@ build_in_cangjie/
 │       ├── driver.py          # 11 步构建管线 (注册表模式 + 并行 + 缓存 + 增量)
 │       ├── engine_v2.py       # 错误引擎 v2 (五维评分 + CorpusRAG 兜底)
 │       ├── pre_scan.py        # 预扫描 (8 条规则)
-│       ├── verify.py          # G0-G5 质量门禁
+│       ├── verify.py          # G0-G6 质量门禁
 │       ├── platform.py        # 四平台检测 + 交叉编译
 │       ├── dispatch_v2.py     # 并行批量调度 + 远程分发 (C2)
 │       ├── topology.py        # Kahn 拓扑排序
@@ -176,6 +176,7 @@ build_in_cangjie/
 │       ├── agent_task.py      # Agent 任务存储 + 分区管理
 │       ├── agent_topology.py  # Agent 拓扑视图 (B1)
 │       ├── agent_memory.py    # Agent 记忆持久化 (B3)
+│       ├── decomposer.py      # D3 任务拆解: 适配任务 → 8-11 子任务
 │       ├── atomcode_runner.py # AtomCode Skill 上下文
 │       ├── skills_manager.py  # CangjieSkills 管理
 │       ├── skill_spec.py      # 技能市场 .skillspec (B2)
@@ -193,7 +194,7 @@ build_in_cangjie/
 │       ├── kg_cluster.py      # 知识聚类 + 跨项目迁移 (A4)
 │       ├── edit_tracker.py    # 源码变更追踪 (快照→对比→manifest)
 │       ├── workflow_checks.py # W1-W5 工作流合规
-│       ├── finish.py          # 构建收尾 (6步: 补丁+归档+G0-G5+知识缺口+摘要+定稿)
+│       ├── finish.py          # 构建收尾 (6步: 补丁+归档+G0-G6+知识缺口+摘要+定稿)
 │       ├── summary.py         # 报告汇总
 │       ├── build_metrics.py   # 构建耗时分析 + 耗时预测 (C3) + 并行效率 (F3)
 │       ├── dashboard.py       # HTML 可视化仪表盘 (Gantt图+热力图+饼图)
@@ -318,7 +319,8 @@ build_in_cangjie/
 | `status <project>` | 查看项目状态 |
 | `build <project> <version>` | 完整构建 (11 步管线) |
 | `package <project> <version>` | 打包构建产物 |
-| `verify-build <project> <version>` | 质量门禁验证 (G0-G5) |
+| `decompose <project>` | 适配任务自动拆解 (D3: 5 Phase × 6 子任务类型) |
+| `verify-build <project> <version>` | 质量门禁验证 (G0-G6) |
 | `rollback <project> [--list]` | 一键回滚到上次构建前 (F6) |
 
 ### 智能诊断
@@ -376,7 +378,7 @@ build_in_cangjie/
 |------|------|
 | `agent spawn <proj> [ver]` | 生成子Agent上下文 (含SKILL+技能+记忆) |
 | `agent dispatch <p1> [p2...]` | 委派子Agent并行编译并汇总质量 |
-| `agent report <proj> [ver]` | 子Agent上报构建结果 (G0-G5结构化) |
+| `agent report <proj> [ver]` | 子Agent上报构建结果 (G0-G6结构化) |
 | `agent collect [task-id...]` | 主Agent汇总检查，不合格自动打回 |
 | `agent status` | 查看所有子任务状态 |
 | `agent topology` | Agent 拓扑视图 (B1) |
@@ -435,7 +437,7 @@ Step 6 ⚡   cjfmt + cjlint 检查                ┐
 Step 7 ⚡   cjcov 覆盖率                        ┘ 三步并行执行 (ThreadPoolExecutor)
 Step 8      打包归档 (Strip瘦身 + SHA256签名 + {name}-{ver}-{platform}-{arch}.tar.gz)
 Step 9      部署验证 (解压 + 产物检查 + 可执行文件识别)
-Step 10     收尾归档 (补丁生成 + G0-G5 门禁 + 知识缺口检查 + 编辑变更报告 + 摘要 + 定稿)
+Step 10     收尾归档 (补丁生成 + G0-G6 门禁 + 知识缺口检查 + 编辑变更报告 + 摘要 + 定稿)
 ```
 
 > ＊ 步骤 4 支持构建缓存 (src_hash 匹配时跳过) 和增量构建 (步骤级 hash)  
@@ -455,6 +457,7 @@ Step 10     收尾归档 (补丁生成 + G0-G5 门禁 + 知识缺口检查 + 编
 | G3 | 跨平台可移植性 | 标注平台限制 |
 | G4 | 档案完整 (manifest/报告/笔记) | 标注待完善 |
 | **G5** | **功能完备性 (扫描.cj模块/类/函数/TODO)** | **完成率<50% → ❌ 打回重做** |
+| **G6** | **API 覆盖与测试映射 (REVIEW_SKILL.md)** | **API覆盖率<80% → ❌ 打回重做** |
 
 > `verify-build --rework=N`: 门禁失败时自动注入 notes.md 打回记录、重跑 build 管线、最多重试 N 次
 
@@ -495,7 +498,7 @@ python3 cjc-run.py agent dispatch m/markdown4cj s/string-utils-cj
 # 3. 子Agent上报结构化结果到 _agent_tasks/
 python3 cjc-run.py agent report m/markdown4cj 1.0.0
 
-# 4. 主Agent汇总检查 G0-G5，不合格自动打回
+# 4. 主Agent汇总检查 G0-G6，不合格自动打回
 python3 cjc-run.py agent collect
 
 # 5. 查看所有子任务状态
@@ -505,7 +508,7 @@ python3 cjc-run.py agent status
 典型主Agent→子Agent协作流程：
 ```
 主Agent
-  ├─ agent spawn <project>        # 生成上下文（SKILL + G0-G5 + 动态技能）
+  ├─ agent spawn <project>        # 生成上下文（SKILL + G0-G6 + 动态技能）
   ├─ agent dispatch <p1> <p2>...  # 并行委派编译
   │   ├─ 子Agent 1: build → verify → report  ✅
   │   └─ 子Agent 2: build → verify → report  ❌ (G5<50%)
@@ -588,7 +591,7 @@ python3 cjc-run.py dashboard              # 生成 archives/dashboard.html
 | 测试用例 | **1079 个** (71 文件, 13s) |
 | 知识图谱条目 | **273 条** (index.tsv) |
 | KV 知识文件 | 273 个 |
-| 质量门禁 | **6 道** (G0-G5, 含自动打回) |
+| 质量门禁 | **7 道** (G0-G6, 含自动打回) |
 | SKILL 铁律 | 15 条 |
 | 预扫描规则 | 8 条 |
 | 支持平台 | 4 个 |
