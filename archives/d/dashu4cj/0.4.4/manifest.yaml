@@ -10,30 +10,34 @@ source:
   source_dir: 'src/'
   modules:
     - name: dashu4cj-base
-      src: src/
+      src: src/base.cj
       description: 通用 trait 定义 (Rust dashu-base)
       upstream: dashu-base
       upstream_lines: 850
     - name: dashu4cj-int
-      src: src/
+      src: src/int.cj
       description: 任意精度整数 (Rust dashu-int)
       upstream: dashu-int
       upstream_lines: 3200
     - name: dashu4cj-float
-      src: src/
+      src: src/float.cj
       description: 任意精度浮点数 (Rust dashu-float)
       upstream: dashu-float
       upstream_lines: 2800
     - name: dashu4cj-ratio
-      src: src/
+      src: src/ratio.cj
       description: 任意精度有理数 (Rust dashu-ratio)
       upstream: dashu-ratio
       upstream_lines: 1500
     - name: dashu4cj-macros
-      src: src/
-      description: 宏用于创建大数 (Rust dashu-macros)
+      src: src/macros.cj
+      description: 便捷大数构造宏 (Rust dashu-macros)
       upstream: dashu-macros
       upstream_lines: 200
+    - name: dashu4cj-demo
+      src: src/demo.cj
+      description: 端到端功能验证
+      upstream: dashu 综合测试
 
 quality_gates:
   G0: pending
