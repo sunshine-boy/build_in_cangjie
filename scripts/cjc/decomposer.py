@@ -259,6 +259,53 @@ def _format_as_prompt(tasks, project_id):
     return "\n".join(lines)
 
 
+def generate_dispatch_plan(tasks, project_id, version):
+    """将拆解后的子任务清单转换为 agent dispatch 可消费的调度计划。
+
+    Args:
+        tasks: decompose() 输出的子任务列表
+        project_id: 项目标识
+        version: 版本号
+
+    Returns:
+        dict: {
+            "phases": {phase_num: [task_ids]},
+            "dispatch_commands": [str],  # 逐条 agent dispatch 命令
+            "parallel_groups": [[task_ids]],  # 可并行的子任务组
+        }
+    """
+    from collections import defaultdict
+
+    phases = defaultdict(list)
+    for t in tasks:
+        phases[t["phase"]].append(t["id"])
+
+    # 按 Phase 生成 dispatch 命令
+    commands = []
+    for phase in sorted(phases.keys()):
+        phase_tasks = phases[phase]
+        cmd = f"cjc-run.py agent dispatch {' '.join(phase_tasks)} version={version}"
+        commands.append(cmd)
+
+    # 可并行组: Phase 2 内 module_port 可并行
+    parallel_groups = []
+    for t in tasks:
+        if t["type"] == TASK_PORT:
+            parallel_groups.append([t["id"]])
+    if parallel_groups:
+        # 同 phase 的 port 可合并为并行组
+        parallel_groups = [ [t["id"] for t in tasks if t["type"] == TASK_PORT and t["phase"] == p]
+                           for p in sorted(set(t["phase"] for t in tasks if t["type"] == TASK_PORT)) ]
+        parallel_groups = [g for g in parallel_groups if g]
+
+    return {
+        "phases": dict(phases),
+        "dispatch_commands": commands,
+        "parallel_groups": parallel_groups,
+        "total_tasks": len(tasks),
+    }
+
+
 def cmd_decompose(args):
     """CLI 入口: cjc-run.py decompose <project> [version] [--format=json|table|prompt]"""
     if not args:

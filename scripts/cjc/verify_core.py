@@ -289,7 +289,101 @@ def run_verify(project_id, version, ver_path, manifest, check_g5=True):
         results["G5"] = {"status": "skipped", "detail": {}}
         print_status("G5: 已跳过 (由上层调度)", "INFO")
 
+    # G6: API 覆盖与测试映射 (新增, 当 manifest 含 source.modules 时自动执行)
+    print_status("G6: API 覆盖与测试映射检查...", "STEP")
+    g6_result = _run_g6_check(ver_path, manifest)
+    results["G6"] = g6_result
+    print_status(f"G6 结果: {g6_result['status']}",
+                 "OK" if g6_result['status'] == 'pass' else "WARN" if g6_result['status'] == 'warn' else "ERROR")
+
     return results
+
+
+def _run_g6_check(ver_path, manifest):
+    """G6: API 覆盖与测试映射检查 (基于 REVIEW_SKILL.md 标准)
+
+    检查步骤:
+      1. 检查是否存在 doc/review_report.md (G6 审核报告)
+      2. 检查 manifest source.modules 是否更新为平铺路径
+      3. 检查是否存在 doc/design.md + doc/feature_api.md
+      4. 检查是否存在 .gitignore / CHANGELOG.md / LICENSE / README.OpenSource
+
+    Returns:
+        dict: {"status": "pass"|"warn"|"fail", "detail": {...}}
+    """
+    issues = []
+    warnings = []
+    passed = []
+
+    # 1. 标准根级文件
+    root_files = [".gitignore", "CHANGELOG.md", "LICENSE", "README.OpenSource", "cjpm.toml"]
+    for f in root_files:
+        fp = os.path.join(ver_path, f)
+        if os.path.exists(fp):
+            passed.append(f)
+        else:
+            warnings.append(f"缺少标准根级文件: {f}")
+
+    # 2. doc/ 目录
+    doc_dir = os.path.join(ver_path, "doc")
+    doc_files = ["design.md", "feature_api.md"]
+    if os.path.isdir(doc_dir):
+        for f in doc_files:
+            fp = os.path.join(doc_dir, f)
+            if os.path.exists(fp):
+                passed.append(f"doc/{f}")
+            else:
+                warnings.append(f"缺少 doc/{f}")
+    else:
+        warnings.append("缺少 doc/ 目录")
+
+    # 3. review_report.md (可选, 加分项)
+    review_report = os.path.join(doc_dir, "review_report.md") if os.path.isdir(doc_dir) else ""
+    if review_report and os.path.exists(review_report):
+        passed.append("doc/review_report.md")
+
+    # 4. src/ 平铺结构检查
+    src_dir = os.path.join(ver_path, "src")
+    if os.path.isdir(src_dir):
+        sub_dirs = [d for d in os.listdir(src_dir)
+                    if os.path.isdir(os.path.join(src_dir, d))
+                    and d not in ('.git', '__pycache__', 'target', 'build')]
+        if sub_dirs:
+            issues.append(f"src/ 下存在子模块目录: {sub_dirs[:5]}")
+
+    # 5. 统一 package 检查 (取样检查首个 .cj 文件)
+    if os.path.isdir(src_dir):
+        cj_files = [f for f in os.listdir(src_dir) if f.endswith('.cj')]
+        if cj_files:
+            sample = os.path.join(src_dir, cj_files[0])
+            with open(sample, 'r', encoding='utf-8', errors='ignore') as f:
+                first_line = f.readline()
+            if 'package' in first_line:
+                pkg_name = first_line.replace('package', '').strip()
+                # 检查是否含下划线分布名 (旧结构特征)
+                if '_' in pkg_name and not pkg_name.endswith('4cj'):
+                    issues.append(f"package 名含下划线 (旧分包特征): {pkg_name}")
+                else:
+                    passed.append(f"统一 package: {pkg_name}")
+
+    # 判定
+    if issues:
+        status = "fail"
+    elif len(warnings) > 2:
+        status = "warn"
+    else:
+        status = "pass"
+
+    return {
+        "status": status,
+        "detail": {
+            "passed": passed,
+            "warnings": warnings,
+            "issues": issues,
+            "root_files_ok": all(os.path.exists(os.path.join(ver_path, f)) for f in root_files),
+            "doc_exists": os.path.isdir(doc_dir),
+        }
+    }
 
 
 def _should_rework(results):

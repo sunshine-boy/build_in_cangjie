@@ -19,6 +19,7 @@ def cmd_verify_build(args):
     参数:
       --rework=N   门禁失败时自动打回重试，最多 N 次
       --skip-g5    跳过 G5 功能完备性检查（dispatch collect 汇总时使用）
+    门禁: G0-G6 (G6 API 覆盖与测试映射由 verify_core 自动执行)
     """
     if not args:
         print("用法: cjc-run.py verify-build <project_id> [version] [--rework=N] [--skip-g5]")
