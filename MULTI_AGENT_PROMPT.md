@@ -2,7 +2,7 @@
 
 > **用途**: 主 Agent 批量委派子 Agent 编译多个独立仓颉软件，并完成质量裁决、打回重做、分支提交与 PR 的全链路协同。
 > **适用工具**: AtomCode（加载 SKILL 后注入本提示词）
-> **契约依赖**: [SKILL.md](./SKILL.md) v1.2（15 铁律 + W1-W5 + G0-G5）· [WORKFLOW.md](./knowledge/WORKFLOW.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
+> **契约依赖**: [SKILL.md](./SKILL.md) v1.2（15 铁律 + W1-W5 + G0-G6）· [REVIEW_SKILL.md](./REVIEW_SKILL.md) · [WORKFLOW.md](./knowledge/WORKFLOW.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
 
 ---
 
@@ -12,10 +12,12 @@
 
 | 提示词阶段 | 工程实现 | 对齐状态 |
 |---|---|---|
-| 加载 SKILL / 注入子 Agent | `agent spawn` → `generate_subagent_context` 注入 SKILL.md + 6 铁律 + G0-G5 | ✅ |
-| 每个软件一个子 Agent | `agent dispatch <proj1> [proj2...]` 逐项目委派 | ✅ |
-| 子 Agent 执行编译 | `execute_and_report` → `cmd_build` + `run_verify(G5)` + 写 `_agent_tasks/*.json` | ✅ |
-| 主 Agent 汇总裁决 | `agent collect` → `collect_and_check` 生成 G0-G5 表 + 打回列表 | ✅ |
+| 主任务自动拆解 | `decompose` → `_decompose_from_manifest` 输出结构化子任务 | ✅ **D3 新增** |
+| 加载 SKILL / 注入子 Agent | `agent spawn` → `generate_subagent_context` 注入 SKILL.md + 铁律 + G0-G6 | ✅ (已含 G6) |
+| 每个子任务一个子 Agent | `agent dispatch <sub-task-id>` 逐子任务委派 | ✅ |
+| 子 Agent 执行编译/移植 | `execute_and_report` → `cmd_build` + `run_verify(G6)` + 写 `_agent_tasks/*.json` | ✅ |
+| 主 Agent 汇总裁决 | `agent collect` → `collect_and_check` 生成 G0-G6 表 + 打回列表 | ✅ (已含 G6) |
+| 审核 Agent 独立验收 | `agent spawn task_type=review` → 注入 REVIEW_SKILL.md + RV 铁律 | ✅ **新增** |
 | 打回重做 | `verify-build --rework=N` 自动注入 notes.md + 重跑 build + 重试上限 | ✅ |
 | 合规闭环 | `workflow-check` W1-W5（含 W5 打回协议追溯） | ✅ |
 

@@ -10,13 +10,13 @@ source:
   source_dir: 'src/'
   modules:
     - name: mustache4cj-parser
-      src: src/mustache4cj-parser/
-      files: [mustache4cj_parser.cj, parser/token.cj, parser/parser.cj]
+      src: src/token.cj + parser_impl.cj
+      files: [token.cj, parser_impl.cj]
     - name: mustache4cj-core
-      src: src/mustache4cj-core/
-      files: [mustache4cj_core.cj, core/mustache.cj]
+      src: src/mustache.cj
+      files: [mustache.cj]
     - name: mustache4cj-demo
-      src: src/mustache4cj-demo/
+      src: src/demo.cj
       files: [demo.cj]
 
 test_results:

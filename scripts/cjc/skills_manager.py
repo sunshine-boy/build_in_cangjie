@@ -342,6 +342,7 @@ def get_skills_for_agent(task_type="build"):
         "test": ["unittest", "cjpm"],
         "verify": ["cjfmt", "cjlint", "cjcov", "cangjie-regulations"],
         "package": ["cjpm"],
+        "review": ["review_skill", "api_coverage", "test_mapping", "signature_check"],
     }
 
     keys = relevant_keys.get(task_type, ["cjpm", "cjc"])

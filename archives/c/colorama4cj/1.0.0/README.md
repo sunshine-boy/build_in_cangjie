@@ -1,10 +1,10 @@
 # colorama4cj
 
-> colorama 0.4.7dev1 的仓颉语言（Cangjie）完整移植版
+> colorama 0.4.6 的仓颉语言（Cangjie）完整移植版
 
 ## 上游
 - 仓库: https://github.com/tartley/colorama
-- 版本: 0.4.7dev1
+- 版本: 0.4.6
 - 许可证: BSD-3-Clause
 
 ## 模块映射 (G5 完备性)

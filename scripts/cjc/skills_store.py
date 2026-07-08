@@ -33,6 +33,7 @@ SKILL_MAP = {
     "test": ["unittest", "cjpm"],
     "verify": ["cjfmt", "cjlint", "cjcov", "cangjie-regulations"],
     "package": ["cjpm", "packaging"],
+    "review": ["review_skill", "api_coverage", "test_mapping", "signature_check"],
 }
 
 # 项目类型 → 推荐技能映射 (v2 动态解析用)

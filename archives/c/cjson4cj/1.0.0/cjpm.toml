@@ -1,0 +1,18 @@
+[dependencies]
+
+[package]
+  cjc-version = "1.0.5"
+  compile-option = ""
+  description = "cjson4cj"
+  link-option = ""
+  name = "cjson4cj"
+  output-type = "static"
+  src-dir = "src"
+  target-dir = "build"
+  version = "1.0.0"
+  package-configuration = {}
+  scripts = {}
+
+[profile]
+  build = {incremental = false, lto = ""}
+  test = {}

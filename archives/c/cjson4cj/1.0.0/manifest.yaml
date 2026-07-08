@@ -1,6 +1,6 @@
 build_config:
   platform: darwin
-  src_dir: archives/c/cjson4cj/1.0.0/src/cjson4cj-demo
+  src_dir: archives/c/cjson4cj/1.0.0
 build_status: built
 cangjie_version: 1.0.5
 dependencies: []
@@ -54,25 +54,25 @@ source:
   - description: 核心模块 — JSON 类型树/解析/打印/构建/增删改/比较/内存
     language: Cangjie
     name: cjson4cj-core
-    src: src/cjson4cj-core/
+    src: src/types.cj + parse.cj + memory.cj + operations.cj + print.cj + numparse.cj
     upstream: cJSON.c + cJSON.h
     upstream_lines: 3512
   - description: 工具模块 — JSON Pointer/Path/Patch/MergePatch/Sort
     language: Cangjie
     name: cjson4cj-utils
-    src: src/cjson4cj-utils/
+    src: src/pointer.cj + patch.cj
     upstream: cJSON_Utils.c + cJSON_Utils.h
     upstream_lines: 1569
   - description: 模糊测试模块 — AFL/libFuzzer 读入入口
     language: Cangjie
     name: cjson4cj-fuzz
-    src: src/cjson4cj-fuzz/
+    src: src/fuzz.cj
     upstream: fuzzing/afl.c + cjson_read_fuzzer.c + fuzz_main.c
     upstream_lines: 307
   - description: 功能验证程序 — 端到端用例
     language: Cangjie
     name: cjson4cj-demo
-    src: src/cjson4cj-demo/
+    src: src/demo.cj
     upstream: test.c (main demo)
   source_dir: src/
   upstream: https://github.com/DaveGamble/cJSON

@@ -141,6 +141,8 @@ COMMANDS = {
     "incremental":    ("cjc.incremental_cache","cmd_incremental"),
     # D2 TPC 移植自动化
     "port":           ("cjc.port",            "cmd_port"),
+    # D3 任务拆解 (Phase 0: 适配任务自动分解)
+    "decompose":      ("cjc.decomposer",      "cmd_decompose"),
     # E4 构建溯源
     "trace":          ("cjc.trace",           "cmd_trace"),
     # F2 根因分类器

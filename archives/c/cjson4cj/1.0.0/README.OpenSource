@@ -1,0 +1,9 @@
+[README.OpenSource]
+Name = cjson4cj
+Version = 1.0.0
+Upstream = https://github.com/DaveGamble/cJSON
+UpstreamVersion = v1.7.19
+License = MIT
+Language = Cangjie
+CjcVersion = 1.0.5
+Description = cJSON v1.7.19 的仓颉语言完整移植版 — JSON 解析/打印/工具/模糊测试

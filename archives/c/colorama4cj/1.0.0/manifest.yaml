@@ -1,6 +1,6 @@
 build_config:
   platform: darwin
-  src_dir: archives/c/colorama4cj/1.0.0/src/colorama4cj-demo
+  src_dir: archives/c/colorama4cj/1.0.0
 build_status: built
 cangjie_version: 1.0.5
 dependencies: []
@@ -23,41 +23,41 @@ source:
   - description: ANSI 转义码生成模块 — Fore/Back/Style/Cursor 颜色代码
     language: Cangjie
     name: colorama4cj-ansi
-    src: src/colorama4cj-ansi/
+    src: src/ansi.cj
     upstream: colorama/ansi.py
     upstream_lines: 73
   - description: 初始化模块 — init/deinit/reinit/just_fix_windows_console
     language: Cangjie
     name: colorama4cj-initialise
-    src: src/colorama4cj-initialise/
+    src: src/initialise.cj
     upstream: colorama/initialise.py
     upstream_lines: 120
   - description: AnsiToWin32 流代理模块 — StreamWrapper + AnsiToWin32 转换器
     language: Cangjie
     name: colorama4cj-ansitowin32
-    src: src/colorama4cj-ansitowin32/
+    src: src/ansitowin32.cj
     upstream: colorama/ansitowin32.py
     upstream_lines: 154
   - description: Win32 API 绑定模块 — windll/winapi_test (非Windows平台 stub)
     language: Cangjie
     name: colorama4cj-win32
-    src: src/colorama4cj-win32/
+    src: src/win32.cj
     upstream: colorama/win32.py
     upstream_lines: 95
   - description: Windows 终端模块 — WinTerm/WinColor/WinStyle + enable_vt_processing
     language: Cangjie
     name: colorama4cj-winterm
-    src: src/colorama4cj-winterm/
+    src: src/winterm.cj
     upstream: colorama/winterm.py
     upstream_lines: 180
-  - description: 功能验证程序 — 端到端用例 (Fore/Back/Style/Cursor/init)
+  - description: 功能验证程序 — �端到端用例 (Fore/Back/Style/Cursor/init)
     language: Cangjie
     name: colorama4cj-demo
-    src: src/colorama4cj-demo/
+    src: src/demo.cj
     upstream: demos.py (上游 demo)
   source_dir: src/
   upstream: https://github.com/tartley/colorama
-  upstream_version: 0.4.7dev1
+  upstream_version: 0.4.6
 stdx_version: 1.0.5
 tpc:
   cjc: 1.0.5

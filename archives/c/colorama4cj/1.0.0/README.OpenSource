@@ -1,0 +1,9 @@
+[README.OpenSource]
+Name = colorama4cj
+Version = 1.0.0
+Upstream = https://github.com/tartley/colorama
+UpstreamVersion = 0.4.6
+License = BSD-3-Clause
+Language = Cangjie
+CjcVersion = 1.0.5
+Description = colorama 0.4.6 的仓颉语言完整移植版 — ANSI 转义码生成与 Windows 终端颜色代理

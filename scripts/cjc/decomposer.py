@@ -1,0 +1,294 @@
+"""cjc/decomposer.py — 主任务拆解为结构化子任务 (Phase 0)
+
+功能:
+  将 "适配 xxx 库" 的主任务自动拆解为多个可委派给子Agent的
+  结构化子任务 (upstream_analysis → module_port_N → test_mapping → review)。
+  每个子任务包含: id / type / target / skill 依赖 / 产出物 / 优先级。
+
+用法:
+  cjc-run.py decompose <project> [version] [--format=json|table|prompt]
+  cjc-run.py agent spawn <project> [version] task=adapt   (自动触发 decompose)
+
+输出:
+  JSON 子任务列表，可直接喂入 agent dispatch。
+"""
+
+import os
+import json
+import sys
+from datetime import datetime
+
+# ─── 子任务类型常量 ───────────────────────────────────────
+TASK_ANALYSIS  = "upstream_analysis"   # 上游分析: 枚举 API/模块/测试
+TASK_PORT      = "module_port"         # 模块移植: 一个上游模块 → 一个子任务
+TASK_TEST      = "test_mapping"        # 测试映射: 枚举上游测试 → 映射 Cangjie 验证
+TASK_REVIEW    = "review"              # G6 审核: API 覆盖率 + 测试映射 + 签名校验
+TASK_DOC       = "documentation"       # 文档生成: README / doc/design.md / feature_api.md
+TASK_PACKAGE   = "package"             # 打包归档: cjpm.toml / manifest / CHANGELOG
+
+# 子任务 skill 映射
+TASK_SKILL_MAP = {
+    TASK_ANALYSIS: ["analyze", "upstream", "cangjie-regulations"],
+    TASK_PORT:     ["cjpm", "cjc", "cffi", "compile_option"],
+    TASK_TEST:     ["unittest", "cjpm", "test_mapping"],
+    TASK_REVIEW:   ["review_skill", "api_coverage", "test_mapping", "signature_check"],
+    TASK_DOC:      ["documentation", "markdown"],
+    TASK_PACKAGE:  ["cjpm", "packaging"],
+}
+
+# 子任务依赖关系 (先决条件)
+TASK_PRECEDENCE = {
+    TASK_ANALYSIS: [],                          # Phase 1: 无前置
+    TASK_PORT:     [TASK_ANALYSIS],             # Phase 2: 需分析结果
+    TASK_TEST:     [TASK_PORT],                 # Phase 3: 需移植完成
+    TASK_DOC:      [TASK_PORT],                 # Phase 3.5: 可并行于 test
+    TASK_REVIEW:   [TASK_PORT, TASK_TEST],      # Phase 4: 需移植+测试
+    TASK_PACKAGE:  [TASK_REVIEW],               # Phase 5: 审核通过后打包
+}
+
+
+def decompose(project_id, version="latest", manifest=None, format="json"):
+    """主入口: 从 manifest 自动拆解为子任务列表。
+
+    Args:
+        project_id: 项目标识 (如 "c/colorama4cj")
+        version: 版本号
+        manifest: 可选预加载的 manifest dict; None 则自动加载
+        format: 输出格式 (json / table / prompt)
+
+    Returns:
+        list[dict]: 结构化子任务列表
+    """
+    if manifest is None:
+        manifest = _load_manifest(project_id, version)
+
+    tasks = _decompose_from_manifest(project_id, version, manifest)
+
+    if format == "table":
+        _print_table(tasks)
+    elif format == "prompt":
+        return _format_as_prompt(tasks, project_id)
+
+    return tasks
+
+
+def _load_manifest(project_id, version):
+    """加载 manifest.yaml"""
+    from .registry import _resolve_project_path
+    from .io_helpers import load_yaml
+
+    ver_path = os.path.join(_resolve_project_path(project_id), version)
+    manifest_path = os.path.join(ver_path, "manifest.yaml")
+    if not os.path.exists(manifest_path):
+        raise FileNotFoundError(f"manifest.yaml 不存在: {manifest_path}")
+    return load_yaml(manifest_path) or {}
+
+
+def _decompose_from_manifest(project_id, version, manifest):
+    """从 manifest 信息自动拆解子任务。"""
+    source = manifest.get("source", {})
+    upstream = source.get("upstream", "未知")
+    upstream_version = source.get("upstream_version", "未知")
+    language = source.get("adaptation", "未知语言 → Cangjie")
+    modules = source.get("modules", [])
+
+    tasks = []
+
+    # ─── Phase 1: 上游分析 ─────────────────────────────────
+    task_id = _gen_id(project_id, TASK_ANALYSIS)
+    tasks.append({
+        "id": task_id,
+        "phase": 1,
+        "type": TASK_ANALYSIS,
+        "target": upstream,
+        "project": project_id,
+        "version": version,
+        "skill": TASK_SKILL_MAP[TASK_ANALYSIS],
+        "depends_on": TASK_PRECEDENCE[TASK_ANALYSIS],
+        "description": f"分析上游 {upstream} v{upstream_version} 的模块结构、公开 API 清单、测试用例",
+        "output": ["doc/api_coverage.md (草案)", "doc/test_list.md (草案)"],
+        "priority": "P0",
+        "status": "pending",
+    })
+
+    # ─── Phase 2: 模块移植 (每个上游模块一个子任务) ─────
+    for i, mod in enumerate(modules):
+        mod_name = mod.get("name", f"module_{i}")
+        mod_upstream = mod.get("upstream", "未知")
+        mod_lines = mod.get("upstream_lines", 0)
+        mod_desc = mod.get("description", "")
+
+        task_id = _gen_id(project_id, TASK_PORT, mod_name)
+        tasks.append({
+            "id": task_id,
+            "phase": 2,
+            "type": TASK_PORT,
+            "target": mod_name,
+            "project": project_id,
+            "version": version,
+            "skill": TASK_SKILL_MAP[TASK_PORT],
+            "depends_on": [tasks[0]["id"]],  # 依赖上游分析
+            "description": f"移植上游模块 {mod_upstream} ({mod_lines} 行) → Cangjie: {mod_desc}",
+            "upstream_file": mod_upstream,
+            "upstream_lines": mod_lines,
+            "output": [f"src/{mod_name}/ (移植后源码)"],
+            "priority": f"P{i+1}",
+            "status": "pending",
+        })
+
+    # ─── Phase 3: 测试映射 ─────────────────────────────────
+    task_id = _gen_id(project_id, TASK_TEST)
+    tasks.append({
+        "id": task_id,
+        "phase": 3,
+        "type": TASK_TEST,
+        "target": "all",
+        "project": project_id,
+        "version": version,
+        "skill": TASK_SKILL_MAP[TASK_TEST],
+        "depends_on": [t["id"] for t in tasks if t["type"] == TASK_PORT],
+        "description": f"枚举上游测试用例 → 映射每个测试到 Cangjie 验证手段",
+        "output": ["doc/test_mapping.md"],
+        "priority": "P1",
+        "status": "pending",
+    })
+
+    # ─── Phase 3.5: 文档生成 (可选) ──────────────────────
+    task_id = _gen_id(project_id, TASK_DOC)
+    tasks.append({
+        "id": task_id,
+        "phase": 3,
+        "type": TASK_DOC,
+        "target": "all",
+        "project": project_id,
+        "version": version,
+        "skill": TASK_SKILL_MAP[TASK_DOC],
+        "depends_on": [t["id"] for t in tasks if t["type"] == TASK_PORT],
+        "description": "生成 README.md / doc/design.md / doc/feature_api.md",
+        "output": ["README.md", "doc/design.md", "doc/feature_api.md"],
+        "priority": "P2",
+        "status": "pending",
+    })
+
+    # ─── Phase 4: G6 审核 ─────────────────────────────────
+    task_id = _gen_id(project_id, TASK_REVIEW)
+    tasks.append({
+        "id": task_id,
+        "phase": 4,
+        "type": TASK_REVIEW,
+        "target": "all",
+        "project": project_id,
+        "version": version,
+        "skill": TASK_SKILL_MAP[TASK_REVIEW],
+        "depends_on": [tasks[-2]["id"], tasks[-1]["id"]],  # 依赖测试映射 + 文档
+        "description": f"G6 审核: API 覆盖率 + 签名一致性 + 测试映射 → doc/review_report.md",
+        "output": ["doc/review_report.md", "doc/api_coverage.md", "doc/test_mapping.md"],
+        "priority": "P0",
+        "status": "pending",
+    })
+
+    # ─── Phase 5: 打包归档 ────────────────────────────────
+    task_id = _gen_id(project_id, TASK_PACKAGE)
+    tasks.append({
+        "id": task_id,
+        "phase": 5,
+        "type": TASK_PACKAGE,
+        "target": project_id,
+        "project": project_id,
+        "version": version,
+        "skill": TASK_SKILL_MAP[TASK_PACKAGE],
+        "depends_on": [tasks[-1]["id"]],  # 依赖审核通过
+        "description": "验证 cjpm.toml / manifest.yaml / CHANGELOG 完整性 → 归档发布",
+        "output": ["cjpm.toml", "manifest.yaml (更新)", "CHANGELOG.md"],
+        "priority": "P0",
+        "status": "pending",
+    })
+
+    return tasks
+
+
+def _gen_id(project_id, task_type, target=None):
+    """生成唯一子任务 ID。"""
+    proj_slug = project_id.replace("/", "_").replace("-", "_")
+    ts = datetime.now().strftime("%Y%m%d_%H%M")
+    suffix = f"_{target}" if target else ""
+    return f"TASK_{proj_slug}_{task_type}{suffix}_{ts}"
+
+
+def _print_table(tasks):
+    """表格格式打印子任务。"""
+    print(f"\n{'=' * 90}")
+    print(f"  任务拆解: {tasks[0]['project']}@{tasks[0]['version']}")
+    print(f"{'=' * 90}")
+    print(f"  {'Phase':<6} {'类型':<22} {'目标':<22} {'优先级':<8} {'依赖':<24}")
+    print(f"  {'─'*6} {'─'*22} {'─'*22} {'─'*8} {'─'*24}")
+    for t in tasks:
+        deps = ", ".join(d[:20] for d in t["depends_on"]) if t["depends_on"] else "(无)"
+        print(f"  P{t['phase']:<5} {t['type']:<22} {t['target']:<22} {t['priority']:<8} {deps:<24}")
+    print(f"{'=' * 90}")
+    print(f"  总计 {len(tasks)} 个子任务")
+    print(f"{'=' * 90}")
+
+
+def _format_as_prompt(tasks, project_id):
+    """格式化为子 Agent 委派提示词。"""
+    lines = [
+        f"## 任务拆解: {project_id}",
+        f"",
+        f"已自动拆解为 {len(tasks)} 个子任务, 按 Phase 1→5 顺序执行:",
+        f"",
+    ]
+    for t in tasks:
+        deps = ", ".join(d[:24] for d in t["depends_on"]) if t["depends_on"] else "无"
+        lines.append(f"### [{t['priority']}] {t['id']}")
+        lines.append(f"- 类型: {t['type']}")
+        lines.append(f"- 目标: {t['target']}")
+        lines.append(f"- 描述: {t['description']}")
+        lines.append(f"- 前置依赖: {deps}")
+        lines.append(f"- 产出物: {', '.join(t['output'])}")
+        lines.append(f"- 推荐技能: {', '.join(t['skill'])}")
+        lines.append("")
+
+    lines.append("## 执行建议")
+    lines.append("1. Phase 1 优先执行 (上游分析)")
+    lines.append("2. Phase 2 各模块可并行移植")
+    lines.append("3. Phase 3-5 按依赖关系串行")
+    lines.append("4. Phase 4 审核 FAIL 时触发 verify-build --rework")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def cmd_decompose(args):
+    """CLI 入口: cjc-run.py decompose <project> [version] [--format=json|table|prompt]"""
+    if not args:
+        print("用法: cjc-run.py decompose <project> [version] [--format=json|table|prompt]")
+        sys.exit(1)
+
+    project_id = args[0]
+    version = "latest"
+    fmt = "table"
+
+    for a in args[1:]:
+        if a.startswith("--format="):
+            fmt = a.split("=", 1)[1]
+        elif not a.startswith("--"):
+            version = a
+
+    try:
+        tasks = decompose(project_id, version, format=fmt)
+
+        if fmt == "json":
+            print(json.dumps(tasks, ensure_ascii=False, indent=2))
+        elif fmt == "prompt":
+            print(tasks)  # already formatted as string
+        else:
+            # table already printed inside decompose
+            pass
+
+    except FileNotFoundError as e:
+        print(f"❌ {e}")
+        sys.exit(1)
+    except Exception as e:
+        print(f"❌ 任务拆解失败: {e}")
+        sys.exit(1)

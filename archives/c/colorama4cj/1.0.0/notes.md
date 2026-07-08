@@ -1,7 +1,7 @@
 # colorama4cj v1.0.0 适配笔记
 
 ## 元信息
-- 上游: colorama 0.4.7dev1 (https://github.com/tartley/colorama)
+- 上游: colorama 0.4.6 (https://github.com/tartley/colorama)
 - 移植语言: Python → Cangjie
 - 注册时间: 2026-07-07
 - 仓颉版本: 1.0.5 (cjnative)

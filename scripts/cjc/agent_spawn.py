@@ -104,6 +104,42 @@ def generate_subagent_context(project_id, version, task_type="build"):
         },
     }
 
+    # ─── review 任务类型补充 G6 ─────────────
+    if task_type == "review":
+        context["protocol"]["quality_gates"] = ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]
+        context["protocol"]["iron_rules"].extend([
+            "RV1: 审核必须独立 — 审核 Agent 不得是同一项目的编译 Agent",
+            "RV2: 全覆盖 — 上游每一公开 API 都必须被比对",
+            "RV3: 证据落地 — 所有比对结果必须有文件存档",
+            "RV5: 打回必记录 — 审核 FAIL 必须在 notes.md 注入打回记录",
+        ])
+        context["workflow"]["review_cmd"] = f"cjc-run.py agent spawn {project_id} {version} task_type=review"
+        context["workflow"]["rework_cmd"] = f"cjc-run.py verify-build {project_id} {version} --rework=3"
+
+    # ─── adapt 任务类型: 自动拆解 + 逐子任务委派 ─────
+    if task_type == "adapt":
+        context["protocol"]["task_type"] = "adapt"
+        context["protocol"]["quality_gates"] = ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]
+        context["protocol"]["iron_rules"].extend([
+            "AD1: 先分析再移植 — Phase 1 上游分析未完成不得开始 Phase 2 移植",
+            "AD2: 逐模块验证 — 每个模块移植后必须编译通过再继续下一模块",
+            "AD3: 审核不跳过 — Phase 4 G6 审核 FAIL 必须打回, 不可跳过归档",
+        ])
+        context["workflow"]["decompose_cmd"] = f"cjc-run.py decompose {project_id} {version} --format=prompt"
+        context["workflow"]["dispatch_cmd"] = f"cjc-run.py agent dispatch <sub-task-ids> version={version}"
+        # 注入拆解后的子任务清单
+        try:
+            from .decomposer import decompose
+            sub_tasks = decompose(project_id, version, format="json")
+            context["decomposed_tasks"] = sub_tasks
+            phase_summary = {}
+            for t in sub_tasks:
+                phase_summary.setdefault(f"P{t['phase']}", []).append(t["type"])
+            context["task_summary"] = phase_summary
+        except Exception as e:
+            context["decomposed_tasks"] = []
+            context["task_summary"] = {"error": str(e)}
+
     # ─── B3 Agent 记忆注入: 回顾相似项目的历史经验 ─────────
     context["memory"] = {"available": False, "count": 0}
     try:

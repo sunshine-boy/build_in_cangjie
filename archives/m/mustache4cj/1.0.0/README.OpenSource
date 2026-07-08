@@ -1,0 +1,9 @@
+[README.OpenSource]
+Name = mustache4cj
+Version = 1.0.0
+Upstream = https://github.com/mustache/mustache
+UpstreamVersion = spec v1.4
+License = Apache-2.0
+Language = Cangjie
+CjcVersion = 1.0.5
+Description = Mustache 模板引擎的仓颉语言完整移植版 — Logic-less 模板渲染

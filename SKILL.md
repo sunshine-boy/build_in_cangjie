@@ -89,7 +89,7 @@
   ├─ Step 9: 部署验证
   │
   └─ Step 10: 收尾归档
-       └─ G0-G5 质量门禁
+       └─ G0-G6 质量门禁
 ```
 
 ---
@@ -125,6 +125,7 @@
 | **G3** | 可移植性 | 至少 2 个平台编译通过 |
 | **G4** | 档案完整性 | manifest 字段完整 + 源码完整归档 + notes.md 已关闭 |
 | **G5** | **功能完备性** | **上游全部功能模块均已实现对应 Cangjie 模块，无遗漏** |
+| **G6** | **API 覆盖与测试映射** | **逐函数比对: 上游公开 API ≥ 95% 有 Cangjie 对应；上游测试用例 ≥ 80% 有 Cangjie 验证手段** |
 
 ### G5 功能完备性检查细则
 
@@ -145,6 +146,64 @@ G5 用于确保仓颉适配版完整实现了上游仓库的「所有」功能�
 | ≥ 90% 模块已完成 | ✅ PASS | 可归档发布 |
 | 50% ~ 90% | ⚠️ 部分完成 | 需标记 TODO，继续迭代 |
 | < 50% | ❌ FAIL | **打回重做**，必须全部完成 |
+
+### G6 API 覆盖与测试用例映射检查细则
+
+G6 用于确保仓颉适配版在**函数级 API** 和**测试用例级**均与上游一致，防止遗漏细粒度的功能或测试覆盖缺口。
+
+**检查步骤**：
+
+**阶段 A — API 覆盖率逐函数比对**
+1. 枚举上游全部**公开**（`public`/`export`）函数、类、方法、常量，按文件/模块分组，形成 **上游 API 清单**
+2. 枚举仓颉版 `src/` 下所有 `public` 声明（函数、类、方法、常量），形成 **Cangjie API 清单**
+3. 逐项比对：
+   - **缺失项**：上游有、Cangjie 无 → 标记 MISSING，记录差异原因
+   - **签名偏差**：参数个数、参数类型、默认值、返回类型不相同 → 标记 MISMATCH
+   - **行为等价性**：同名函数是否语义一致（如上游 `init()` 因关键字冲突改名 `initConsole()`，需注明映射关系）
+4. 允许因语言特性（无重载、无关键字参数默认值等）导致的合理签名调整，但必须在 `notes.md` 或 `doc/design.md` 中记录设计决策
+
+**阶段 B — 测试用例映射**
+1. 枚举上游测试目录（`tests/`、`test/` 或 `src/test/`）下全部测试函数/用例，按模块分组
+2. 枚举仓颉版验证手段：
+   - 有独立 `cjpm test` 测试文件的 → 直接映射
+   - 有 `demo.cj` 或类似可执行验证程序的 → 映射为 manual-test
+   - 无任何验证手段的 → 标记 UNVERIFIED
+3. 逐个对照：
+   - 关键功能路径（正常路径 + 边界 + 异常路径）是否都有 Cangjie 对应
+   - 上游的 parameterized test 变体是否至少有代表 case 覆盖
+4. 记录映射表到 `doc/test_mapping.md`，格式：
+
+```yaml
+# doc/test_mapping.md 格式示例
+upstream_test: "tests/test_ansi.py::TestFore::test_red_code"
+  cangjie_verify: "src/demo.cj — ForeColor.Red.chars() 调用"
+  status: ✅ covered
+
+upstream_test: "tests/test_initialise.py::TestInit::test_strip_option"
+  cangjie_verify: "src/initialise.cj — initConsole strip 参数存在"
+  status: ✅ covered (参数静态验证)
+
+upstream_test: "tests/test_ansitowin32.py::TestParser::test_csi_match_boundary"
+  cangjie_verify: "(无对应)"
+  status: ❌ missing
+```
+
+**G6 判定标准**：
+| 维度 | 指标 | PASS | WARN | FAIL |
+|------|------|------|------|------|
+| API 覆盖率 | 上游公开 API 在 Cangjie 中有对应 | ≥ 95% | 80% ~ 95% | < 80% |
+| API 签名正确率 | 有对应且签名匹配 | ≥ 90% | 70% ~ 90% | < 70% |
+| 测试用例映射率 | 上游测试用例有 Cangjie 验证手段 | ≥ 80% | 50% ~ 80% | < 50% |
+
+| 判定 | 操作 |
+|------|------|
+| 三项全部 PASS | ✅ 可归档发布 |
+| 任一 FAIL | ❌ **打回重做**，补齐缺失 API 或测试 |
+| 其余组合 | ⚠️ 在 `notes.md` 记录缺口，排期迭代 |
+
+**产出物**：
+- `doc/api_coverage.md` — API 逐函数比对报告
+- `doc/test_mapping.md` — 测试用例映射表
 
 ---
 
@@ -208,6 +267,7 @@ principles: [...]    # 相关原则编号
 ## §7 相关文档
 
 - [KNOW_YOUR_WHY.md](./KNOW_YOUR_WHY.md) — 项目哲学
+- [REVIEW_SKILL.md](./REVIEW_SKILL.md) — 审核 Agent 独立技能契约（G6 执行协议）
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — 贡献指南
 - [knowledge/operations/](./knowledge/operations/) — 运维知识
 - [references/](./references/) — 参考资料 (含 cangjie-corpus 语料库)
