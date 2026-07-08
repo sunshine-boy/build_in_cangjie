@@ -28,7 +28,10 @@ def _step4_build(ctx):
     except Exception as e:
         print_status(f"skills_manager 注入失败 (不影响构建): {e}", "WARN")
 
-    result = run_cmd(f"{CJPM_CMD} build --clean", cwd=build_dir, timeout=300)
+    # cjpm 1.0.5 的 build 子命令不支持 --clean flag (clean 是独立子命令)
+    # 用 cjpm clean && cjpm build 实现干净构建
+    clean_result = run_cmd(f"{CJPM_CMD} clean", cwd=build_dir, timeout=60)
+    result = run_cmd(f"{CJPM_CMD} build", cwd=build_dir, timeout=300)
 
     if result["success"]:
         print_status("编译成功", "OK")

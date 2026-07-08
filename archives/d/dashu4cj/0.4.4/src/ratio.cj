@@ -23,8 +23,8 @@ public class RBig {
     public static func fromFrac(num: IBig, den: IBig): RBig {
         if (den.sign == Sign.Zero) { return RBig.zero() }  // 除零返回零
         // 分母标准化为正
-        let normDen = if (den.sign == Negative) den.negate() else den
-        let normNum = if (den.sign == Negative) num.negate() else num
+        let normDen = if (den.sign == Negative) { den.negate() } else { den }
+        let normNum = if (den.sign == Negative) { num.negate() } else { num }
         if (normNum.sign == Sign.Zero) { return RBig.zero() }
         return RBig(normNum, normDen)
     }

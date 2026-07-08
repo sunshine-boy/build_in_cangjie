@@ -1,58 +1,115 @@
-version: '0.4.4'
+build_config:
+  platform: darwin
+  src_dir: archives/d/dashu4cj/0.4.4
 build_status: registered
-cangjie_version: '1.0.5'
+cangjie_version: 1.0.5
 dependencies: []
-
-source:
-  upstream: 'https://github.com/cmpute/dashu'
-  upstream_version: 'v0.4.4'
-  adaptation: 'Rust → Cangjie: 任意精度大数库移植'
-  source_dir: 'src/'
-  modules:
-    - name: dashu4cj-base
-      src: src/base.cj
-      description: 通用 trait 定义 (Rust dashu-base)
-      upstream: dashu-base
-      upstream_lines: 850
-    - name: dashu4cj-int
-      src: src/int.cj
-      description: 任意精度整数 (Rust dashu-int)
-      upstream: dashu-int
-      upstream_lines: 3200
-    - name: dashu4cj-float
-      src: src/float.cj
-      description: 任意精度浮点数 (Rust dashu-float)
-      upstream: dashu-float
-      upstream_lines: 2800
-    - name: dashu4cj-ratio
-      src: src/ratio.cj
-      description: 任意精度有理数 (Rust dashu-ratio)
-      upstream: dashu-ratio
-      upstream_lines: 1500
-    - name: dashu4cj-macros
-      src: src/macros.cj
-      description: 便捷大数构造宏 (Rust dashu-macros)
-      upstream: dashu-macros
-      upstream_lines: 200
-    - name: dashu4cj-demo
-      src: src/demo.cj
-      description: 端到端功能验证
-      upstream: dashu 综合测试
-
+last_verified_at: '2026-07-08 11:32:10'
+previous_status: registered
 quality_gates:
-  G0: pending
-  G1: pending
-  G2: pending
+  G0: fail
+  G1: pass
+  G2: fail
   G3: pending
-  G4: pending
-  G5: pending
-  G6: pending
-
+  G4: pass
+  G5: pass
+  G6: pass
+quality_gates_detail:
+  G0:
+    status: fail
+  G1:
+    detail:
+      has_products: true
+      has_release_dir: true
+      scanned_dirs: 1
+    status: pass
+  G2:
+    status: fail
+  G3:
+    detail:
+      platforms: []
+    status: pending
+  G4:
+    detail:
+      issues: []
+      missing_fields: []
+      notes_exists: true
+    status: pass
+  G5:
+    detail:
+      completed_count: 6
+      completion_ratio: 1.0
+      expected_count: 6
+      missing_count: 0
+      missing_modules: []
+      module_list:
+      - src.base
+      - src.demo
+      - src.float
+      - src.int
+      - src.macros
+      - src.ratio
+      todo_count: 0
+      total_classes: 0
+      total_functions: 49
+      total_lines: 802
+      total_modules: 6
+    status: pass
+  G6:
+    detail:
+      doc_exists: true
+      issues: []
+      passed:
+      - .gitignore
+      - CHANGELOG.md
+      - LICENSE
+      - README.OpenSource
+      - cjpm.toml
+      - doc/design.md
+      - doc/feature_api.md
+      - doc/review_report.md
+      root_files_ok: true
+      warnings: []
+    status: pass
+source:
+  adaptation: 'Rust → Cangjie: 任意精度大数库移植'
+  modules:
+  - description: 通用 trait 定义 (Rust dashu-base)
+    name: dashu4cj-base
+    src: src/base.cj
+    upstream: dashu-base
+    upstream_lines: 850
+  - description: 任意精度整数 (Rust dashu-int)
+    name: dashu4cj-int
+    src: src/int.cj
+    upstream: dashu-int
+    upstream_lines: 3200
+  - description: 任意精度浮点数 (Rust dashu-float)
+    name: dashu4cj-float
+    src: src/float.cj
+    upstream: dashu-float
+    upstream_lines: 2800
+  - description: 任意精度有理数 (Rust dashu-ratio)
+    name: dashu4cj-ratio
+    src: src/ratio.cj
+    upstream: dashu-ratio
+    upstream_lines: 1500
+  - description: 便捷大数构造宏 (Rust dashu-macros)
+    name: dashu4cj-macros
+    src: src/macros.cj
+    upstream: dashu-macros
+    upstream_lines: 200
+  - description: 端到端功能验证
+    name: dashu4cj-demo
+    src: src/demo.cj
+    upstream: dashu 综合测试
+  source_dir: src/
+  upstream: https://github.com/cmpute/dashu
+  upstream_version: v0.4.4
 tpc:
-  release: 'v0.4.4'
-  cjc: '1.0.5'
+  cjc: 1.0.5
   cjcov: pending
-  state: 孵化
   domain: HOS
-
-notes: ''
+  release: v0.4.4
+  state: 孵化
+version: 0.4.4

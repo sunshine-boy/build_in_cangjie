@@ -132,5 +132,5 @@ main(): Int64 {
     println("\n═══════════════════════════")
     println("  PASS: ${pass}  FAIL: ${fail}")
     println("═══════════════════════════")
-    return if (fail == 0) 0 else 1
+    return if (fail == 0) { 0 } else { 1 }
 }

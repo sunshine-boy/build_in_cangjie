@@ -307,18 +307,25 @@ def generate_dispatch_plan(tasks, project_id, version):
 
 
 def cmd_decompose(args):
-    """CLI 入口: cjc-run.py decompose <project> [version] [--format=json|table|prompt]"""
+    """CLI 入口: cjc-run.py decompose <project> [version] [--format=json|table|prompt] [--auto-build]
+
+    参数:
+      --auto-build  拆解后自动执行 build + verify-build (适配完成即验证)
+    """
     if not args:
-        print("用法: cjc-run.py decompose <project> [version] [--format=json|table|prompt]")
+        print("用法: cjc-run.py decompose <project> [version] [--format=json|table|prompt] [--auto-build]")
         sys.exit(1)
 
     project_id = args[0]
     version = "latest"
     fmt = "table"
+    auto_build = False
 
     for a in args[1:]:
         if a.startswith("--format="):
             fmt = a.split("=", 1)[1]
+        elif a == "--auto-build":
+            auto_build = True
         elif not a.startswith("--"):
             version = a
 
@@ -343,9 +350,60 @@ def cmd_decompose(args):
             f.write(json.dumps(tasks, ensure_ascii=False, indent=2))
         print(f"\n  📄 子任务清单已保存: {save_file}")
 
+        # ─── --auto-build: 自动执行构建+验证 ─────────────
+        if auto_build:
+            print(f"\n{'=' * 50}")
+            print(f"  🔄 --auto-build 触发: 自动执行构建+验证")
+            print(f"{'=' * 50}")
+            _auto_build(project_id, version, tasks)
+
     except FileNotFoundError as e:
         print(f"❌ {e}")
         sys.exit(1)
     except Exception as e:
         print(f"❌ 任务拆解失败: {e}")
         sys.exit(1)
+
+
+def _auto_build(project_id, version, tasks):
+    """自动执行构建与验证管线 (--auto-build 模式)
+
+    流程:
+      1. 对每个 P2 module_port 子任务执行 build
+      2. 对所有 P3/P4/P5 子任务执行 verify-build (G0-G6)
+      3. 输出最终质量门禁结果
+    """
+    from .agent_runner_core import execute_and_report
+
+    # Phase A: 构建所有模块
+    port_tasks = [t for t in tasks if t["type"] == TASK_PORT]
+    print(f"\n  构建阶段: {len(port_tasks)} 个模块")
+    for t in port_tasks:
+        print(f"    ⏳ 构建 {t['target']}...")
+        result = execute_and_report(project_id, version, "build")
+        status = result.get("status", "unknown")
+        print(f"    {'✅' if status == 'success' else '❌'} {t['target']}: {status}")
+
+    # Phase B: 质量门禁 (含 G6)
+    print(f"\n  质量门禁阶段:")
+    result = execute_and_report(project_id, version, "build")
+
+    # 打印汇总
+    gates = result.get("quality", {}).get("gates", {})
+    print(f"\n  {'─' * 40}")
+    print("  G0-G6 质量门禁汇总:")
+    all_pass = True
+    for gk, gv in gates.items():
+        icon = {"pass": "✅", "fail": "❌", "partial": "🟡", "pending": "⬚", "skipped": "⏭️"}.get(gv, "⬚")
+        print(f"    {icon} {gk}: {gv}")
+        if gv != "pass":
+            all_pass = False
+    print(f"  {'─' * 40}")
+
+    if all_pass:
+        print(f"\n  ✅ 全部门禁通过 — 适配完成可归档")
+    else:
+        print(f"\n  ❌ 门禁未全部通过 — 需排查修复")
+        rework = result.get("rework", {}).get("rework_cmd", "")
+        if rework:
+            print(f"  🔄 打回命令: {rework}")
