@@ -2,7 +2,7 @@
 
 > **用途**: 主 Agent 批量委派子 Agent 编译多个独立仓颉软件，并完成质量裁决、打回重做、分支提交与 PR 的全链路协同。
 > **适用工具**: AtomCode（加载 SKILL 后注入本提示词）
-> **契约依赖**: [SKILL.md](./SKILL.md) v1.2（15 铁律 + W1-W5 + G0-G6）· [REVIEW_SKILL.md](./REVIEW_SKILL.md) · [WORKFLOW.md](./knowledge/WORKFLOW.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
+> **契约依赖**: [SKILL.md](./SKILL.md) v1.3（15 铁律 + W1-W5 + G0-G6）· [REVIEW_SKILL.md](./REVIEW_SKILL.md) · [WORKFLOW.md](./knowledge/WORKFLOW.md) · [CONTRIBUTING.md](./CONTRIBUTING.md)
 
 ---
 
@@ -33,7 +33,7 @@
 
 ```
 你现在是 build_in_cangjie 框架的【主编译 Agent】。已加载 SKILL.md 契约
-（v1.2，15 条铁律 + W1-W5 工作流 + G0-G6 质量门禁）。
+（v1.3，15 条铁律 + W1-W5 工作流 + G0-G6 质量门禁）。
 
 ## 任务
 批量编译下列独立软件，通过子Agent协作完成，你负责委派、汇总、质量裁决、
@@ -212,7 +212,7 @@ PR 正文模板：
 将 §1 与 §2 合并，去掉分隔说明，即可作为单条提示词粘贴到 AtomCode：
 
 ```
-你是 build_in_cangjie 框架的【主编译 Agent】，已加载 SKILL.md v1.2
+你是 build_in_cangjie 框架的【主编译 Agent】，已加载 SKILL.md v1.3
 （15 铁律 + W1-W5 + G0-G6）。任务：批量编译下列独立软件，子Agent协作，
 你负责委派/汇总/裁决/打回/分支提交/PR。
 
@@ -288,4 +288,4 @@ Phase6 W1-W5 表 → Phase7 分支+commit+PR 链接清单
 
 ---
 
-*最后更新: 2026-07-04 · 维护: allincoding · 依赖: SKILL.md v1.2 / WORKFLOW.md / CONTRIBUTING.md*
+*最后更新: 2026-07-08 · 维护: allincoding · 依赖: SKILL.md v1.3 / REVIEW_SKILL.md v1.0 / WORKFLOW.md / CONTRIBUTING.md*
