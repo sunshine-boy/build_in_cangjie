@@ -46,6 +46,7 @@ def cmd_agent(args):
         print("  cjc-run.py agent gen-prompt <project> [version]  生成Prompt (v1)")
         print("  cjc-run.py agent gen-dsl <project> [version]     生成DSL (v1)")
         print("  cjc-run.py agent spawn <project> [version]       生成子Agent上下文 (v2)")
+        print("                          [task=build|review|adapt] 任务类型 (默认build)")
         print("  cjc-run.py agent dispatch <proj1> [proj2...]     委派子Agent并行编译 (v2)")
         print("  cjc-run.py agent report <project> [version]      子Agent上报结果 (v2)")
         print("  cjc-run.py agent collect [task-id...]            主Agent汇总检查 (v2)")

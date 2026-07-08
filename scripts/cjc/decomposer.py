@@ -326,12 +326,22 @@ def cmd_decompose(args):
         tasks = decompose(project_id, version, format=fmt)
 
         if fmt == "json":
-            print(json.dumps(tasks, ensure_ascii=False, indent=2))
+            output = json.dumps(tasks, ensure_ascii=False, indent=2)
+            print(output)
         elif fmt == "prompt":
             print(tasks)  # already formatted as string
         else:
             # table already printed inside decompose
             pass
+
+        # 自动保存到 _agent_contexts/ 目录
+        from .config import ARCHIVES_DIR
+        ctx_dir = os.path.join(ARCHIVES_DIR, "_agent_contexts")
+        os.makedirs(ctx_dir, exist_ok=True)
+        save_file = os.path.join(ctx_dir, f"{project_id.replace('/', '_')}-{version}-decomposed.json")
+        with open(save_file, 'w', encoding='utf-8') as f:
+            f.write(json.dumps(tasks, ensure_ascii=False, indent=2))
+        print(f"\n  📄 子任务清单已保存: {save_file}")
 
     except FileNotFoundError as e:
         print(f"❌ {e}")
