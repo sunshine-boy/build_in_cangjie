@@ -13,7 +13,8 @@ plugins/auto_changelog.py — 收尾时自动生成 CHANGELOG 条目
 import os
 from datetime import datetime
 from cjc.driver import step
-from cjc.utils import print_status, timestamp, save_text
+from cjc.utils import print_status, timestamp
+from cjc.io_helpers import save_text
 
 
 @step("Plugin: auto_changelog")

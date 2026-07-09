@@ -102,8 +102,6 @@ def cmd_init(args):
     # P2-16: 环境依赖检查
     if check_env:
         _check_environment()
-        if a.startswith("--template="):
-            template = a.split("=", 1)[1]
 
     print(format_step("Step 1: 项目注册"))
     print_status(f"注册项目: {project_id} v{version}", "STEP")
@@ -112,12 +110,12 @@ def cmd_init(args):
     project_path = _resolve_project_path(project_id)
     version_path = os.path.join(project_path, version)
 
-    if os.path.exists(version_path):
+    force = "--force" in args
+    if os.path.exists(version_path) and not force:
         print_status(f"版本目录已存在: {version_path}", "WARN")
-        choice = input("  是否覆盖？(y/N): ").strip().lower()
-        if choice != "y":
-            print_status("取消注册", "INFO")
-            return
+        print("  使用 --force 跳过确认，直接覆盖")
+        print("  或者: 删除目录后重新执行 init")
+        sys.exit(1)
 
     # 创建目录
     os.makedirs(version_path, exist_ok=True)

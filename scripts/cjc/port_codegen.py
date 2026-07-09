@@ -95,8 +95,10 @@ def _generate_cj_skeleton(class_name, java_content, module, module_name):
                 methods.append((method_name, ret_type))
 
     for method_name, ret_type in methods[:10]:
-        lines.append(f"    // func {method_name}(): {ret_type}")
-        lines.append(f"    // TODO: 实现 {method_name}")
+        lines.append(f"    public func {method_name}(): {ret_type} {{")
+        lines.append(f"        // TODO: 实现 {method_name}")
+        lines.append(f"        return safeDefault<{ret_type}>()")
+        lines.append(f"    }}")
         lines.append("")
 
     lines.append("}")
@@ -158,10 +160,11 @@ def _java_types_to_cj(content):
 # ================================================================
 
 def _generate_cjpm_toml(cjpm_path, project_name, analysis):
-    """生成 cjpm.toml"""
+    """生成 cjpm.toml (自动添加 4cj 后缀)"""
+    safe_name = project_name if project_name.endswith("4cj") else f"{project_name}4cj"
     lines = [
         "[package]",
-        f'  name = "{project_name}"',
+        f'  name = "{safe_name}"',
         '  version = "1.0.0"',
         f'  description = "{project_name} — TPC 移植"',
         '  license = "MIT"',

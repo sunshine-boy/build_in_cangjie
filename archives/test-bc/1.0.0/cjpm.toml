@@ -1,0 +1,8 @@
+[package]
+  name = "test-bc"
+  version = "1.0.0"
+  description = "test-bc — TPC 移植"
+  license = "MIT"
+  cangjie-version = "1.0.5"
+
+[dependencies]
