@@ -130,8 +130,8 @@ class TestVectorIndex:
         idx = VectorIndex()
         idx.initialize(force_rebuild=True)
         assert idx.matrix is not None
-        assert len(idx.entry_ids) == 273
-        assert idx.matrix.shape[0] == 273
+        assert len(idx.entry_ids) == 287
+        assert idx.matrix.shape[0] == 287
 
     def test_cache_persistence(self):
         """缓存持久化"""
@@ -216,4 +216,4 @@ class TestRebuildCache:
         """重建返回条目数"""
         from cjc.vector_recall import rebuild_vector_cache
         count = rebuild_vector_cache()
-        assert count == 273
+        assert count == 287

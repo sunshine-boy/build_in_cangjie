@@ -18,7 +18,7 @@ main(): Int64 {
     let zero = UBig.zero()
     check("zero", zero.toStr() == "0")
 
-    let one = UBig.fromU64(1)
+    let one = UBig.fromI64(1)
     check("one", one.toStr() == "1")
 
     let a = UBig.fromStr("12345")
@@ -43,7 +43,7 @@ main(): Int64 {
     check("100/30 商=3", q.toStr() == "3")
     check("100/30 余=10", r.toStr() == "10")
 
-    let pow2 = UBig.fromU64(2).pow(10)
+    let pow2 = UBig.fromI64(2).pow(10)
     check("2^10=1024", pow2.toStr() == "1024")
 
     let cmp1 = UBig.fromStr("500").compareTo(UBig.fromStr("100"))

@@ -39,7 +39,7 @@
 批量编译下列独立软件，通过子Agent协作完成，你负责委派、汇总、质量裁决、
 打回重做，并最终以分支形式提交 PR：
 
-  软件清单：m/markdown4cj@1.0.0、s/string-utils-cj@0.1.0、p/pinyin4cj@0.1.0
+  软件清单：m/markdown4cj@1.0.0、c/colorama4cj@1.0.0、d/dashu4cj@0.4.4
   （按实际清单替换；每个软件一个独立子Agent，互不干扰）
 
 ## 执行协议（严格按序，不可跳步）
@@ -216,7 +216,7 @@ PR 正文模板：
 （15 铁律 + W1-W5 + G0-G6）。任务：批量编译下列独立软件，子Agent协作，
 你负责委派/汇总/裁决/打回/分支提交/PR。
 
-软件清单：m/markdown4cj@1.0.0、s/string-utils-cj@0.1.0、p/pinyin4cj@0.1.0
+软件清单：m/markdown4cj@1.0.0、c/colorama4cj@1.0.0、d/dashu4cj@0.4.4
 （每个软件一个独立子Agent，互不干扰）
 
 == Phase 1 委派 ==

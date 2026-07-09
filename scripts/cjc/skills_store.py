@@ -38,10 +38,11 @@ SKILL_MAP = {
 
 # 项目类型 → 推荐技能映射 (v2 动态解析用)
 PROJECT_SKILL_MAP = {
-    "markdown": ["markdown", "parser", "plugin"],
+    "markdown": ["markdown", "parser", "plugin", "hmos-build", "hmos-project-init"],
     "mustache": ["template", "parser"],
     "pinyin": ["string", "encoding"],
     "string": ["string", "encoding"],
+    "harmonyos": ["hmos-build", "hmos-project-init", "hmos-stdx", "cangjie"],
     "native": ["ffi", "cffi", "native"],
     "hello": ["basic", "project-setup"],
     "default": ["cjpm", "cjc", "compile_option"],

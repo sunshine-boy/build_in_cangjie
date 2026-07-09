@@ -194,25 +194,30 @@ class TestRunVerify:
 
         manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
-        target = tmp_path / "target" / "release"
-        target.mkdir(parents=True)
-        (target / "libfoo.so").write_bytes(b"\0")
+        # G1 扫描 build/release/ 而非 target/release/
+        release = tmp_path / "build" / "release"
+        release.mkdir(parents=True)
+        (release / "libfoo.so").write_bytes(b"\0")
 
         results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
         assert results["G1"]["status"] == "pass"
 
     def test_g1_missing_products_fail(self, tmp_path, monkeypatch):
-        """G1: target 存在但无产物 → fail"""
+        """G1: 仅 .o/.d 临时文件不算产物 → fail"""
         from cjc import verify_core as verify
 
-        manifest = {"build_config": {"src_dir": str(tmp_path), "last_build_hash": "abc"}}
+        # 用深层嵌套目录避免兄弟目录扫描干扰
+        ver_path = str(tmp_path / "p" / "testproj" / "0.1")
+        os.makedirs(ver_path)
+        manifest = {"build_config": {"src_dir": ver_path, "last_build_hash": "abc"}}
         monkeypatch.setattr(verify, "compute_src_hash", lambda d: "abc")
-        # 仅 .o/.d 临时文件不算产物
-        target = tmp_path / "target" / "release"
-        target.mkdir(parents=True)
-        (target / "foo.o").write_bytes(b"\0")
+        monkeypatch.setattr(verify, "run_cmd", lambda *a, **k: {"success": False})
+        # 仅 .o 文件 — G1 过滤规则排除此类临时文件
+        br = tmp_path / "p" / "testproj" / "0.1" / "build" / "release"
+        br.mkdir(parents=True)
+        (br / "foo.o").write_bytes(b"\0")
 
-        results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
+        results = verify.run_verify("test", "0.1", ver_path, manifest, check_g5=False)
         assert results["G1"]["status"] == "fail"
 
     def test_g2_run_pass(self, tmp_path, monkeypatch):
@@ -324,3 +329,83 @@ class TestRunVerify:
 
         results = verify.run_verify("test", "0.1", str(tmp_path), manifest, check_g5=False)
         assert results["G5"]["status"] == "skipped"
+
+
+class TestRunG5Check:
+    """_run_g5_check 功能完备性检查"""
+
+    def test_g5_no_modules_partial(self, tmp_path):
+        """无 .cj 文件 → partial (30%)"""
+        from cjc.verify_core import _run_g5_check
+        (tmp_path / "src").mkdir()
+        manifest = {"build_config": {"src_dir": str(tmp_path / "src")}}
+        result = _run_g5_check("test", str(tmp_path), manifest)
+        assert result["status"] in ("partial", "fail")
+
+    def test_g5_missing_expected_lowers_ratio(self, tmp_path):
+        """需要4模块但只有1个 → 25% partial"""
+        from cjc.verify_core import _run_g5_check
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "a.cj").write_text("public func a() {}")
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path / "src"), "expected_modules": ["a", "b", "c", "d"]}
+        }
+        result = _run_g5_check("test", str(tmp_path), manifest)
+        assert result["detail"]["completion_ratio"] == 0.25
+
+    def test_g5_full_completion_pass(self, tmp_path):
+        """所有期望模块都存在 → pass"""
+        from cjc.verify_core import _run_g5_check
+        (tmp_path / "src").mkdir()
+        for m in ["a", "b", "c"]:
+            (tmp_path / "src" / f"{m}.cj").write_text("public func f() {}")
+        manifest = {
+            "build_config": {"src_dir": str(tmp_path / "src"), "expected_modules": ["a", "b", "c"]}
+        }
+        result = _run_g5_check("test", str(tmp_path), manifest)
+        assert result["status"] == "pass"
+
+
+class TestRunG6Check:
+    """_run_g6_check API 覆盖与测试映射检查"""
+
+    def test_g6_empty_project_warn(self, tmp_path):
+        """空项目 → warn"""
+        from cjc.verify_core import _run_g6_check
+        result = _run_g6_check(str(tmp_path), {})
+        assert result["status"] in ("warn", "fail")
+
+    def test_g6_standard_files_pass(self, tmp_path):
+        """标准文件齐全 → pass"""
+        from cjc.verify_core import _run_g6_check
+        for f in [".gitignore", "CHANGELOG.md", "LICENSE", "README.OpenSource", "cjpm.toml"]:
+            (tmp_path / f).write_text("")
+        (tmp_path / "doc").mkdir()
+        for f in ["design.md", "feature_api.md"]:
+            (tmp_path / "doc" / f).write_text("")
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "main.cj").write_text("package test\n")
+        result = _run_g6_check(str(tmp_path), {})
+        assert result["status"] == "pass"
+
+    def test_g6_missing_root_files_warn(self, tmp_path):
+        """缺少根文件 → warn"""
+        from cjc.verify_core import _run_g6_check
+        # 无任何文件
+        result = _run_g6_check(str(tmp_path), {})
+        assert result["status"] in ("warn", "fail")
+        assert len(result["detail"]["warnings"]) > 0
+
+    def test_g6_subdir_issue(self, tmp_path):
+        """src/ 下有子目录 → fail"""
+        from cjc.verify_core import _run_g6_check
+        for f in [".gitignore", "CHANGELOG.md", "LICENSE", "README.OpenSource", "cjpm.toml"]:
+            (tmp_path / f).write_text("")
+        (tmp_path / "doc").mkdir()
+        (tmp_path / "doc" / "design.md").write_text("")
+        (tmp_path / "doc" / "feature_api.md").write_text("")
+        (tmp_path / "src").mkdir()
+        (tmp_path / "src" / "sub").mkdir()  # 子目录 — 问题
+        result = _run_g6_check(str(tmp_path), {})
+        assert result["status"] == "fail"
+        assert len(result["detail"]["issues"]) > 0

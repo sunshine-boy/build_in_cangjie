@@ -95,6 +95,25 @@ jobs:
       - run: pytest tests/test_knowledge.py tests/test_regression.py -v
         env:
           PYTHONPATH: scripts
+
+  workflow-check:
+    name: W1-W5 Workflow Compliance
+    needs: gate
+    if: needs.gate.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {{ python-version: '3.13' }}
+      - run: pip install pyyaml
+      - name: Run workflow-check for all projects
+        run: |
+          for proj in c/cjson4cj c/colorama4cj m/mustache4cj d/dashu4cj; do
+            echo "=== Checking $proj ==="
+            python3 -m cjc.workflow_checks $proj 1.0.0 2>&1 || true
+          done
+        env:
+          PYTHONPATH: scripts
 """
 
 

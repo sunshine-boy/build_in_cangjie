@@ -12,6 +12,7 @@ W5 — 打回重做协议检查（v2 新增）
 参考: build_in_harmonyos scripts/ohc/workflow_checks.py
 """
 
+from typing import Optional, List, Dict, Any, Union
 import os
 import sys
 
@@ -20,7 +21,7 @@ from .utils import print_status, format_step, timestamp
 from .cmd import run_cmd
 
 
-def check_git_sync(blocking=False):
+def check_git_sync(blocking: bool = False) -> int:
     """W1: 检查本地 main 是否与远程同步
 
     Returns:
@@ -64,7 +65,7 @@ def check_git_sync(blocking=False):
     return 0
 
 
-def check_pr_atomicity(project_id, version):
+def check_pr_atomicity(project_id: str, version: str) -> bool:
     """W2: 检查 PR 原子性
 
     确保一个 PR 只包含一个项目的一个版本。
@@ -85,25 +86,48 @@ def check_pr_atomicity(project_id, version):
     return True
 
 
-def check_ci_simulation(project_id, version):
+def check_ci_simulation(project_id: str, version: str) -> bool:
     """W3: 检查本地是否已模拟 CI 验证
 
     检查 archives/{project}/{version}/reports 下是否有构建报告。
+    如无报告且项目已构建 (manifest build_status = built)，则自动运行 CI 脚本。
     """
     from .registry import _resolve_project_path
     ver_path = os.path.join(_resolve_project_path(project_id), version)
     report_path = os.path.join(ver_path, "reports", "build-report.md")
+    manifest_path = os.path.join(ver_path, "manifest.yaml")
 
     if os.path.exists(report_path):
         print_status("W3: ✅ 本地 CI 模拟已验证（构建报告存在）", "OK")
         return True
-    else:
-        print_status("W3: ⚠️  未找到构建报告，建议在本地运行 CI 脚本", "WARN")
-        print_status("    bash ci/cangjie/build_and_test.sh {project} {version}", "INFO")
-        return False
+
+    # 检查项目是否已构建
+    build_status = ""
+    if os.path.exists(manifest_path):
+        from .io_helpers import load_yaml
+        m = load_yaml(manifest_path)
+        build_status = m.get("build_status", "")
+
+    if build_status == "built":
+        # 项目已构建但无报告 — 自动生成报告
+        ci_script = os.path.join(PROJECT_ROOT, "ci", "cangjie", "build_and_test.sh")
+        if os.path.exists(ci_script):
+            print_status("W3: 项目已构建，自动生成 CI 报告...", "STEP")
+            result = run_cmd(f"bash {ci_script} {project_id} {version}", timeout=120)
+            if result["success"]:
+                print_status("W3: ✅ CI 报告已生成", "OK")
+                return True
+            else:
+                print_status(f"W3: CI 脚本执行异常: {result.get('stderr','')[:100]}", "WARN")
+        else:
+            print_status(f"W3: CI 脚本不存在 ({ci_script})", "WARN")
+
+    print_status("W3: ⚠️  未找到构建报告，建议在本地运行 CI 脚本", "WARN")
+    print_status(f"    bash ci/cangjie/build_and_test.sh {project_id} {version}", "INFO")
+    return False
 
 
-def check_knowledge_integrity():
+def check_knowledge_integrity() -> bool:
     """W4: 知识图谱完整性检查
 
     检查所有 KV 文件与 MD 文件配套、字段完整。
@@ -151,7 +175,7 @@ def check_knowledge_integrity():
 
 # ─── W5: 打回重做协议检查 (v2 新增) ──────────────────────────
 
-def check_rework_protocol(project_id, version):
+def check_rework_protocol(project_id: str, version: str) -> bool:
     """W5: 检查打回重做协议是否满足
 
     要求:
@@ -213,7 +237,7 @@ def check_rework_protocol(project_id, version):
         return True
 
 
-def run_all_checks(project_id=None, version=None, check_rework=True):
+def run_all_checks(project_id: Optional[str] = None, version: Optional[str] = None, check_rework: bool = True) -> Dict[str, Any]:
     """运行所有 W1-W5 工作流检查"""
     results = {}
 
@@ -247,7 +271,7 @@ def run_all_checks(project_id=None, version=None, check_rework=True):
     return results
 
 
-def cmd_workflow_check(args):
+def cmd_workflow_check(args: List[str]) -> None:
     """CLI 入口: cjc-run.py workflow-check [project] [version] [--skip-rework]"""
     project_id = None
     version = "latest"

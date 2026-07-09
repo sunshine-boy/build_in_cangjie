@@ -1,0 +1,34 @@
+version: '1.0.0'
+build_status: built
+cangjie_version: '1.0.5'
+dependencies: []
+
+source:
+  upstream: 'https://gitcode.com/Cangjie-TPC/markdown4cj'
+  upstream_version: 'v1.1.2'
+  adaptation: 'Markdown 渲染库的仓颉语言移植 — HarmonyOS 原生组件'
+  project_type: harmonyos
+  source_dir: src/markdown/src/main/cangjie/
+  modules:
+    - name: markdown4cj-core
+      type: harmonyos
+      src: src/markdown/src/main/cangjie/
+      description: Markdown 渲染核心 (120+ 组件/插件)
+      upstream: commonmark-java
+      upstream_lines: 15000
+
+quality_gates:
+  G0: pending
+  G1: pending
+  G2: pending
+  G3: pending
+  G4: pending
+  G5: pending
+  G6: pending
+
+tpc:
+  release: 'v1.0.0'
+  cjc: '1.0.5'
+  cjcov: pending
+  state: 孵化
+  domain: HOS

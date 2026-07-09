@@ -1,0 +1,9 @@
+[README.OpenSource]
+Name = markdown4cj
+Version = 1.0.0
+Upstream = https://gitcode.com/Cangjie-TPC/markdown4cj
+UpstreamVersion = v1.1.2
+License = Apache-2.0
+Language = Cangjie
+CjcVersion = 1.0.5
+Description = Markdown 渲染库的仓颉语言移植 (HarmonyOS ArkUI 组件)

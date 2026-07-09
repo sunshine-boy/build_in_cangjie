@@ -8,7 +8,7 @@ import sys
 # === Python 版本要求 (与 SKILL.md/README.md/pyproject.toml 保持一致) ===
 PYTHON_MIN = (3, 9)
 
-def check_python_version():
+def check_python_version() -> None:
     """启动时校验 Python 版本，不满足则提示并退出。"""
     if sys.version_info < PYTHON_MIN:
         print(f"❌ Python 版本过低: 当前 {sys.version_info.major}.{sys.version_info.minor}，"

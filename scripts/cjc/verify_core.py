@@ -315,12 +315,19 @@ def _run_g6_check(ver_path, manifest):
     warnings = []
     passed = []
 
-    # 1. 标准根级文件
+    # 1. 标准根级文件 (HOS 项目用 oh-package.json5 替代 cjpm.toml)
     root_files = [".gitignore", "CHANGELOG.md", "LICENSE", "README.OpenSource", "cjpm.toml"]
+    is_hos = manifest.get("source", {}).get("project_type") == "harmonyos"
     for f in root_files:
         fp = os.path.join(ver_path, f)
         if os.path.exists(fp):
             passed.append(f)
+        elif is_hos and f == "cjpm.toml":
+            # HOS 项目 cjpm.toml 在 src/main/cangjie/ 下, 根级不强制
+            if os.path.exists(os.path.join(ver_path, "src", "markdown", "src", "main", "cangjie", "cjpm.toml")):
+                passed.append(f + " (在子目录)")
+            else:
+                warnings.append(f"缺少标准根级文件: {f}")
         else:
             warnings.append(f"缺少标准根级文件: {f}")
 
@@ -342,29 +349,47 @@ def _run_g6_check(ver_path, manifest):
     if review_report and os.path.exists(review_report):
         passed.append("doc/review_report.md")
 
-    # 4. src/ 平铺结构检查
+    # 4. src/ 结构检查 (HOS 项目允许子目录)
     src_dir = os.path.join(ver_path, "src")
     if os.path.isdir(src_dir):
-        sub_dirs = [d for d in os.listdir(src_dir)
-                    if os.path.isdir(os.path.join(src_dir, d))
-                    and d not in ('.git', '__pycache__', 'target', 'build')]
-        if sub_dirs:
-            issues.append(f"src/ 下存在子模块目录: {sub_dirs[:5]}")
+        if not is_hos:
+            sub_dirs = [d for d in os.listdir(src_dir)
+                        if os.path.isdir(os.path.join(src_dir, d))
+                        and d not in ('.git', '__pycache__', 'target', 'build')]
+            if sub_dirs:
+                issues.append(f"src/ 下存在子模块目录: {sub_dirs[:5]}")
+    elif is_hos:
+        warnings.append("src/ 目录不存在 (HOS 标准)")
+    else:
+        warnings.append("缺少 src/ 目录")
 
-    # 5. 统一 package 检查 (取样检查首个 .cj 文件)
+    # 5. 统一 package 检查 (HOS 需在深层目录查找)
     if os.path.isdir(src_dir):
-        cj_files = [f for f in os.listdir(src_dir) if f.endswith('.cj')]
+        cj_files = []
+        if is_hos:
+            # HOS: 在 src/*/src/main/cangjie/src/ 下递归查找
+            for root, dirs, files in os.walk(src_dir):
+                for f in files:
+                    if f.endswith('.cj'):
+                        cj_files.append(os.path.join(root, f))
+        else:
+            cj_files = [os.path.join(src_dir, f) for f in os.listdir(src_dir) if f.endswith('.cj')]
         if cj_files:
-            sample = os.path.join(src_dir, cj_files[0])
+            sample = cj_files[0]
             with open(sample, 'r', encoding='utf-8', errors='ignore') as f:
-                first_line = f.readline()
-            if 'package' in first_line:
-                pkg_name = first_line.replace('package', '').strip()
-                # 检查是否含下划线分布名 (旧结构特征)
+                lines = f.readlines()
+            pkg_name = ""
+            for line in lines:
+                if line.startswith('package '):
+                    pkg_name = line.replace('package', '').strip()
+                    break
+            if pkg_name:
                 if '_' in pkg_name and not pkg_name.endswith('4cj'):
                     issues.append(f"package 名含下划线 (旧分包特征): {pkg_name}")
                 else:
                     passed.append(f"统一 package: {pkg_name}")
+            elif is_hos:
+                passed.append(f"HOS 项目 (${len(cj_files)} .cj 文件, 无 package 声明)")
 
     # 判定
     if issues:

@@ -17,6 +17,7 @@ import os
 import json
 import sys
 from datetime import datetime
+from typing import Optional, List, Dict, Any, Tuple
 
 # ─── 子任务类型常量 ───────────────────────────────────────
 TASK_ANALYSIS  = "upstream_analysis"   # 上游分析: 枚举 API/模块/测试
@@ -47,7 +48,7 @@ TASK_PRECEDENCE = {
 }
 
 
-def decompose(project_id, version="latest", manifest=None, format="json"):
+def decompose(project_id: str, version: str = "latest", manifest: Optional[dict] = None, format: str = "json") -> Any:
     """主入口: 从 manifest 自动拆解为子任务列表。
 
     Args:
@@ -72,7 +73,7 @@ def decompose(project_id, version="latest", manifest=None, format="json"):
     return tasks
 
 
-def _load_manifest(project_id, version):
+def _load_manifest(project_id: str, version: str) -> dict:
     """加载 manifest.yaml"""
     from .registry import _resolve_project_path
     from .io_helpers import load_yaml
@@ -84,7 +85,7 @@ def _load_manifest(project_id, version):
     return load_yaml(manifest_path) or {}
 
 
-def _decompose_from_manifest(project_id, version, manifest):
+def _decompose_from_manifest(project_id: str, version: str, manifest: dict) -> List[dict]:
     """从 manifest 信息自动拆解子任务。"""
     source = manifest.get("source", {})
     upstream = source.get("upstream", "未知")
@@ -207,7 +208,7 @@ def _decompose_from_manifest(project_id, version, manifest):
     return tasks
 
 
-def _gen_id(project_id, task_type, target=None):
+def _gen_id(project_id: str, task_type: str, target: Optional[str] = None) -> str:
     """生成唯一子任务 ID。"""
     proj_slug = project_id.replace("/", "_").replace("-", "_")
     ts = datetime.now().strftime("%Y%m%d_%H%M")
@@ -215,7 +216,7 @@ def _gen_id(project_id, task_type, target=None):
     return f"TASK_{proj_slug}_{task_type}{suffix}_{ts}"
 
 
-def _print_table(tasks):
+def _print_table(tasks: List[dict]) -> None:
     """表格格式打印子任务。"""
     print(f"\n{'=' * 90}")
     print(f"  任务拆解: {tasks[0]['project']}@{tasks[0]['version']}")
@@ -230,7 +231,7 @@ def _print_table(tasks):
     print(f"{'=' * 90}")
 
 
-def _format_as_prompt(tasks, project_id):
+def _format_as_prompt(tasks: List[dict], project_id: str) -> str:
     """格式化为子 Agent 委派提示词。"""
     lines = [
         f"## 任务拆解: {project_id}",
@@ -259,7 +260,7 @@ def _format_as_prompt(tasks, project_id):
     return "\n".join(lines)
 
 
-def generate_dispatch_plan(tasks, project_id, version):
+def generate_dispatch_plan(tasks: List[dict], project_id: str, version: str) -> dict:
     """将拆解后的子任务清单转换为 agent dispatch 可消费的调度计划。
 
     Args:
@@ -274,8 +275,6 @@ def generate_dispatch_plan(tasks, project_id, version):
             "parallel_groups": [[task_ids]],  # 可并行的子任务组
         }
     """
-    from collections import defaultdict
-
     phases = defaultdict(list)
     for t in tasks:
         phases[t["phase"]].append(t["id"])
@@ -306,7 +305,7 @@ def generate_dispatch_plan(tasks, project_id, version):
     }
 
 
-def cmd_decompose(args):
+def cmd_decompose(args: List[str]) -> None:
     """CLI 入口: cjc-run.py decompose <project> [version] [--format=json|table|prompt] [--auto-build]
 
     参数:
@@ -365,7 +364,7 @@ def cmd_decompose(args):
         sys.exit(1)
 
 
-def _auto_build(project_id, version, tasks):
+def _auto_build(project_id: str, version: str, tasks: List[dict]) -> None:
     """自动执行构建与验证管线 (--auto-build 模式)
 
     流程:

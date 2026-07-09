@@ -49,6 +49,10 @@ archives/*/*/*/reports/
 archives/_batch_reports/
 *.jsonl
 
+# ── 仓颉构建锁文件 ──
+*cjpm.lock*
+*.lock
+
 # ── 子Agent运行时数据 ──
 archives/_agent_tasks/
 archives/_agent_contexts/
