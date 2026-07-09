@@ -57,14 +57,8 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
     url = REMOTE_CACHE_URL.rstrip("/")
 
     if url.startswith("cj-pkgs://"):
-        import subprocess as sp
-        try:
-            proc = sp.Popen(["cj-pkgs", "push", f"{url}/{cache_key}"],
-                           stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE)
-            stdout, stderr = proc.communicate(input=payload, timeout=120)
-            success = proc.returncode == 0
-        except OSError as e:
-            log_json("remote_cache_warn", {"action": "cj-pkgs_push", "error": str(e)})
+        from .cj_pkgs_cli import _push_data
+        return _push_data(url, payload)
     elif url.startswith(("http://", "https://")):
         r = http_put(f"{url}/{cache_key}", payload,
                      headers={"Content-Type": "application/gzip"})
@@ -103,15 +97,8 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
     payload = None
 
     if url.startswith("cj-pkgs://"):
-        import subprocess as sp
-        try:
-            proc = sp.Popen(["cj-pkgs", "pull", f"{url}/{cache_key}"],
-                           stdout=sp.PIPE, stderr=sp.PIPE)
-            stdout, stderr = proc.communicate(timeout=60)
-            if proc.returncode == 0:
-                payload = stdout
-        except OSError as e:
-            log_json("remote_cache_warn", {"action": "cj-pkgs_pull", "error": str(e)})
+        from .cj_pkgs_cli import _pull_data
+        payload = _pull_data(f"{url}/{cache_key}")
     elif url.startswith(("http://", "https://")):
         r = http_get(f"{url}/{cache_key}")
         if r["success"] and r["status"] == 200:
@@ -155,12 +142,8 @@ def check_remote_cache(project_id, version, src_hash):
         r = http_head(f"{url}/{cache_key}")
         return r["success"] and r["exists"]
     elif url.startswith("cj-pkgs://"):
-        try:
-            result = run_cmd(["cj-pkgs", "exists", f"{url}/{cache_key}"], timeout=30)
-            return result["success"]
-        except OSError as e:
-            log_json("remote_cache_warn", {"action": "cj-pkgs_exists", "error": str(e)})
-            return False
+        from .cj_pkgs_cli import _exists_data
+        return _exists_data(f"{url}/{cache_key}")
     else:
         return os.path.exists(os.path.join(url, cache_key))
 

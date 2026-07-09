@@ -97,11 +97,52 @@ def generate_scaffold(project_id, analysis, output_dir=None):
     g5_path = os.path.join(os.path.dirname(output_dir), "G5_MAPPING.md")
     _generate_g5_mapping(g5_path, project_name, g5_entries, analysis)
 
+    # P3-17: 生成移植进度追踪清单
+    tracker_path = os.path.join(os.path.dirname(output_dir), "PORT_TRACKER.md")
+    _generate_port_tracker(tracker_path, project_name, g5_entries)
+
     print_status(f"已生成 {len(cj_files)} 个 .cj 文件", "OK")
     print_status(f"G5 映射表: {g5_path}", "OK")
     print_status(f"cjpm.toml: {cjpm_path}", "OK")
     print(f"\n  📋 移植进度: 0/{len(g5_entries)} 类已实现 (G5: 0%)")
-    print(f"  🚀 开始移植: cjc-run.py build {project_id}")
-    print(f"  📊 检查进度: cjc-run.py verify-build {project_id}")
+    print(f"  📊 进度追踪: {tracker_path}")
 
     return len(cj_files)
+
+
+def _generate_port_tracker(tracker_path, project_name, g5_entries):
+    """P3-17: 生成移植进度追踪清单 (PORT_TRACKER.md)"""
+    total = len(g5_entries)
+    done = sum(1 for e in g5_entries if e.get("status") == "done")
+    pct = (done / total * 100) if total > 0 else 0
+
+    lines = [
+        f"# 移植进度追踪: {project_name}",
+        "",
+        f"**总进度**: {done}/{total} 类已完成 ({pct:.0f}%)",
+        "",
+        "## 待办清单",
+        "",
+        "| 状态 | 类名 | Java 源文件 | Cangjie 模块 | Cangjie 文件 |",
+        "|------|------|-------------|--------------|--------------|",
+    ]
+    for e in g5_entries:
+        status_icon = "✅" if e.get("status") == "done" else "⬜"
+        lines.append(
+            f"| {status_icon} | {e['class']} | {e['java_file']} "
+            f"| {e['cj_module']} | {e['cj_file']} |"
+        )
+
+    lines.extend([
+        "",
+        "---",
+        "## 使用说明",
+        "",
+        "- ✅ = 已完成 (status: done)",
+        "- ⬜ = 待移植 (status: scaffold)",
+        f"- 通过 `cjc-run.py verify-build {project_name}` 自动检查进度",
+        "- 手动更新: 修改 G5_MAPPING.md 中对应条目的 status 字段",
+    ])
+
+    save_text(tracker_path, "\n".join(lines))
+    print_status(f"进度追踪: {tracker_path}", "OK")

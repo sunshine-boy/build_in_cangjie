@@ -418,6 +418,30 @@ build_in_cangjie/
 | `port list` | 列出移植项目 |
 | `plugin list/info/enable/disable` | 插件市场管理 (D3) |
 | `plugin install/search/create` | 插件安装/搜索/创建 |
+
+### 版本 / CHANGELOG / 清理
+
+| 命令 | 说明 |
+|------|------|
+| `version [bump\|set\|show]` | 版本号统一管理 (bump major/minor/patch) |
+| `changelog generate [--since=<tag>]` | 从 git log 自动生成 CHANGELOG.md |
+| `changelog show` | 查看 CHANGELOG 摘要 |
+| `archives cleanup [--days=N] [--dry-run]` | 清理过期构建产物 (TTL 策略) |
+| `archives status` | 查看 archives/ 磁盘占用 |
+
+### 预编译包 / SBOM / 知识图谱同步
+
+| 命令 | 说明 |
+|------|------|
+| `cj-pkgs list` | 列出本地可用预编译包 |
+| `cj-pkgs install <pkg> [version]` | 安装预编译包 |
+| `cj-pkgs git-push [--push]` | 提交并推送到 cj-pkgs 远程仓库 |
+| `cj-pkgs push\|pull\|exists <url>` | cj-pkgs:// 协议缓存管理 |
+| `sbom collect [--output=path]` | 收集所有项目的 SBOM |
+| `sbom summary` | SBOM 聚合摘要 |
+| `sbom list` | 列出所有 SBOM 文件 |
+| `kg-sync status\|push\|pull\|stats` | 知识图谱增量同步到远程 |
+| `plugin install/search/create` | 插件安装/搜索/创建 |
 | `auto-learn [list\|drafts]` | 自动学习草稿管理 (A2) |
 | `ci-init` | 生成 GitHub Actions 模板 |
 | `kg-cluster` | 知识聚类与跨项目预加载 (A4) |

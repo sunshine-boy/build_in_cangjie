@@ -217,6 +217,52 @@ def scan(work_dir):
     return {"edited": edited, "added": added, "deleted": deleted}
 
 
+def git_diff(work_dir, base_branch="main"):
+    """P3-19: 通过 git diff 检测与基线分支的差异
+
+    相比 scan() 的文件级 SHA256 比对，
+    git_diff 能检测: 新增/修改/删除 文件 + 未跟踪文件。
+
+    Returns:
+        dict: {modified: [...], added: [...], deleted: [...], untracked: [...]}
+    """
+    r = run_cmd(["git", "rev-parse", "--show-toplevel"], cwd=work_dir)
+    if not r["success"]:
+        return {"error": f"不是 git 仓库: {work_dir}"}
+
+    result = {"modified": [], "added": [], "deleted": [], "untracked": []}
+
+    # 已修改但未暂存
+    r = run_cmd(["git", "diff", "--name-only", base_branch], cwd=work_dir)
+    if r["success"]:
+        for line in r["stdout"].strip().split("\n"):
+            if line:
+                result["modified"].append(line.strip())
+
+    # 新增文件 (相对 base_branch)
+    r = run_cmd(["git", "diff", "--name-only", "--diff-filter=A", base_branch], cwd=work_dir)
+    if r["success"]:
+        for line in r["stdout"].strip().split("\n"):
+            if line:
+                result["added"].append(line.strip())
+
+    # 删除文件
+    r = run_cmd(["git", "diff", "--name-only", "--diff-filter=D", base_branch], cwd=work_dir)
+    if r["success"]:
+        for line in r["stdout"].strip().split("\n"):
+            if line:
+                result["deleted"].append(line.strip())
+
+    # 未跟踪文件
+    r = run_cmd(["git", "ls-files", "--others", "--exclude-standard"], cwd=work_dir)
+    if r["success"]:
+        for line in r["stdout"].strip().split("\n"):
+            if line:
+                result["untracked"].append(line.strip())
+
+    return result
+
+
 def get_tracked_files(work_dir):
     """获取有变更的文件清单（供补丁管线使用）
     

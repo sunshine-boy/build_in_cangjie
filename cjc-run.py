@@ -69,6 +69,7 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
 
   === A4 跨项目知识迁移 (v12) ===
   cjc-run.py kg-cluster [list|info|similar|query|preload]  条目聚类、相似推荐、跨项目预加载
+  cjc-run.py kg-cluster auto             自动触发跨项目知识迁移
 
   === 子Agent 协作框架 (v2) ===
   cjc-run.py agent spawn <project> [version]     生成子Agent上下文（含SKILL注入+技能解析）
@@ -82,6 +83,41 @@ build_in_cangjie - 仓颉语言 AI 智能化编译与移植框架
 
   === 兼容/旧版 ===
   cjc-run.py atomcode <context>                   AtomCode Agent 上下文注入 (内部命令)
+
+  === P1 版本与CHANGELOG管理 ===
+  cjc-run.py version [bump|set|show]             版本号管理 (bump major/minor/patch)
+  cjc-run.py changelog generate [--since=<tag>]  从 git log 自动生成 CHANGELOG
+  cjc-run.py changelog show                      查看 CHANGELOG 摘要
+
+  === P1 archives/ 磁盘管理 ===
+  cjc-run.py archives cleanup [--days=N] [--dry-run]  清理过期构建产物
+  cjc-run.py archives status                     查看 archives 磁盘占用
+
+  === P1 知识图谱同步 ===
+  cjc-run.py kg-sync status|push|pull|stats      同步知识图谱到远程仓库
+
+  === P1 cj-pkgs 预编译包管理 ===
+  cjc-run.py cj-pkgs list                        列出可用预编译包
+  cjc-run.py cj-pkgs install <pkg> [version]     安装预编译包
+  cjc-run.py cj-pkgs git-push [--push]           提交并推送 cj-pkgs 变更
+  cjc-run.py cj-pkgs push|pull|exists <url>      cj-pkgs:// 协议缓存管理
+
+  === P2 批量并行编译 (dispatch) ===
+  cjc-run.py dispatch plan|run|status <proj...>  批量调度 (Phase 3 并行)
+
+  === P3 SBOM 聚合管理 ===
+  cjc-run.py sbom collect [--output=path]        收集所有项目的 SBOM
+  cjc-run.py sbom summary                        生成 SBOM 聚合摘要
+  cjc-run.py sbom list                           列出所有 SBOM 文件
+
+  === P4 D5 文档自动生成 ===
+  cjc-run.py docgen <project> [version]          从源码自动生成项目文档
+
+  === P4 D4 HarmonyOS 适配 ===
+  cjc-run.py adapt-hos <project_path>            适配 HarmonyOS 项目结构
+
+  === P4 D3 任务分解 ===
+  cjc-run.py decompose <project>                 适配任务自动分解
 """
 
 import sys
@@ -155,6 +191,18 @@ COMMANDS = {
     "rollback":       ("cjc.rollback",        "cmd_rollback"),
     # F4 AI 自动修复
     "auto-fix":       ("cjc.auto_fix",        "cmd_auto_fix"),
+    # cj-pkgs 预编译包管理 (push/pull/exists/install/list)
+    "cj-pkgs":        ("cjc.cj_pkgs_cli",      "cmd_cj_pkgs"),
+    # P1-6 版本号自动管理
+    "version":        ("cjc.version_mgr",       "cmd_version"),
+    # P1-5 CHANGELOG 自动更新
+    "changelog":      ("cjc.changelog_gen",     "cmd_changelog"),
+    # P1-8 archives 目录清理
+    "archives":       ("cjc.archives_cleanup",  "cmd_archives"),
+    # P3-18 SBOM 聚合上传
+    "sbom":           ("cjc.sbom_collector",    "cmd_sbom"),
+    # P1-10 知识图谱同步
+    "kg-sync":        ("cjc.kg_sync",           "cmd_kg_sync"),
     # A2 自动学习闭环
     "auto-learn":     ("cjc.auto_learn",      "cmd_auto_learn"),
     # A3 知识图谱健康度量

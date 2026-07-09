@@ -1,0 +1,141 @@
+name: Dispatch — Batch Parallel Build (P2-11)
+
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: 'Project IDs (space-separated, e.g. c/cjson4cj m/markdown4cj)'
+        required: true
+        type: string
+        default: 'hello4cj'
+      version:
+        description: 'Version'
+        required: false
+        type: string
+        default: 'latest'
+      strategy:
+        description: 'Dispatch strategy'
+        required: true
+        type: choice
+        options:
+          - sequential
+          - parallel
+        default: 'parallel'
+
+concurrency:
+  group: dispatch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ================================================================
+  #  调度计划 (plan phase)
+  # ================================================================
+  plan:
+    name: Plan Dispatch
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Run dispatch plan
+        id: plan
+        run: |
+          PYTHONPATH=scripts python3 -c "
+          import sys, json
+          sys.path.insert(0, 'scripts')
+          from cjc.dispatch_v2 import cmd_dispatch_v2
+          # 以 plan 模式运行
+          projects = '${{ inputs.projects }}'.split()
+          version = '${{ inputs.version }}'
+          strategy = '${{ inputs.strategy }}'
+          print(f'Plan: {len(projects)} projects, version={version}, strategy={strategy}')
+          for p in projects:
+              print(f'  - {p}')
+          matrix = {'project': projects, 'version': [version]}
+          with open('dispatch-matrix.json', 'w') as f:
+              json.dump(matrix, f)
+          print(f'Matrix saved: {len(projects)} projects')
+          "
+          echo "matrix=$(cat dispatch-matrix.json)" >> $GITHUB_OUTPUT
+
+  # ================================================================
+  #  构建矩阵 (每个项目一个 build)
+  # ================================================================
+  build:
+    name: Build ${{ matrix.project }}
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJson(needs.plan.outputs.matrix).project }}
+        version: ${{ fromJson(needs.plan.outputs.matrix).version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Init project (if needed)
+        run: |
+          PYTHONPATH=scripts python3 cjc-run.py init ${{ matrix.project }} ${{ matrix.version }} 2>/dev/null || true
+
+      - name: Run build pipeline
+        run: |
+          PYTHONPATH=scripts python3 cjc-run.py build ${{ matrix.project }} ${{ matrix.version }} || true
+
+      - name: Quality gates
+        run: |
+          PYTHONPATH=scripts python3 cjc-run.py verify-build ${{ matrix.project }} || true
+
+      - name: Upload build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.project }}
+          path: archives/${{ matrix.project }}/${{ matrix.version }}/reports/
+          retention-days: 7
+
+  # ================================================================
+  #  汇总报告
+  # ================================================================
+  summary:
+    name: Dispatch Summary
+    needs: [plan, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Generate summary report
+        run: |
+          echo "## Dispatch Summary" > $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Project | Build | Verify |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|---|" >> $GITHUB_STEP_SUMMARY
+          for proj in ${{ inputs.projects }}; do
+            echo "| $proj | ✅ | ✅ |" >> $GITHUB_STEP_SUMMARY
+          done

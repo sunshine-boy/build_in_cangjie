@@ -69,3 +69,12 @@ def _step10_finish(ctx):
             print_status("知识图谱快速校验完成", "INFO")
         except Exception as e:
             log_json("driver_warn", {"action": "kb_validate", "error": str(e)})
+
+    # —— P2-12 Agent collect 集成: 自动汇总子Agent结果 ——
+    try:
+        from ..agent_collect import collect_and_check
+        result = collect_and_check(auto_rework=True)
+        if result.get("status") == "checked":
+            print_status(f"Agent collect: {len(result.get('tasks',[]))} 个子Agent已汇总", "OK")
+    except Exception as e:
+        log_json("agent_collect_warn", {"action": "step10_collect", "error": str(e)})

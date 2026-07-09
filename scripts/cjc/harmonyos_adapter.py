@@ -38,6 +38,8 @@ def is_harmonyos_project(project_path: str) -> bool:
 
 def find_cangjie_src(project_path: str) -> Optional[str]:
     """在 HarmonyOS 项目中查找仓颉源码目录 (src/main/cangjie/)"""
+    if not os.path.isdir(project_path):
+        return None
     cj_dir = os.path.join(project_path, "src", "main", "cangjie")
     if os.path.isdir(cj_dir):
         return cj_dir
@@ -65,13 +67,17 @@ def find_cjpm_toml(project_path: str) -> Optional[str]:
 
 def get_project_metadata(project_path: str) -> dict:
     """提取 HarmonyOS 项目元信息"""
+    is_hos = is_harmonyos_project(project_path)
     meta = {
-        "type": "harmonyos",
+        "type": "harmonyos" if is_hos else "none",
+        "is_harmonyos": is_hos,
         "oh_package": {},
         "modules": [],
         "cangjie_src": None,
         "cjpm_toml": None,
     }
+    if not is_hos:
+        return meta
     # 读取 oh-package.json5
     for root, dirs, files in os.walk(project_path):
         if "oh-package.json5" in files:

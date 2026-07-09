@@ -169,9 +169,9 @@ def test_verify_and_retry_build_fails_continues_to_rejected(monkeypatch, tmp_pat
     _make_project(tmp_path)
     monkeypatch.setattr("cjc.registry._resolve_project_path",
                         lambda pid: str(tmp_path / "archives" / pid.replace("/", "-")))
-    def fail_step(k, ctx):
-        raise SystemExit("build boom")
-    monkeypatch.setattr("cjc.driver._execute_step", fail_step)
+    # mock _build_single 直接返回 failed, 避免耗时构建
+    monkeypatch.setattr(cjc.dispatch_executor, "_build_single",
+                        lambda pid, ver, status: {"status": "failed", "error": "build failed"})
     monkeypatch.setattr(cjc.dispatch_executor, "BUILD_STEPS", {"Step1": "注册"})
     r = _verify_and_retry("t/proj", "1.0.0", max_retries=3)
     assert r["status"] == "rejected"  # 构建失败→门禁全fail→重试→超限rejected

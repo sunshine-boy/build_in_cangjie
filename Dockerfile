@@ -19,7 +19,7 @@ FROM ubuntu:24.04
 
 LABEL org.opencontainers.image.title="build_in_cangjie"
 LABEL org.opencontainers.image.description="仓颉编译智能工作站 - 开发容器"
-LABEL org.opencontainers.image.version="1.0.5"
+LABEL org.opencontainers.image.version="12.2.0"
 LABEL org.opencontainers.image.source="https://atomgit.com/CodexBai/build_in_cangjie"
 
 # 防止交互式提示

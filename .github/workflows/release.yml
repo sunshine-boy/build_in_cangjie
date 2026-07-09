@@ -273,3 +273,93 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ inputs.project }}-${{ inputs.version }}
           fail_on_unmatched_files: false
+
+  # ================================================================
+  #  推送到 cj-pkgs 远程仓库
+  # ================================================================
+  push-to-cj-pkgs:
+    name: Push to cj-pkgs Repository
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+
+      - name: Checkout cj-pkgs repository
+        uses: actions/checkout@v4
+        with:
+          repository: CodexBai/cj-pkgs
+          token: ${{ secrets.CJ_PKGS_PAT || secrets.GITHUB_TOKEN }}
+          path: cj-pkgs
+
+      - name: Copy packages to cj-pkgs
+        run: |
+          mkdir -p cj-pkgs/packages
+          ls -la dist/
+          for f in dist/*.tar.gz; do
+            [ -f "$f" ] || continue
+            cp -v "$f" cj-pkgs/packages/
+            # 复制 sha256
+            [ -f "${f}.sha256" ] && cp -v "${f}.sha256" cj-pkgs/packages/
+            echo "  ✅ Copied: $(basename $f)"
+          done
+
+      - name: Commit and push to cj-pkgs
+        run: |
+          cd cj-pkgs
+          git config user.name "CodexBai"
+          git config user.email "649579772@qq.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "ℹ️  无变更，跳过 commit"
+          else
+            git commit -m "chore: release ${{ inputs.project }} v${{ inputs.version }}"
+            git push
+            echo "✅ 已推送到 cj-pkgs"
+          fi
+
+  # ================================================================
+  #  Docker 镜像自动构建 (P1-9)
+  # ================================================================
+  docker:
+    name: Docker Build & Push
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract version from pyproject.toml
+        run: |
+          VERSION=$(grep '^version' pyproject.toml | head -1 | sed 's/.*"\(.*\)"/\1/')
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "Building Docker image: build-in-cangjie:v$VERSION"
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:v${{ env.VERSION }}
+            ghcr.io/${{ github.repository }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

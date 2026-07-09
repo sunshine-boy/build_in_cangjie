@@ -2,6 +2,48 @@
 
 > 版本号遵循 semver，与 `pyproject.toml` 一致。下文 v12.1.x 对应历史 v12.1 细分。
 
+## v12.2.0 (2026-07-09) — 全流程自动化: P0-P3 19项 + 126测试 + 45 CLI 命令
+
+### 全流程自动化基建
+- **P0**: cj-pkgs 自动 git push、release.yml 推送 CI、CI 多平台测试矩阵 (macOS/Windows)、43 个关键模块测试
+- **P1**: 版本号单源管理 (VERSION + bump 命令)、CHANGELOG 自动生成 (git log)、archives TTL 清理、Docker 自动构建、知识图谱同步
+- **P2**: dispatch CI workflow、Agent collect 集成 Step10、Bandit 安全扫描、live_server systemd/launchd 自启动、init --check-env 依赖检查
+- **P3**: port TODO 追踪 (PORT_TRACKER.md)、SBOM 聚合 (collect/summary/list)、编辑追踪 git diff、kg-cluster auto 跨项目迁移
+
+### 新 CLI 命令 (37→45)
+- **version**: bump/set/show — 单源版本管理
+- **changelog**: generate/show — git log → CHANGELOG 自动生成
+- **archives**: cleanup/status — TTL 清理
+- **kg-sync**: status/push/pull/stats — 知识图谱同步
+- **sbom**: collect/summary/list — SBOM 聚合
+- **cj-pkgs**: list/install/git-push/push/pull/exists — 预编译包管理
+
+### 模块测试补齐 (缺测 30→6)
+- **cache.py**: +9 用例, 覆盖步骤级增量哈希/源码缓存
+- **package_builder.py**: +3 用例, 覆盖 build_package 主流程
+- **atomgit_api.py**: +2 用例, 覆盖 git 操作
+- **port_analysis/codegen/skeleton**: +8 用例, 覆盖 import/package/代码生成
+- **cj_pkgs_cli.py**: +8 用例 (P0 新模块)
+- **harmonyos_adapter.py**: +15 用例 (P0 新模块)
+- **docgen.py**: +20 用例 (P0 新模块)
+- **version_mgr.py**: +13 用例 (P1 新模块)
+- **changelog_gen.py**: +18 用例 (P1 新模块)
+- **archives_cleanup.py**: +10 用例 (P1 新模块)
+- **kg_sync.py**: +7 用例 (P1 新模块)
+- **live_server_service.py**: +5 用例 (P2 新模块)
+
+### 文档更新
+- cjc-run.py --help 补全 45 命令帮助
+- README.md 新增 version/changelog/archives/kg-sync/sbom/cj-pkgs 文档
+- pyproject.toml 添加 entry_points (cj-pkgs CLI)
+- SUMMARY.md 自动重生成
+
+### 变更
+- 测试: 1100 → **1226 个** (+126, 0 regression), 文件 57→77
+- CLI 命令: 37 → **45 个**
+- CI 工作流: 2 → **4 个** (+dispatch + docker)
+- 模块测试覆盖: 49% → **91.5%** (65/71)
+
 ## v12.1.6 (2026-07-06) — 残留项批次 2: L2 业务层补测 + workflow_checks 源码 bug 修复 (935→984)
 
 ### 测试盲区补齐 (缺测 14→8)

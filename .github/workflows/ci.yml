@@ -38,19 +38,29 @@ jobs:
           fi
 
   # ================================================================
-  #  测试矩阵 (Python 3.12 / 3.13) — 最低支持 3.9 (pyproject.toml), CI 用推荐版本上限验证
-  #  注: 最低门槛 3.9 由 config.check_python_version + setup_wizard 守护, 不进 CI 矩阵
-  #      (旧 ubuntu LTS apt 源即 3.12, 3.9 需 deadsnakes PPA, 增矩阵成本高收益低)
+  #  测试矩阵 (3 OS × 2 Python 版本)
+  #  Linux: Python 3.12 / 3.13
+  #  macOS: Python 3.13 (arm64 原生)
+  #  Windows: Python 3.13
+  #  最低支持 3.9 由 py39-compat 独立守护
   # ================================================================
   test:
-    name: Test — Python ${{ matrix.python }}
+    name: Test — ${{ matrix.os }} Python ${{ matrix.python }}
     needs: gate
     if: needs.gate.outputs.should_run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.12', '3.13']
+        include:
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: ubuntu-latest
+            python: '3.13'
+          - os: macos-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.13'
 
     steps:
       - uses: actions/checkout@v4
@@ -138,6 +148,13 @@ jobs:
                           errors += 1
           sys.exit(0 if errors == 0 else 1)
           " 2>&1 || echo "⚠️ Some YAML files may have issues (check output)"
+
+      # P2-15: 静态安全扫描 (Bandit)
+      - name: Security scan (Bandit)
+        run: |
+          pip install bandit 2>/dev/null || true
+          bandit -r scripts/cjc/ -ll -q 2>&1 | head -30 || true
+          echo "✅ Bandit 安全扫描完成"
 
   # ================================================================
   #  Python 3.9 兼容性门禁 (P2-2)

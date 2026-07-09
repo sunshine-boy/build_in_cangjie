@@ -49,6 +49,16 @@ REMOTE_CACHE_URL = os.environ.get("CJC_REMOTE_CACHE_URL", "")
 REMOTE_CACHE_ENABLED = bool(REMOTE_CACHE_URL)
 CACHE_COMPRESS_LEVEL = 6  # gzip level for cache tarballs"
 
+# === cj-pkgs 预编译包仓库 ===
+# 本地 cj-pkgs 仓库目录 (与 build_in_cangjie 同级)
+_CJ_PKGS_ROOT = os.path.join(PROJECT_ROOT, "..", "cj-pkgs")
+CJ_PKGS_DIR = os.path.join(_CJ_PKGS_ROOT, "packages")
+# 自动复制到 cj-pkgs/packages/ (可通过环境变量关闭)
+CJ_PKGS_AUTO_PUSH = os.environ.get("CJC_CJ_PKGS_AUTO_PUSH", "1") == "1"
+# 自动 git commit + push 到 cj-pkgs 仓库
+# 0=不执行git操作, 1=仅commit, 2=commit+push
+CJ_PKGS_GIT_PUSH = int(os.environ.get("CJC_CJ_PKGS_GIT_PUSH", "0"))
+
 # === 构建步骤定义 ===
 # 步骤键名即为管线中的显示名，共11步（含Step2.5）
 # Step1: 项目注册 + 源码获取 + 备份 + 自动应用历史补丁 + Skills注入

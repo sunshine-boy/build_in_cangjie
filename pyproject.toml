@@ -4,7 +4,7 @@ build-backend = "setuptools.backends._legacy:_Backend"
 
 [project]
 name = "build_in_cangjie"
-version = "12.1.0"
+version = "12.2.0"
 description = "仓颉语言 AI 智能化编译与移植框架 — 11步构建管线 + 273条知识图谱 + G0-G5质量门禁 + 多平台编译适配"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -21,3 +21,6 @@ dev = ["pytest>=7.0", "pyyaml>=6.0"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-v --tb=short"
+
+[project.scripts]
+cj-pkgs = "cjc.cj_pkgs_cli:cmd_cj_pkgs"

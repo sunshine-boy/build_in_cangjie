@@ -348,4 +348,5 @@ def cmd_package(args):
     print(format_step("打包归档 (Enhanced v2)"))
     result = build_package(project_id, version, ver_path, manifest, src_dir)
     if result and result.get("status") != "skipped":
-        print(f"\n  ✅ 分发就绪: cp {result.get('path', '')} cj-pkgs/packages/")
+        from .steps.step8_package import _copy_to_cj_pkgs
+        _copy_to_cj_pkgs(result)

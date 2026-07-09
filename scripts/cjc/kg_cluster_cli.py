@@ -62,6 +62,29 @@ def cmd_kg_cluster(args):
     elif subcmd == "rebuild":
         _cmd_rebuild()
 
+    elif subcmd == "auto":
+        """P3-20: 自动触发跨项目知识迁移 (检查知识图谱更新并自动预加载)"""
+        from .kg_cluster_core import preload_for_project
+        from .config import ARCHIVES_DIR
+        projects = []
+        if os.path.isdir(ARCHIVES_DIR):
+            projects = [p for p in os.listdir(ARCHIVES_DIR)
+                       if os.path.isdir(os.path.join(ARCHIVES_DIR, p))
+                       and not p.startswith(".")]
+        if not projects:
+            print_status("无项目可预加载", "INFO")
+            return
+        total = 0
+        for p in projects[:10]:  # 最多处理 10 个
+            try:
+                entries = preload_for_project(p)
+                if entries:
+                    total += len(entries)
+                    print_status(f"已预加载 {p}: {len(entries)} 条", "OK")
+            except Exception as e:
+                print_status(f"预加载 {p} 失败: {e}", "WARN")
+        print_status(f"自动迁移完成: {total} 条跨项目知识", "OK")
+
     else:
         print(f"未知子命令: {subcmd}")
         print("  可用: info, similar, query, preload, list, rebuild")

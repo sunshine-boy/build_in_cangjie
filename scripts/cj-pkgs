@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""
+cj-pkgs — 预编译包分发 CLI (独立入口)
+======================================
+委托给 build_in_cangjie 的 cjc.cj_pkgs_cli 模块。
+
+用法:
+  cj-pkgs push   <cj-pkgs://url>   推送缓存 (从 stdin)
+  cj-pkgs pull   <cj-pkgs://url>   拉取缓存 (到 stdout)
+  cj-pkgs exists <cj-pkgs://url>   检查缓存存在
+  cj-pkgs install <pkg> [version]  安装预编译包
+  cj-pkgs list                     列出可用包
+
+环境变量:
+  CANGJIE_HOME       — 安装路径前缀 (默认 ~/.cangjie/local)
+  CJC_CJ_PKGS_DIR    — cj-pkgs 本地仓库路径 (默认 ../cj-pkgs/packages)
+"""
+
+import sys
+import os
+
+# 将 scripts/ 加入 Python 路径
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SCRIPT_DIR)
+
+from cjc.cj_pkgs_cli import cmd_cj_pkgs
+
+if __name__ == "__main__":
+    cmd_cj_pkgs(sys.argv[1:])

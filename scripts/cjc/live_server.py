@@ -361,7 +361,13 @@ def start_server(port=8765, poll_interval=5):
 
 
 def cmd_serve(args):
-    """CLI 入口: cjc-run.py serve [--port=N] [--poll=N]"""
+    """CLI 入口: cjc-run.py serve [--port=N] [--poll=N] [--install|--uninstall|--status]"""
+    # P2-14: 服务管理
+    if any(a in args for a in ("--install", "--uninstall", "--status")):
+        from .live_server_service import ensure_serve_cmd_enhanced
+        ensure_serve_cmd_enhanced(args)
+        return
+
     port = 8765
     poll = 5
 

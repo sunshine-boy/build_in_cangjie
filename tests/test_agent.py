@@ -109,17 +109,21 @@ class TestWorkflowChecks:
         assert workflow_checks is not None
 
     def test_run_all_checks_does_not_crash(self):
-        """run_all_checks 不抛未捕获异常"""
-        from cjc.workflow_checks import run_all_checks
+        """run_all_checks 不抛未捕获异常 (mock git 加速)"""
+        from cjc.workflow_checks import run_all_checks, check_git_sync, check_pr_atomicity, check_knowledge_integrity
 
+        # mock git 相关命令加速 (避免真实 git fetch/pull)
+        monkeypatch = pytest.MonkeyPatch()
+        monkeypatch.setattr("cjc.cmd.run_cmd", lambda *a, **kw: {"success": True, "stdout": "", "stderr": "", "returncode": 0})
         try:
             result = run_all_checks()
             assert isinstance(result, (dict, type(None)))
         except SystemExit:
             pass  # git check may exit
-        except Exception as e:
-            # 允许特定异常 (如 git 不可用)
-            pass
+        except Exception:
+            pass  # 允许特定异常
+        finally:
+            monkeypatch.undo()
 
     def test_check_knowledge_integrity(self):
         """check_knowledge_integrity 不抛异常"""

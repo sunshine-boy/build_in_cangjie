@@ -50,26 +50,58 @@ def _resolve_project_path(project_id):
     return os.path.join(ARCHIVES_DIR, project_id)
 
 
+def _check_environment():
+    """P2-16: 注册前自动检查依赖工具可用性"""
+    from .cmd import run_cmd
+    print_status("环境依赖检查...", "STEP")
+    tools = [
+        ("python3", "Python 3.9+"),
+        ("git", "Git"),
+    ]
+    missing = []
+    for cmd, name in tools:
+        r = run_cmd([cmd, "--version"], timeout=5)
+        if r["success"]:
+            ver = r["stdout"].split("\n")[0][:40]
+            print_status(f"  ✅ {name}: {ver}", "OK")
+        else:
+            print_status(f"  ⚠️  {name}: 未找到 (部分功能受限)", "WARN")
+            missing.append(name)
+    return missing
+
+
 def cmd_init(args):
     """注册新项目
 
-    用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi]
+    用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi] [--check-env]
     示例: cjc-run.py init example/http-server 1.0.0
           cjc-run.py init example/my-cli 1.0.0 --template=cli
           cjc-run.py init example/mylib 1.0.0 --template=lib
           cjc-run.py init example/my-ffi 1.0.0 --template=ffi
     """
     if len(args) < 2:
-        print("用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi]")
+        print("用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi] [--check-env]")
         print("示例: cjc-run.py init example/http-server 1.0.0")
         print("      cjc-run.py init example/my-cli 1.0.0 --template=cli")
         print("      cjc-run.py init example/mylib 1.0.0 --template=lib")
+        print("      cjc-run.py init example/my-ffi 1.0.0 --template=ffi")
         sys.exit(1)
 
     project_id = args[0]
     version = args[1]
     template = None
+    check_env = False
     for a in args[2:]:
+        if a.startswith("--template="):
+            template = a.split("=", 1)[1]
+        elif a == "--check-env":
+            check_env = True
+
+    print(format_step("Step 1: 项目注册"))
+
+    # P2-16: 环境依赖检查
+    if check_env:
+        _check_environment()
         if a.startswith("--template="):
             template = a.split("=", 1)[1]
 

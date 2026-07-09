@@ -268,7 +268,7 @@ from cjc.utils import print_status
 def {name}_step(ctx):
     """自定义构建步骤 (由 @step 注册到管线)"""
     print_status(f"执行: {name} 插件步骤", "STEP")
-    print_status("TODO: 实现插件逻辑", "WARN")
+    print_status(f"插件 {name} 已注册到管线 — 请在该函数中实现自定义逻辑", "INFO")
 
 
 # D3 新增钩子类型:
