@@ -15,26 +15,14 @@ def _step4_build(ctx):
     ver_path = ctx["ver_path"]
     build_dir = ctx["src_dir"] or ctx["ver_path"]
 
-    # ─── HOS 项目检测 ────────────────────────────────
-    is_hos = False
-    hos_build_script = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-                                    ".agents", "skills", "cangjie-hmos-build", "build.py")
-    if os.path.exists(os.path.join(ver_path, "manifest.yaml")):
-        from ..io_helpers import load_yaml
-        m = load_yaml(os.path.join(ver_path, "manifest.yaml"))
-        if m.get("source", {}).get("project_type") == "harmonyos":
-            is_hos = True
-    if not is_hos:
-        # 自动检测 HOS 标记文件
-        for marker in ["oh-package.json5", "hvigorfile.ts"]:
-            for root, dirs, files in os.walk(ver_path):
-                if marker in files:
-                    is_hos = True
-                    break
-            if is_hos:
-                break
+    # ─── HOS 项目检测（读取已由 auto_adapt 注入 manifest 的配置）───
+    hos_config = ctx["manifest"].get("harmonyos_config", {})
+    project_type = ctx["manifest"].get("build_config", {}).get("project_type", "")
+    is_hos = project_type == "harmonyos" or hos_config.get("adapted", False)
 
     if is_hos:
+        hos_build_script = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+                                        ".agents", "skills", "cangjie-hmos-build", "build.py")
         print_status(f"HarmonyOS 项目: 使用 Hvigor 构建", "STEP")
         if os.path.exists(hos_build_script):
             print_status(f"执行 HOS 构建脚本...", "STEP")
@@ -50,11 +38,18 @@ def _step4_build(ctx):
         else:
             print_status(f"HOS 构建脚本不存在: {hos_build_script}", "WARN")
             print_status("尝试使用 cjpm 构建仓颉模块...", "STEP")
-            # 查找仓颉源码目录的 cjpm.toml
-            from ..harmonyos_adapter import find_cjpm_toml
-            cjpm_path = find_cjpm_toml(ver_path)
-            if cjpm_path:
-                build_dir = os.path.dirname(cjpm_path)
+            # 使用 auto_adapt 已确定的 src_dir 查找 cjpm.toml
+            cjpm_dir = None
+            adapted_src = hos_config.get("src_dir") or ctx["src_dir"]
+            if adapted_src and os.path.isfile(os.path.join(adapted_src, "cjpm.toml")):
+                cjpm_dir = adapted_src
+            if not cjpm_dir:
+                from ..harmonyos_adapter import find_cjpm_toml
+                cjpm_path = find_cjpm_toml(ver_path)
+                if cjpm_path:
+                    cjpm_dir = os.path.dirname(cjpm_path)
+            if cjpm_dir:
+                build_dir = cjpm_dir
             else:
                 print_status("未找到 cjpm.toml, 跳过构建", "WARN")
                 return

@@ -174,7 +174,26 @@ def cmd_build(args):
         "start_time": time.time(),
         "step_durations": {},  # {step_key: seconds} 用于构建耗时分析
     }
-    
+
+    # ─── HarmonyOS 项目自动适配（确保 ctx.src_dir 正确, 即使 --resume-from 跳过 Step1）───
+    if ctx["ver_path"] and os.path.isdir(ctx["ver_path"]):
+        try:
+            from .harmonyos_adapter import auto_adapt
+            from .io_helpers import save_yaml
+            adapt_result = auto_adapt(
+                ctx["ver_path"], ctx["project_id"], ctx["version"],
+                ctx["manifest"], save_manifest=save_yaml,
+            )
+            if adapt_result.get("adapted"):
+                new_src = adapt_result.get("src_dir")
+                if new_src and new_src != ctx["src_dir"]:
+                    print_status(f"HarmonyOS 仓颉源码目录: {new_src}", "INFO")
+                    ctx["src_dir"] = new_src
+                    ctx["manifest"]["build_config"]["src_dir"] = new_src
+        except Exception as e:
+            # 非阻塞: 适配失败不影响标准流程
+            pass
+
     # 步骤列表
     step_keys = list(BUILD_STEPS.keys())
 

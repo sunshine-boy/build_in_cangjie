@@ -1,100 +1,188 @@
 # cjson4cj 接口说明
+版本 1.0.0
 
-统一 `package cjson4cj`, 引用方式 `import cjson4cj.*`
+统一 package `cjson4cj`
 
-## 类型系统
+## fuzz.cj
 
-### enum JsonType
-JSON 节点类型枚举: `TInvalid` / `TFalse` / `TTrue` / `TNull` / `TNumber` / `TString` / `TArray` / `TObject` / `TRaw` / `TReference`
+### 函数
 
-### class JsonNode
-JSON 节点, 双向链表结构:
-- `nodeType: JsonType`, `valuestring: String`, `valueint: Int64`, `valuedouble: Float64`
-- `child` / `next` / `prev` 链表指针
-- `string: String` (对象键名)
+- `fuzzOneInput(data: Array<UInt8>): Int64`
+- `aflMain(args: Array<String>): Int64`
+- `fuzzMain(args: Array<String>): Int64`
 
-### 类型判断函数
-- `isInvalid(node: ?JsonNode): Bool` / `isFalse` / `isTrue` / `isNull` / `isNumber` / `isString` / `isArray` / `isObject` / `isRaw` / `isReference`
+## memory.cj
 
-### 取值函数
-- `getNumberValue(node: ?JsonNode): Float64`
-- `getStringValue(node: ?JsonNode): ?String`
+### class MemHooks
+
+- `mallocFn: ?((Int64) -> ?Any)`
+- `freeFn: ?((?Any) -> Unit)`
+
+### 函数
+
+- `initHooks(hooks: ?MemHooks): Unit`
+- `cjMalloc(size: Int64): ?Any { None }`
+- `cjFree(obj: ?Any): Unit {}`
+- `delete(node: ?JsonNode): Unit`
+- `createNull(): JsonNode`
+- `createTrue(): JsonNode`
+- `createFalse(): JsonNode`
+- `createBool(b: Bool): JsonNode`
+- `createNumber(num: Float64): JsonNode`
+- `createString(s: String): JsonNode`
+- `createRaw(raw: String): JsonNode`
+- `createArray(): JsonNode`
+- `createObject(): JsonNode`
+- `createStringReference(s: String): JsonNode`
+- `createObjectReference(child: JsonNode): JsonNode`
+- `createArrayReference(child: JsonNode): JsonNode`
+- `createIntArray(numbers: Array<Int64>): JsonNode`
+- `createFloatArray(numbers: Array<Float32>): JsonNode`
+- `createDoubleArray(numbers: Array<Float64>): JsonNode`
+- `createStringArray(strings: Array<String>): JsonNode`
+
+### 常量
+
+- `globalHooks: MemHooks = MemHooks()`
+
+## operations.cj
+
+### 函数
+
 - `getArraySize(array: ?JsonNode): Int64`
 - `getArrayItem(array: ?JsonNode, index: Int64): ?JsonNode`
 - `getObjectItem(obj: ?JsonNode, key: String): ?JsonNode`
+- `getObjectItemImpl(obj: ?JsonNode, key: String, caseSensitive: Bool): ?JsonNode`
 - `getObjectItemCaseSensitive(obj: ?JsonNode, key: String): ?JsonNode`
+- `getObjectItemCI(obj: ?JsonNode, key: String): ?JsonNode`
 - `hasObjectItem(obj: ?JsonNode, key: String): Bool`
-
-## 解析器
-
-- `parseJson(value: String): ?JsonNode` — 解析 JSON 字符串 (cJSON_Parse)
-- `parseJsonWithOpts(value: String, returnParseEnd: Bool, requireNullTerminated: Bool): ?JsonNode`
-- `parseJsonWithLength(length: Int64, value: String): ?JsonNode`
-- `parseJsonWithLengthOpts(length: Int64, value: String, returnParseEnd: Bool, requireNullTerminated: Bool): ?JsonNode`
-
-## 打印器
-
-- `printJson(item: ?JsonNode): ?String` — 格式化打印
-- `printUnformatted(item: ?JsonNode): ?String` — 无格式打印
-- `printBuffered(item: ?JsonNode, prebuffer: Int64, fmt: Bool): ?String`
-- `printPreallocated(item: ?JsonNode, buffer: String, length: Int64, fmt: Bool): Bool`
-
-## 节点创建
-
-- `createNull(): ?JsonNode` / `createTrue` / `createFalse` / `createBool(value: Bool)`
-- `createNumber(num: Float64): ?JsonNode`
-- `createString(str: String): ?JsonNode`
-- `createRaw(raw: String): ?JsonNode`
-- `createArray(): ?JsonNode` / `createObject(): ?JsonNode`
-- `createStringReference(str: String): ?JsonNode`
-- `createObjectReference(child: JsonNode): ?JsonNode`
-- `createArrayReference(child: JsonNode): ?JsonNode`
-- `createIntArray/ FloatArray/ DoubleArray/ StringArray(numbers: Array<...>): ?JsonNode`
-
-## 内存管理
-
-- `deleteJson(item: ?JsonNode): Unit`
-- `deleteItemFromArray(arr: ?JsonNode, index: Int64): Unit`
+- `addItemToArray(array: JsonNode, item: JsonNode): Bool`
+- `addItemToObject(obj: JsonNode, key: String, item: JsonNode): Bool`
+- `addItemToObjectCS(obj: JsonNode, key: String, item: JsonNode): Bool`
+- `addItemReferenceToArray(array: JsonNode, item: JsonNode): Bool`
+- `addItemReferenceToObject(obj: JsonNode, key: String, item: JsonNode): Bool`
+- `detachItemViaPointer(parent: ?JsonNode, item: JsonNode): ?JsonNode`
+- `detachItemFromArray(array: ?JsonNode, which: Int64): ?JsonNode`
+- `deleteItemFromArray(array: ?JsonNode, which: Int64): Unit`
+- `detachItemFromObject(obj: ?JsonNode, key: String): ?JsonNode`
+- `detachItemFromObjectCaseSensitive(obj: ?JsonNode, key: String): ?JsonNode`
 - `deleteItemFromObject(obj: ?JsonNode, key: String): Unit`
-
-## 链表操作
-
-- `addItemToArray(arr: ?JsonNode, item: ?JsonNode): Bool`
-- `addItemToObject(obj: ?JsonNode, key: String, item: ?JsonNode): Bool`
-- `detachItemFromArray(arr: ?JsonNode, index: Int64): ?JsonNode`
-- `insertItemInArray(arr: ?JsonNode, index: Int64, item: ?JsonNode): Bool`
-- `replaceItemInArray(arr: ?JsonNode, index: Int64, newItem: ?JsonNode): Bool`
-- `replaceItemInObject(obj: ?JsonNode, key: String, newItem: ?JsonNode): Bool`
+- `deleteItemFromObjectCaseSensitive(obj: ?JsonNode, key: String): Unit`
+- `insertItemInArray(array: ?JsonNode, which: Int64, newitem: JsonNode): Bool`
+- `replaceItemViaPointer(parent: ?JsonNode, item: JsonNode, replacement: JsonNode): Bool`
+- `replaceItemInArray(array: ?JsonNode, which: Int64, newitem: JsonNode): Bool`
+- `replaceItemInObject(obj: ?JsonNode, key: String, newitem: JsonNode): Bool`
+- `replaceItemInObjectCaseSensitive(obj: ?JsonNode, key: String, newitem: JsonNode): Bool`
 - `duplicate(item: ?JsonNode, recurse: Bool): ?JsonNode`
 - `compare(a: ?JsonNode, b: ?JsonNode, caseSensitive: Bool): Bool`
+- `addNullToObject(obj: JsonNode, name: String): ?JsonNode`
+- `addTrueToObject(obj: JsonNode, name: String): ?JsonNode`
+- `addFalseToObject(obj: JsonNode, name: String): ?JsonNode`
+- `addBoolToObject(obj: JsonNode, name: String, b: Bool): ?JsonNode`
+- `addNumberToObject(obj: JsonNode, name: String, number: Float64): ?JsonNode`
+- `addStringToObject(obj: JsonNode, name: String, s: String): ?JsonNode`
+- `addRawToObject(obj: JsonNode, name: String, raw: String): ?JsonNode`
+- `addObjectToObject(obj: JsonNode, name: String): ?JsonNode`
+- `addArrayToObject(obj: JsonNode, name: String): ?JsonNode`
+- `setNumberHelper(obj: JsonNode, number: Float64): Float64`
+- `setValuestring(obj: JsonNode, value: String): String`
+- `minify(json: String): String`
 
-## JSON Pointer (RFC 6901)
+## parse.cj
 
-- `getPointer(obj: ?JsonNode, pointer: String): ?JsonNode`
-- `getPointerCaseSensitive(obj: ?JsonNode, pointer: String): ?JsonNode`
-- `findPointerFromObjectTo(obj: ?JsonNode, target: ?JsonNode): ?String`
+### 函数
 
-## JSON Patch (RFC 6902)
+- `parseJson(value: String): ?JsonNode`
+- `parseWithOpts(value: String, requireNullTerminated: Bool): ?JsonNode`
+- `parseWithLength(value: String, bufferLength: Int64): ?JsonNode`
+- `parseWithLengthOpts(value: String, bufferLength: Int64, requireNullTerminated: Bool): ?JsonNode`
+- `getErrorPtr(): String`
+
+## patch.cj
+
+### 函数
 
 - `generatePatches(from: ?JsonNode, to: ?JsonNode): ?JsonNode`
-- `applyPatches(obj: ?JsonNode, patches: ?JsonNode): ?JsonNode`
-
-## MergePatch (RFC 7396)
-
-- `mergePatch(obj: ?JsonNode, patch: ?JsonNode): ?JsonNode`
-- `generateMergePatch(from: ?JsonNode, to: ?JsonNode): ?String`
-
-## Sort
-
+- `generatePatchesCaseSensitive(from: ?JsonNode, to: ?JsonNode): ?JsonNode`
+- `addPatchToArray(array: JsonNode, operation: String, path: String, value: ?JsonNode): Unit`
+- `applyPatches(obj: ?JsonNode, patches: ?JsonNode): Int64`
+- `applyPatchesCaseSensitive(obj: ?JsonNode, patches: ?JsonNode): Int64`
+- `mergePatch(target: ?JsonNode, patch: ?JsonNode): ?JsonNode`
+- `mergePatchCaseSensitive(target: ?JsonNode, patch: ?JsonNode): ?JsonNode`
+- `generateMergePatch(from: ?JsonNode, to: ?JsonNode): ?JsonNode`
+- `generateMergePatchCaseSensitive(from: ?JsonNode, to: ?JsonNode): ?JsonNode`
 - `sortObject(obj: ?JsonNode): Unit`
 - `sortObjectCaseSensitive(obj: ?JsonNode): Unit`
 
-## 版本
+## pointer.cj
 
-- `version(): String` — 返回 "1.7.19"
+### 函数
 
-## 模糊测试
+- `getPointer(obj: ?JsonNode, pointer: String): ?JsonNode`
+- `getPointerCaseSensitive(obj: ?JsonNode, pointer: String): ?JsonNode`
+- `findPointerFromObjectTo(obj: ?JsonNode, target: ?JsonNode): String`
 
-- `llvmFuzzerTestOneInput(data: Array<Byte>, size: Int64): Int64`
-- `aflMain(): Int64`
-- `fuzzMain(): Int64`
+## print.cj
+
+### 函数
+
+- `print(item: ?JsonNode): String`
+- `printUnformatted(item: ?JsonNode): String`
+- `printBuffered(item: ?JsonNode, prebuffer: Int64, fmt: Bool): String`
+- `printPreallocated(item: JsonNode, buffer: String, length: Int64, format: Bool): Bool`
+
+## types.cj
+
+### enum JsonType
+
+- `TInvalid`
+- `TFalse`
+- `TTrue`
+- `TNull`
+- `TNumber`
+- `TString`
+- `TArray`
+- `TObject`
+- `TRaw`
+- `TReference`
+- `==(rhs: JsonType): Bool`
+- `!=(rhs: JsonType): Bool { !(this == rhs) }`
+
+### class JsonNode
+
+- `nodeType: JsonType`
+- `valueString: String`
+- `valueNumber: Float64`
+- `key: String`
+- `child: ?JsonNode`
+- `next: ?JsonNode`
+- `prev: ?JsonNode`
+- `isReference: Bool`
+
+- `valueInt(): Int64`
+- `==(rhs: JsonNode): Bool { true }`
+- `!=(rhs: JsonNode): Bool { false }`
+
+- `toLower(s: String): String`
+- `version(): String`
+- `isInvalid(node: ?JsonNode): Bool`
+- `isFalse(node: ?JsonNode): Bool`
+- `isTrue(node: ?JsonNode): Bool`
+- `isBool(node: ?JsonNode): Bool`
+- `isNull(node: ?JsonNode): Bool`
+- `isNumber(node: ?JsonNode): Bool`
+- `isString(node: ?JsonNode): Bool`
+- `isArray(node: ?JsonNode): Bool`
+- `isObject(node: ?JsonNode): Bool`
+- `isRaw(node: ?JsonNode): Bool`
+- `getStringValue(node: ?JsonNode): ?String`
+- `getNumberValue(node: ?JsonNode): Float64`
+
+### 常量
+
+- `globalErrorPtr: String = ""`
+- `NESTING_LIMIT: Int64 = 1000`
+- `CIRCULAR_LIMIT: Int64 = 10000`
+- `VERSION_MAJOR: Int64 = 1`
+- `VERSION_MINOR: Int64 = 7`
+- `VERSION_PATCH: Int64 = 19`

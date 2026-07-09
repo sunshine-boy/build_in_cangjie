@@ -37,6 +37,32 @@ def _step1_register(ctx):
             print_status("源码目录已存在，执行 git pull", "INFO")
             run_cmd(["git", "-C", clone_dir, "pull"])
 
+    # —— 1a.5 HarmonyOS 项目自动适配注入 ——
+    if src_dir and os.path.isdir(src_dir):
+        try:
+            from ..harmonyos_adapter import auto_adapt
+            from ..io_helpers import save_yaml
+            adapt_result = auto_adapt(
+                ver_path, ctx["project_id"], version, ctx["manifest"],
+                save_manifest=save_yaml,
+            )
+            if adapt_result.get("adapted"):
+                # 更新 ctx 中的 src_dir 为仓颉源码目录
+                new_src = adapt_result.get("src_dir")
+                if new_src and new_src != src_dir:
+                    print_status(f"HarmonyOS 仓颉源码目录: {new_src}", "OK")
+                    ctx["src_dir"] = src_dir = new_src
+                    ctx["manifest"]["build_config"]["src_dir"] = new_src
+                mod_count = len(adapt_result.get("modules", []))
+                print_status(f"HarmonyOS 适配完成: {mod_count} 个模块", "OK")
+            else:
+                warnings = adapt_result.get("warnings", [])
+                if warnings:
+                    for w in warnings:
+                        print_status(f"  适配提示: {w}", "INFO")
+        except Exception as e:
+            print_status(f"HarmonyOS 适配注入失败 (非阻塞): {e}", "WARN")
+
     # —— 1b. 备份源码 ——
     project_path = ctx["project_path"]
     version = ctx["version"]

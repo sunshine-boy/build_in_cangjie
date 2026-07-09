@@ -105,6 +105,52 @@ def get_project_metadata(project_path: str) -> dict:
     return meta
 
 
+# ─── 自动注入注册 ──────────────────────────────────────────
+
+def auto_adapt(ver_path: str, project_id: str, version: str, manifest: dict, save_manifest=None) -> dict:
+    """自动检测 HarmonyOS 项目结构并写入 manifest（自动注入注册）
+
+    对 adapt() 的封装——将适配结果持久化到版本 manifest 中，注入:
+      - build_config.src_dir     → 仓颉源码目录
+      - build_config.project_type → "harmonyos"
+      - harmonyos_config         → 模块列表、警告等适配元信息
+
+    Args:
+        ver_path: 版本目录路径
+        project_id: 项目标识
+        version:  版本号
+        manifest: 版本 manifest dict（就地更新）
+        save_manifest: manifest 持久化回调 fn(path, data)，为 None 时跳过写文件
+
+    Returns:
+        dict: adapt() 的完整返回结果（含 adapted / src_dir / modules / warnings）
+    """
+    result = adapt(ver_path, project_id, version)
+    if not result["adapted"]:
+        return result
+
+    # 写入 manifest：build_config 部分
+    if "build_config" not in manifest:
+        manifest["build_config"] = {}
+    manifest["build_config"]["src_dir"] = result["src_dir"]
+    manifest["build_config"]["project_type"] = result["project_type"]
+
+    # 写入 manifest：harmonyos_config 部分
+    manifest["harmonyos_config"] = {
+        "adapted": True,
+        "modules": result["modules"],
+        "warnings": result["warnings"],
+        "src_dir": result["src_dir"],
+    }
+
+    # 持久化 manifest（若提供回调）
+    if save_manifest is not None:
+        manifest_path = os.path.join(ver_path, "manifest.yaml")
+        save_manifest(manifest_path, manifest)
+
+    return result
+
+
 # ─── 适配器入口 ──────────────────────────────────────────
 
 def adapt(ver_path: str, project_id: str, version: str) -> dict:

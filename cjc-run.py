@@ -145,6 +145,8 @@ COMMANDS = {
     "decompose":      ("cjc.decomposer",      "cmd_decompose"),
     # D4 HarmonyOS 项目适配器
     "adapt-hos":      ("cjc.harmonyos_adapter","cmd_adapt_harmonyos"),
+    # D5 文档自动生成 (docgen)
+    "docgen":         ("cjc.docgen",          "cmd_docgen"),
     # E4 构建溯源
     "trace":          ("cjc.trace",           "cmd_trace"),
     # F2 根因分类器

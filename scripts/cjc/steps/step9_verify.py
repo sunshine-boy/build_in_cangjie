@@ -1,4 +1,4 @@
-"""Step 9: 部署验证"""
+"""Step 9: 文档生成 + 部署验证"""
 
 import os
 import tempfile
@@ -11,9 +11,44 @@ from ..security import _safe_extractall
 
 @step("Step9")
 def _step9_verify(ctx):
-    """Step 9: 部署验证"""
+    """Step 9: 文档生成 + 部署验证
+
+    在部署验证前自动从仓颉源码生成 doc/design.md 和 doc/feature_api.md。
+    如已有手动编写的文档则不会覆盖。
+    """
+    # ─── 9a. 自动生成项目文档 ──────────────────────────
+    ver_path = ctx["ver_path"]
+    doc_dir = os.path.join(ver_path, "doc")
+    design_path = os.path.join(doc_dir, "design.md")
+    api_path = os.path.join(doc_dir, "feature_api.md")
+    design_exists = os.path.exists(design_path)
+    api_exists = os.path.exists(api_path)
+
+    if not design_exists or not api_exists:
+        print_status("自动生成项目文档...", "STEP")
+        try:
+            from ..docgen import run_docgen_step
+            result = run_docgen_step(ctx)
+            if result.get("success"):
+                generated = []
+                if not design_exists:
+                    generated.append("design.md")
+                if not api_exists:
+                    generated.append("feature_api.md")
+                if generated:
+                    print_status(f"已生成: {', '.join(generated)}", "OK")
+                print_status(f"已解析 {result['files_parsed']} 个 .cj 文件", "OK")
+            else:
+                for e in result.get("errors", []):
+                    print_status(f"文档生成跳过: {e}", "INFO")
+        except Exception as e:
+            print_status(f"文档生成失败 (非阻塞): {e}", "WARN")
+    else:
+        print_status("项目文档已存在，跳过自动生成", "INFO")
+
+    # ─── 9b. 部署验证 ──────────────────────────────────
     print_status("部署验证...", "STEP")
-    packaging_dir = os.path.join(ctx["ver_path"], "packaging")
+    packaging_dir = os.path.join(ver_path, "packaging")
 
     if not os.path.exists(packaging_dir):
         print_status("未找到打包目录", "WARN")
