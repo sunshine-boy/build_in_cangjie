@@ -41,11 +41,31 @@ python3 cjc-run.py graph add --draft
 ### Q: 如何安装预编译包？
 **A**: 
 ```bash
-sh cj-pkgs/install.sh example/hello-cangjie 1.0.0
+# 本地安装 (从 cj-pkgs/packages/ 自动查找)
+cjc-run.py cj-pkgs install hello4cj
+
+# 指定版本
+cjc-run.py cj-pkgs install hello4cj 1.0.0
+
+# 从远程 AtomGit Releases 下载
+cjc-run.py cj-pkgs install hello4cj --source=atomgit
+
+# 或使用简写
+cjc-run.py install hello4cj
 ```
 
 ### Q: 如何发布自己的预编译包？
-**A**: 将 `.tar.gz` 放入 `cj-pkgs/packages/`，运行 `release-manager upload`
+**A**: 构建后自动复制到 cj-pkgs/packages/:
+```bash
+# 1. 构建并打包 (自动推送到本地 cj-pkgs)
+cjc-run.py build hello4cj 1.0.0
+
+# 2. 推送到远程 cj-pkgs 仓库
+cjc-run.py cj-pkgs git-push --push
+
+# 或手动复制
+cp archives/*/hello4cj/1.0.0/packaging/*.tar.gz ../cj-pkgs/packages/
+```
 
 ## 多平台
 

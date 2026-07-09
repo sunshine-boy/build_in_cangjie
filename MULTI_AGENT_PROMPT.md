@@ -317,7 +317,7 @@ Phase6 W1-W5 表 → Phase7 分支+commit+PR 链接清单
 - [ ] 已运行 `sh scripts/setup_wizard.sh` 完成环境配置
 - [ ] `cjc-run.py --help` 可列出 `agent spawn/dispatch/report/collect` 子命令
 - [ ] 待编译软件已 `cjc-run.py init` 注册
-- [ ] 知识图谱 `knowledge/graph/index.tsv` 可读（273 条）
+- [ ] 知识图谱 `knowledge/graph/index.tsv` 可读（287 条）
 - [ ] Git 已配置 `user.name` / `user.email`，对远程仓库有推送权限
 - [ ] 当前在 main 分支且工作区干净
 

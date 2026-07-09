@@ -1,6 +1,6 @@
 # Python API 参考
 
-> 自动生成时间: 2026-07-04
+> 自动生成时间: 2026-07-09
 >
 > 本文档覆盖 `scripts/cjc/` 下所有模块的公开函数（非 `_` 前缀）。
 > 各模块可通过 `from cjc.<module> import <function>` 方式导入使用。
