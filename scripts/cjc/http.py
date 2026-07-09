@@ -92,6 +92,51 @@ def http_put(url, data, timeout=_HTTP_TIMEOUT_LONG, retries=_HTTP_RETRIES, heade
     return {"success": False, "status": 0, "error": last_err}
 
 
+def http_post(url, data, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None):
+    """HTTP POST (P4: 用于 AtomGit API PR 创建等场景)
+
+    Args:
+        url: http(s) URL
+        data: dict 请求体 (自动 JSON 序列化) 或 bytes
+        timeout: 超时秒数
+        retries: 失败重试次数 (网络抖动/5xx)
+        headers: 额外请求头
+
+    Returns:
+        dict: {"success": bool, "status": int, "data": str (响应正文), "error": str}
+    """
+    import urllib.request
+    import urllib.error
+    import json as _json
+    hdrs = {"User-Agent": _HTTP_UA, "Content-Type": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    payload = _json.dumps(data).encode("utf-8") if isinstance(data, dict) else data
+    last_err = ""
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, data=payload, method="POST", headers=hdrs)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = resp.read().decode("utf-8", errors="replace")
+                return {"success": resp.status == 200 or resp.status == 201,
+                        "status": resp.status, "data": body, "error": ""}
+        except urllib.error.HTTPError as e:
+            last_err = f"HTTP {e.code}: {e.reason}"
+            try:
+                detail = e.read().decode("utf-8", errors="replace")[:200]
+                last_err += f" — {detail}"
+            except Exception:
+                pass
+            if e.code < 500 or attempt == retries:
+                return {"success": False, "status": e.code, "data": "", "error": last_err}
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = str(e)
+            if attempt == retries:
+                return {"success": False, "status": 0, "data": "", "error": last_err}
+        time.sleep(0.5 * (attempt + 1))
+    return {"success": False, "status": 0, "data": "", "error": last_err}
+
+
 def http_head(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES):
     """HTTP HEAD (P2-4: 统一超时/重试, 用于远程缓存存在性检查)
 

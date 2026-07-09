@@ -99,7 +99,10 @@ G0-G6 标准 + 11 步构建命令 + 历史记忆）。将该上下文作为系�
 notes.md 打回记录闭环）。
 
 ### Phase 7 — 分支提交与 PR（见 §2 子提示词）
-对最终通过的项目，按 CONTRIBUTING.md 规范以分支形式提交并创建 PR。
+对最终通过的项目，一条命令完成分支提交→PR全流程：
+```
+cjc-run.py agent submit <project> <version> [--draft]
+```
 
 ## 硬性约束
 - 任何阶段禁止直接 cjpm build，必须走 cjc-run.py build / agent dispatch
@@ -121,88 +124,119 @@ notes.md 打回记录闭环）。
 ## 2. 分支提交与 PR 子提示词（Phase 7 展开）
 
 > 遵循 [CONTRIBUTING.md](./CONTRIBUTING.md) 的分支命名 `feat/<project>-<version>` 与 Conventional Commits 规范。
+> **自动化**: 以下步骤已通过 `cjc-run.py agent submit` 命令封装为一条命令。
 
 ```
 ### Phase 7 — 分支提交与 PR
 
-对 Phase 6 最终通过的项目，按下列流程为「每个软件一个分支一个 PR」提交。
+对 Phase 6 最终通过的项目，使用 `cjc-run.py agent submit` 一条命令完成
+分支创建 → 暂存 → 提交 → 推送 → PR 的全链路自动化。
 
-#### 7.1 前置检查
-- 确认当前在 main 分支且工作区干净：git status
-- 确认 main 为最新：git pull origin main
-- 确认该项目已通过 workflow-check（W1-W5 全绿）
+方式 A（一键全自动，推荐）：
+```bash
+cjc-run.py agent submit <project> <version>
+```
+框架自动：
+  1. 创建功能分支 `feat/<short-name>-<version>`
+  2. 暂存 `archives/` 构建产物 + `knowledge/` 知识草稿
+  3. 自动生成 Conventional Commits 消息（含 G0-G6、知识条目、打回次数）
+  4. 自动推送
+  5. 调用 AtomGit API 创建 PR（正文含 G0-G6 表 + 耗时 + 知识沉淀 + 打回记录）
 
-#### 7.2 创建功能分支（每个软件独立分支）
-git checkout main
-git checkout -b feat/<project>-<version>
-# 例：feat/markdown4cj-1.0.0
-# 命名规则：feat/ + 项目名去掉命名空间前缀 + - + 版本号
+方式 B（草稿 PR）：
+```bash
+cjc-run.py agent submit <project> <version> --draft
+```
 
-#### 7.3 暂存该项目的产物
-仅暂存「本项目」相关文件，禁止跨项目混提（保证 PR 原子性，对应 W2）：
-git add archives/<letter>/<project>/                   # 构建产物 + manifest + notes
-git add knowledge/graph/draft/                         # 本项目新沉淀的知识草稿（若有）
-git add knowledge/graph/index.tsv                      # 若已正式收录则更新索引
-# 禁止 git add . 或 git add -A，避免污染
+方式 C（仅推送，不创建 PR）：
+```bash
+cjc-run.py agent submit <project> <version> --skip-pr
+```
 
-#### 7.4 提交（Conventional Commits）
-git commit -m "feat: build <project> <version>
+方式 D（完全手动的逐步操作，仅在需要精细控制时使用）：
+```bash
+# 7.2 创建分支
+cjc-run.py agent git-branch feat/<project>-<version>
+
+# 7.3 暂存产物
+cjc-run.py agent git-stage <project> <version>
+
+# 7.4 提交
+cjc-run.py agent git-commit <project> <version> --knowledge=N --rework=N
+
+# 7.5 推送
+cjc-run.py agent git-push
+
+# 7.6 创建 PR
+cjc-run.py agent pr-create <project> <version> --from-gates
+```
+
+### 环境准备（仅首次）
+```bash
+# 设置 AtomGit 访问令牌（PR 自动创建必需）
+export CJC_ATOMGIT_TOKEN=your_token_here
+# Token 可在 https://atomgit.com/personal_access_tokens 生成
+
+# 确认 git 用户信息已配置
+git config user.name "Your Name"
+git config user.email "your@email.com"
+```
+
+### agent submit 自动生成内容示例
+
+commit message:
+```
+feat: build c/colorama4cj 1.0.0
 
 - 11 步管线全绿 (G0-G6 ✅)
-- 知识图谱新增 N 条 (Cxxx/Cyyy)
-- 打回重做 0 次 / N 次
+- 知识图谱新增 3 条
+- 打回重做 1 次
 
-Co-Authored-By: <你的git用户名> <你的邮箱>"
+Co-Authored-By: Your Name <your@email.com>
+```
 
-# commit type 规范：
-#   feat:   新项目构建
-#   fix:    知识图谱修正 / 构建修复
-#   docs:   文档更新
-#   knowledge: 知识图谱条目新增
+PR 正文：
+```
+## 构建概要
+- 项目：c/colorama4cj
+- 版本：1.0.0
+- 平台：macOS / Linux / Windows / HarmonyOS
 
-#### 7.5 推送
-git push origin feat/<project>-<version>
+## 质量门禁
+| G0 | G1 | G2 | G3 | G4 | G5 | G6 |
+|----|----|----|----|----|----|----|
+| ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ | ✅ |
 
-#### 7.6 创建 PR
-PR 标题：feat: build <project> <version>
-PR 正文模板：
-  ## 构建概要
-  - 项目：<project>
-  - 版本：<version>
-  - 平台：<macOS/Linux/Windows/HarmonyOS>
+## 知识沉淀
+- 新增知识条目：3 条
 
-  ## 质量门禁
-  | G0 | G1 | G2 | G3 | G4 | G5 |
-  |----|----|----|----|----|----|
-  | ✅ | ✅ | ✅ | 🟡 | ✅ | ✅ |
+## 打回记录
+- rework_count: 1
 
-  ## 构建管线
-  11 步全绿，耗时 <N>s
+## 检查清单
+- [x] R1 通过 cjc-run.py build 执行
+- [x] R8 产物过 G0-G6
+- [x] W1-W5 合规
+- [x] workflow-check 全绿
+```
 
-  ## 知识沉淀
-  - 新增知识条目：C###（标题）
-  - notes.md 踩坑记录：N 条
+### 多软件并行 PR
+若本轮有多个软件通过，对每个软件分别运行：
+```bash
+cjc-run.py agent submit m/markdown4cj 1.0.0
+cjc-run.py agent submit c/colorama4cj 1.0.0
+cjc-run.py agent submit d/dashu4cj 0.4.4
+```
+框架为每个项目创建独立分支、独立 PR（保证 W2 PR 原子性），且分支名不含命名空间前缀。
 
-  ## 打回记录
-  - rework_count: 0 / N
-  - W5 协议追溯：✅
-
-  ## 检查清单
-  - [x] R1 通过 cjc-run.py build 执行
-  - [x] R8 产物过 G0-G6
-  - [x] W1-W5 合规
-  - [x] workflow-check 全绿
-
-#### 7.7 多软件并行 PR
-若本轮有多个软件通过，为每个软件重复 7.2-7.6，形成多个独立 PR。
-禁止将多个软件塞进同一分支/同一 PR（违反 W2 PR 原子性）。
-
-#### 7.8 PR 提交后
+### PR 提交后
 - 等待 CI（feat→main gate workflow）通过
 - CI 失败则回到 Phase 5 打回重做
 - 主编审核通过后合并；合并后清理本地分支：
+  ```bash
   git checkout main && git pull origin main
-  git branch -d feat/<project>-<version>
+  git branch -d feat/<short-name>-<version>
+  ```
 ```
 
 ---
@@ -245,22 +279,14 @@ cjc-run.py verify-build <project> <version> --rework=3
 cjc-run.py workflow-check <project>  确认 W1-W5 全绿。
 
 == Phase 7 分支提交与 PR（每软件一个分支一个 PR） ==
-7.1 git checkout main && git pull origin main
-7.2 git checkout -b feat/<project>-<version>   # 去 namespace 前缀
-7.3 git add archives/<letter>/<project>/ knowledge/graph/draft/ knowledge/graph/index.tsv
-    （禁止 git add -A，保证 PR 原子性 W2）
-7.4 git commit -m "feat: build <project> <version>
-
-- 11 步管线全绿 (G0-G6 ✅)
-- 知识图谱新增 N 条
-- 打回重做 N 次
-
-Co-Authored-By: <git用户名> <邮箱>"
-7.5 git push origin feat/<project>-<version>
-7.6 创建 PR，标题 feat: build <project> <version>，正文含 G0-G6 表 +
-    管线耗时 + 知识沉淀 + rework_count + W5 追溯 + 检查清单
-7.7 多软件 → 每软件独立分支独立 PR，禁止混提
-7.8 CI 通过 → 等主编合并 → 合并后 git branch -d 清理本地分支
+cjc-run.py agent submit <project> <version>
+# 一条命令完成: 创建分支→git add→commit→push→创建PR
+# 选项: --draft (草稿PR)  --skip-pr (仅推送)
+# 需设置 CJC_ATOMGIT_TOKEN 环境变量
+# PR 正文自动包含 G0-G6 表 + 管线耗时 + 知识沉淀 + rework_count
+7.1 ~ 7.8 已被 agent submit 一条命令覆盖
+多软件 → 每软件独立 submit，独立分支独立 PR，禁止混提
+CI 通过 → 等主编合并 → 合并后 git branch -d 清理本地分支
 
 == 硬性约束 ==
 - 禁止手动 cjpm build，必须 cjc-run.py build / agent dispatch

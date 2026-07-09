@@ -20,6 +20,13 @@ from .agent_topology import _show_agent_topology
 from .agent_runner_core import (
     execute_and_report, _gen_dsl, _gen_magic_cli_prompt, _gen_aceharness_workflow_step,
 )
+from .atomgit_api import (
+    create_pull_request, format_pr_body, parse_remote_owner_repo,
+    ATOMGIT_TOKEN,
+    git_create_branch, git_stage_project, git_commit, git_push,
+    git_get_current_branch, git_get_user_info,
+    submit_and_pr,
+)
 
 
 def cmd_agent(args):
@@ -40,6 +47,16 @@ def cmd_agent(args):
       topology                                  Agent 拓扑可视化视图
       memory [stats|recall|list]                Agent 记忆持久化 (B3)
       super-collect                             跨分区超级汇总 (B4 多主Agent)
+      pr-create <project> <version>             创建 PR (AtomGit API)
+               [--title=...] [--body=...] [--head=...] [--base=main]
+               [--draft] [--from-gates]         从构建结果自动生成 PR
+      submit <project> <version>                全自动: branch→add→commit→push→PR
+              [--draft] [--skip-pr] [--branch=...]
+              [--message=...] [--rework=N] [--knowledge=N]
+      git-branch <branch>                       创建并切换到功能分支
+      git-stage <project> [version]             暂存项目构建产物
+      git-commit <project> [version]             提交 (Conventional Commits)
+      git-push [branch]                         推送到远程
     """
     if not args:
         print("用法:")
@@ -54,6 +71,14 @@ def cmd_agent(args):
         print("  cjc-run.py agent topology                        Agent 拓扑可视化视图 (v2)")
         print("  cjc-run.py agent memory [stats|recall|list]       Agent 记忆持久化 (B3)")
         print("  cjc-run.py agent super-collect                    跨分区超级汇总 (B4 多主Agent)")
+        print("  cjc-run.py agent pr-create <project> <version>    创建 PR (AtomGit API)")
+        print("           [--from-gates] [--draft] [--title=...] [--head=...]")
+        print("  cjc-run.py agent submit <project> <version>       全自动: branch→add→commit→push→PR")
+        print("           [--draft] [--skip-pr] [--branch=...] [--message=...]")
+        print("  cjc-run.py agent git-branch <branch>              创建并切换到功能分支")
+        print("  cjc-run.py agent git-stage <project> [version]    暂存项目构建产物")
+        print("  cjc-run.py agent git-commit <project> [version]   提交 (Conventional Commits)")
+        print("  cjc-run.py agent git-push [branch]                推送到远程")
         sys.exit(1)
 
     subcmd = args[0]
@@ -226,6 +251,257 @@ def cmd_agent(args):
 
     elif subcmd == "super-collect":
         _super_collect(auto_rework=True)
+
+    elif subcmd == "pr-create":
+        if not rest or rest[0] == "--help":
+            print("用法: cjc-run.py agent pr-create <project> <version>")
+            print("  [--title=...]  [--body=...]  [--head=...]  [--base=main]")
+            print("  [--draft]  [--from-gates]              从构建结果自动生成 PR")
+            print()
+            print("示例:")
+            print("  cjc-run.py agent pr-create c/colorama4cj 1.0.0 --from-gates")
+            print("  cjc-run.py agent pr-create m/markdown4cj 1.0.0 --draft")
+            print("  cjc-run.py agent pr-create d/dashu4cj 0.4.4 --title=\"fix: ...\" --head=fix/xxx")
+            print()
+            print("环境变量:")
+            print("  CJC_ATOMGIT_TOKEN   — AtomGit 访问令牌 (必填)")
+            print("  GITCODE_ACCESS_TOKEN — 备用令牌")
+            print("  Token 可在 https://atomgit.com/personal_access_tokens 生成")
+            sys.exit(0)
+        project_id = rest[0]
+        version = "latest"
+        title = ""
+        body = ""
+        head = ""
+        base = "main"
+        draft = False
+        from_gates = False
+        for a in rest[1:]:
+            if a.startswith("--title="):
+                title = a.split("=", 1)[1]
+            elif a.startswith("--body="):
+                body = a.split("=", 1)[1]
+            elif a.startswith("--head="):
+                head = a.split("=", 1)[1]
+            elif a.startswith("--base="):
+                base = a.split("=", 1)[1]
+            elif a == "--draft":
+                draft = True
+            elif a == "--from-gates":
+                from_gates = True
+            elif not a.startswith("--"):
+                version = a
+
+        short_name = project_id.split("/")[-1]
+
+        # 自动生成标题
+        if not title:
+            title = f"feat: build {project_id} {version}"
+
+        # 自动生成 head 分支
+        if not head:
+            head = f"feat/{short_name}-{version}"
+
+        # --from-gates: 从构建结果自动填充 PR 正文
+        if from_gates:
+            from .registry import _resolve_project_path
+            from .io_helpers import load_yaml
+            try:
+                proj_path = _resolve_project_path(project_id)
+                ver_path = os.path.join(proj_path, version)
+                manifest_path = os.path.join(ver_path, "manifest.yaml")
+                gates = {}
+                duration = ""
+                rework_count = 0
+                if os.path.exists(manifest_path):
+                    m = load_yaml(manifest_path)
+                    gates = m.get("quality_gates", {})
+                    rework_count = m.get("rework_count", 0)
+                    detail = m.get("quality_gates_detail", {})
+                    if detail:
+                        duration = detail.get("total_duration", "")
+                body = format_pr_body(project_id, version, gates, duration, rework_count=rework_count)
+            except Exception as e:
+                print_status(f"读取构建结果失败: {e}, 使用默认正文", "WARN")
+
+        if not body:
+            body = f"## 构建概要\n- 项目: {project_id}\n- 版本: {version}"
+
+        print(format_step(f"创建 PR: {project_id} v{version}"))
+        print(f"  标题: {title}")
+        print(f"  分支: {head} → {base}")
+        print(f"  草稿: {'是' if draft else '否'}")
+
+        if not ATOMGIT_TOKEN:
+            print_status("未设置 AtomGit Token", "ERROR")
+            print("  请设置环境变量 CJC_ATOMGIT_TOKEN 或 GITCODE_ACCESS_TOKEN")
+            print("  Token 可在 https://atomgit.com/personal_access_tokens 生成")
+            sys.exit(1)
+
+        result = create_pull_request(
+            title=title, head=head, base=base,
+            body=body, draft=draft,
+        )
+
+        if result["success"]:
+            html_url = result.get("html_url") or result.get("pr_url", "")
+            print(f"\n  ✅ PR 创建成功!")
+            if html_url:
+                print(f"  🔗 {html_url}")
+            if result.get("pr_number"):
+                print(f"  # PR #{result['pr_number']}")
+            print(f"\n  💡 等待 CI 通过后由主编合并")
+        else:
+            print_status(f"PR 创建失败: {result.get('error', '未知错误')}", "ERROR")
+            sys.exit(1)
+
+    # ─── Git 本地操作 ──────────────────────────────────────────
+    elif subcmd == "git-branch":
+        if not rest or rest[0] == "--help":
+            print("用法: cjc-run.py agent git-branch <branch_name>")
+            print("  创建并切换到功能分支")
+            print("  示例: cjc-run.py agent git-branch feat/colorama4cj-1.0.0")
+            sys.exit(0)
+        branch_name = rest[0]
+        result = git_create_branch(branch_name)
+        if result["success"]:
+            print_status(f"已切换到分支: {branch_name}", "OK")
+        else:
+            print_status(f"分支切换失败: {result.get('error', '')}", "ERROR")
+
+    elif subcmd == "git-stage":
+        if not rest or rest[0] == "--help":
+            print("用法: cjc-run.py agent git-stage <project> [version]")
+            print("  暂存项目构建产物 (archives/ + knowledge/)")
+            sys.exit(0)
+        project_id = rest[0]
+        version = rest[1] if len(rest) > 1 and not rest[1].startswith("--") else "latest"
+        result = git_stage_project(project_id, version)
+        if result["success"]:
+            print_status(f"已暂存 {len(result.get('staged_files', []))} 个路径", "OK")
+        elif result.get("staged_files"):
+            print_status(f"部分暂存成功: {', '.join(result['staged_files'])}", "WARN")
+        else:
+            print_status("未暂存任何文件 (项目可能无变更)", "INFO")
+
+    elif subcmd == "git-commit":
+        if not rest or rest[0] == "--help":
+            print("用法: cjc-run.py agent git-commit <project> [version]")
+            print("  [--message=...]  [--knowledge=N]  [--rework=N]")
+            sys.exit(0)
+        project_id = rest[0]
+        version = "latest"
+        message = ""
+        knowledge_new = 0
+        rework_count = 0
+        for a in rest[1:]:
+            if a.startswith("--message="):
+                message = a.split("=", 1)[1]
+            elif a.startswith("--knowledge="):
+                knowledge_new = int(a.split("=", 1)[1])
+            elif a.startswith("--rework="):
+                rework_count = int(a.split("=", 1)[1])
+            elif not a.startswith("--"):
+                version = a
+        result = git_commit(project_id, version, message=message,
+                            knowledge_new=knowledge_new, rework_count=rework_count)
+        if not result["success"]:
+            print_status(f"提交失败: {result.get('error', '')}", "ERROR")
+            sys.exit(1)
+
+    elif subcmd == "git-push":
+        if rest and rest[0] == "--help":
+            print("用法: cjc-run.py agent git-push [branch]")
+            print("  推送到远程 origin (默认当前分支)")
+            sys.exit(0)
+        branch = rest[0] if rest else ""
+        result = git_push(branch)
+        if not result["success"]:
+            print_status(f"推送失败: {result.get('error', '')}", "ERROR")
+            sys.exit(1)
+
+    # ─── 全自动提交: branch → add → commit → push → PR ─────────
+    elif subcmd == "submit":
+        if not rest or rest[0] == "--help":
+            print("用法: cjc-run.py agent submit <project> <version> [选项]")
+            print()
+            print("一条命令完成: 创建分支 → 暂存 → 提交 → 推送 → 创建 PR")
+            print()
+            print("选项:")
+            print("  --draft                  创建草稿 PR")
+            print("  --skip-pr                仅 add→commit→push, 跳过 PR")
+            print("  --branch=<name>          自定义分支名 (默认 feat/<short-name>-<version>)")
+            print("  --message=<msg>          自定义 commit message")
+            print("  --pr-title=<title>       自定义 PR 标题")
+            print("  --pr-body=<body>         自定义 PR 正文")
+            print("  --knowledge=<N>          新增知识图谱条目数")
+            print("  --rework=<N>             打回重做次数")
+            print()
+            print("示例:")
+            print("  cjc-run.py agent submit c/colorama4cj 1.0.0")
+            print("  cjc-run.py agent submit m/markdown4cj 1.0.0 --draft")
+            print("  cjc-run.py agent submit d/dashu4cj 0.4.4 --skip-pr --rework=2")
+            print()
+            print("环境变量:")
+            print("  CJC_ATOMGIT_TOKEN — 如需自动创建 PR 需设置此令牌")
+            sys.exit(0)
+
+        project_id = rest[0]
+        version = "latest"
+        draft = False
+        skip_pr = False
+        branch_name = ""
+        commit_message = ""
+        pr_title = ""
+        pr_body = ""
+        knowledge_new = 0
+        rework_count = 0
+
+        for a in rest[1:]:
+            if a == "--draft":
+                draft = True
+            elif a == "--skip-pr":
+                skip_pr = True
+            elif a.startswith("--branch="):
+                branch_name = a.split("=", 1)[1]
+            elif a.startswith("--message="):
+                commit_message = a.split("=", 1)[1]
+            elif a.startswith("--pr-title="):
+                pr_title = a.split("=", 1)[1]
+            elif a.startswith("--pr-body="):
+                pr_body = a.split("=", 1)[1]
+            elif a.startswith("--knowledge="):
+                knowledge_new = int(a.split("=", 1)[1])
+            elif a.startswith("--rework="):
+                rework_count = int(a.split("=", 1)[1])
+            elif not a.startswith("--"):
+                version = a
+
+        result = submit_and_pr(
+            project_id=project_id,
+            version=version,
+            draft=draft,
+            skip_pr=skip_pr,
+            branch_name=branch_name,
+            commit_message=commit_message,
+            pr_title=pr_title,
+            pr_body=pr_body,
+            knowledge_new=knowledge_new,
+            rework_count=rework_count,
+        )
+
+        if not result["success"]:
+            failed_step = result.get("step", "?")
+            print_status(f"提交中断于 {failed_step}: {result.get('error', '')}", "ERROR")
+            # 提供恢复建议
+            branch = result.get("branch", "")
+            sha = result.get("commit_sha", "")
+            pr_url = result.get("pr_url", "")
+            if branch and sha:
+                print(f"  💡 推送可能已完成, 检查: git push origin {branch}")
+            if pr_url:
+                print(f"  💡 PR 可能已创建: {pr_url}")
+            sys.exit(1)
 
     else:
         print(f"未知子命令: {subcmd}")
