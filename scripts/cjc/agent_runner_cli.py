@@ -15,7 +15,7 @@ from .utils import print_status, format_step
 from .io_helpers import save_text
 from .agent_task import _list_tasks, _task_path
 from .agent_spawn import generate_subagent_context, _format_context_as_prompt
-from .agent_collect import collect_and_check, _super_collect
+from .agent_collect import collect_and_check, _super_collect, spot_check_and_report
 from .agent_topology import _show_agent_topology
 from .agent_runner_core import (
     execute_and_report, _gen_dsl, _gen_magic_cli_prompt, _gen_aceharness_workflow_step,
@@ -67,6 +67,8 @@ def cmd_agent(args):
         print("  cjc-run.py agent dispatch <proj1> [proj2...]     委派子Agent并行编译 (v2)")
         print("  cjc-run.py agent report <project> [version]      子Agent上报结果 (v2)")
         print("  cjc-run.py agent collect [task-id...]            主Agent汇总检查 (v2)")
+        print("           [--spot-check]                         汇总后自动执行 Phase 4 抽检")
+        print("  cjc-run.py agent spot-check [task-id...]        仅执行 Phase 4 抽检 (防谎报)")
         print("  cjc-run.py agent status                          子任务状态总览 (v2)")
         print("  cjc-run.py agent topology                        Agent 拓扑可视化视图 (v2)")
         print("  cjc-run.py agent memory [stats|recall|list]       Agent 记忆持久化 (B3)")
@@ -216,11 +218,41 @@ def cmd_agent(args):
         print(f"\n  结果已保存到: {_task_path(result['task_id'])}")
 
     elif subcmd == "collect":
-        task_ids = rest if rest else None
+        spot_check = False
+        task_ids = []
+        for a in (rest or []):
+            if a == "--spot-check":
+                spot_check = True
+            elif not a.startswith("--"):
+                task_ids.append(a)
+        task_ids = task_ids if task_ids else None
+
         report = collect_and_check(task_ids=task_ids, auto_rework=True)
         if report["status"] == "completed":
             print(f"\n  汇总完成: {report['passed']}/{report['total']} 通过, "
                   f"{report['rework_needed']} 个需要打回")
+
+        # --spot-check: 汇总后自动执行 Phase 4 抽检
+        if spot_check and report["status"] == "completed":
+            print(f"\n  {'═' * 60}")
+            print(f"  🔍 --spot-check 触发 Phase 4 抽检")
+            print(f"  {'═' * 60}")
+            spot_result = spot_check_and_report(collect_report=report, auto_falsification=True)
+            if spot_result["falsified"] > 0:
+                print(f"\n  ❌ 发现 {spot_result['falsified']} 项谎报，需执行打回重做 (Phase 5)")
+                print(f"  打回命令:")
+                for f in spot_result["falsification_list"]:
+                    print(f"    {f['rework_cmd']}")
+
+    elif subcmd == "spot-check":
+        task_ids = rest if rest else None
+        print(format_step("Phase 4 主Agent独立抽检"))
+        result = spot_check_and_report(task_ids=task_ids, auto_falsification=True)
+        if result["status"] == "completed":
+            if result["falsified"] > 0:
+                print(f"\n  ❌ 发现 {result['falsified']} 项谎报")
+            else:
+                print(f"\n  ✅ 全部抽检通过，子Agent自报可信")
 
     elif subcmd == "status":
         tasks = _list_tasks()

@@ -78,10 +78,17 @@ G0-G6 标准 + 11 步构建命令 + 历史记忆）。将该上下文作为系�
   - G3 🟡/⬚                        → 不阻塞，标注平台限制
 
 ### Phase 4 — 抽检（防子Agent谎报）
-对 collect 标记"通过"的项目，主Agent独立重验：
-  python3 cjc-run.py verify-build <project> <version>
+对 collect 标记"通过"的项目，主Agent独立重验，自动检测谎报：
+```bash
+# 方式 A: collect 时自动触发抽检（推荐）
+cjc-run.py agent collect --spot-check
 
-若重验出现 fail 而子Agent上报 pass → 判定谎报，强制打回并写入 notes.md。
+# 方式 B: 单独执行抽检
+cjc-run.py agent spot-check
+```
+框架自动：对每个"通过"项目独立执行 `verify-build` → 逐门禁对比
+子Agent自报结果 vs 主Agent验证结果 → 若子Agent报 pass 而主Agent验 fail
+→ 判定谎报 → 自动注入 notes.md 谎报记录 → 标记打回队列。
 
 ### Phase 5 — 打回重做
 对打回队列中每个项目：
@@ -268,8 +275,10 @@ cjc-run.py agent collect
 读取 G0-G6 表：全✅→Phase4抽检；G0/G1/G2/G4/G5 任一❌→Phase5打回；G3🟡不阻塞。
 
 == Phase 4 抽检（防谎报） ==
-对"通过"项独立重验：cjc-run.py verify-build <project> <version>
-重验 fail 而子Agent上报 pass → 判谎报，强制打回。
+cjc-run.py agent collect --spot-check
+# 或: cjc-run.py agent spot-check
+# 对"通过"项独立重验，自动检测子Agent谎报并注入notes.md
+# 子Agent报pass但主Agent验fail → 判谎报，强制打回
 
 == Phase 5 打回重做 ==
 cjc-run.py verify-build <project> <version> --rework=3

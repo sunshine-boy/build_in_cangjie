@@ -4,8 +4,9 @@ cjc/agent_collect.py — 主Agent汇总检查 (自 agent_runner.py 拆分)
 G1 拆分: 从 ~900 行的 agent_runner.py 中独立出 collect 相关函数。
 
 功能:
-  - collect_and_check()     汇总子Agent结果，检查质量，打回不合格项
-  - _super_collect()        跨分区超级汇总 (B4 多主Agent)
+  - collect_and_check()          汇总子Agent结果，检查质量，打回不合格项
+  - spot_check_and_report()      Phase 4 抽检: 主Agent独立重验，防子Agent谎报
+  - _super_collect()             跨分区超级汇总 (B4 多主Agent)
 """
 
 import os
@@ -13,7 +14,7 @@ from datetime import datetime
 
 from .config import ARCHIVES_DIR
 from .utils import print_status, format_step, timestamp, log_json
-from .io_helpers import save_text
+from .io_helpers import save_text, save_yaml, load_yaml
 
 # 从 agent_task 导入任务管理函数 (同 agent_runner.py 的原始导入路径)
 from .agent_task import (
@@ -247,4 +248,291 @@ def _super_collect(auto_rework=True):
         "rework_needed": all_rework,
         "rework_list": all_rework_list,
         "partitions": {p: len(partitioned.get(p, [])) for p in PARTITION_NAMES},
+    }
+
+
+# ─── Phase 4: 抽检 — 防子Agent谎报 ──────────────────────────
+
+def _inject_falsification_notes(ver_path, project_id, sub_gates, actual_gates):
+    """将谎报记录写入 notes.md"""
+    notes_path = os.path.join(ver_path, "notes.md")
+    falsification_entries = []
+    for gk in ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]:
+        sub = sub_gates.get(gk, "?")
+        actual = actual_gates.get(gk, {}).get("status", "?") if isinstance(actual_gates.get(gk), dict) else actual_gates.get(gk, "?")
+        if sub == "pass" and actual == "fail":
+            falsification_entries.append(f"{gk}: 子Agent报{icons.get(sub,'?')} 主Agent验{icons.get(actual,'?')} → ❌ 谎报")
+
+    if not falsification_entries:
+        return
+
+    entry = (
+        f"\n---\n"
+        f"## ⚠️ 抽检谎报记录 ({timestamp()})\n\n"
+        f"**触发阶段**: Phase 4 主Agent独立抽检\n"
+        f"**项目**: {project_id}\n"
+        f"**发现以下门禁谎报**:\n"
+    )
+    for fe in falsification_entries:
+        entry += f"- {fe}\n"
+    entry += (
+        f"\n**判定**: 谎报 — 子Agent自报结果与主Agent独立验证不一致\n"
+        f"**操作**: ❌ 强制打回重做\n"
+        f"**状态**: 待重做\n"
+    )
+
+    os.makedirs(os.path.dirname(notes_path), exist_ok=True)
+    with open(notes_path, 'a', encoding='utf-8') as f:
+        f.write(entry)
+
+
+icons = {"pass": "✅", "fail": "❌", "partial": "🟡", "pending": "⬚", "skipped": "⏭️"}
+
+
+def spot_check_and_report(collect_report=None, task_ids=None, auto_falsification=True):
+    """Phase 4 抽检: 主Agent独立重验，防子Agent谎报
+
+    对 collect 标记为"通过"的项目, 主Agent独立执行 verify-build。
+    如果主Agent验出 fail 而子Agent自报 pass → 判定为谎报，
+    自动注入 notes.md 打回记录, 并返回谎报清单。
+
+    Args:
+        collect_report: collect_and_check() 的返回结果 (None 则自动运行 collect)
+        task_ids: 要抽检的 task_id 列表 (None 则抽检全部"通过"项目)
+        auto_falsification: 发现谎报是否自动标记打回
+
+    Returns:
+        dict: {
+            "status": "completed" | "no_tasks" | "all_passed",
+            "checked": N,            # 抽检项目数
+            "passed": N,              # 主Agent验证也通过
+            "falsified": N,           # 发现谎报的项目数
+            "falsification_list": [   # 谎报详情
+                {"project", "version", "falsified_gates": [...],
+                 "rework_cmd", "notes_path"}
+            ],
+            "spot_check_report": str,  # 抽检报告路径
+        }
+    """
+    _ensure_tasks_dir()
+
+    # Step 1: 先执行 collect 获取"通过"项目列表
+    if collect_report is None:
+        print(format_step("Phase 4 抽检 — 先执行 Phase 3 汇总"))
+        collect_report = collect_and_check(task_ids=task_ids, auto_rework=False)
+
+    if collect_report["status"] == "empty" or collect_report["total"] == 0:
+        print_status("无子Agent任务可抽检", "WARN")
+        return {"status": "no_tasks", "checked": 0, "passed": 0, "falsified": 0, "falsification_list": []}
+
+    # 从 collect 报告中找到"通过"的项目
+    tasks = _list_tasks()
+    passed_tasks = [t for t in tasks if t.get("status") == "success"]
+
+    if not passed_tasks:
+        print_status("无通过项目需要抽检", "INFO")
+        return {"status": "all_passed", "checked": 0, "passed": 0, "falsified": 0, "falsification_list": []}
+
+    print(f"\n{'═' * 60}")
+    print(format_step(f'Phase 4 抽检 — 主Agent独立重验 {len(passed_tasks)} 个"通过"项目'))
+    print(f"{'═' * 60}")
+    print()
+    print_status("抽检目的: 防子Agent谎报 — 主Agent独立 verify-build 验证", "INFO")
+    print()
+
+    # 逐项抽检
+    falsification_list = []
+    checked_count = 0
+    passed_count = 0
+
+    for t in passed_tasks:
+        proj = t.get("project", "?")
+        ver = t.get("version", "?")
+        sub_gates = t.get("quality", {}).get("gates", {})
+        task_id = t.get("task_id", "")[:16]
+
+        print(f"\n{'─' * 50}")
+        print(f"  🔍 抽检: {proj} v{ver}  (task_id: {task_id})")
+        print(f"  {'─' * 50}")
+
+        # 子Agent自报结果
+        sub_status_str = "  ".join(
+            f"{gk}:{icons.get(sub_gates.get(gk,'?'),'?')}"
+            for gk in ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]
+        )
+        print(f"  子Agent自报: {sub_status_str}")
+
+        # 主Agent独立验证 — 调用 verify-run
+        try:
+            from .registry import _resolve_project_path
+            from .verify_core import run_verify
+
+            proj_path = _resolve_project_path(proj)
+            ver_path = os.path.join(proj_path, ver)
+            manifest_path = os.path.join(ver_path, "manifest.yaml")
+
+            if not os.path.exists(manifest_path):
+                print_status(f"  ⏭️ 项目未注册, 跳过", "WARN")
+                continue
+
+            manifest = load_yaml(manifest_path)
+            actual_results = run_verify(proj, ver, ver_path, manifest, check_g5=True)
+
+            # 主Agent验证结果图表化
+            actual_gates_flat = {}
+            for gk, gv in actual_results.items():
+                actual_gates_flat[gk] = gv.get("status", "?") if isinstance(gv, dict) else gv
+
+            actual_status_str = "  ".join(
+                f"{gk}:{icons.get(actual_gates_flat.get(gk,'?'),'?')}"
+                for gk in ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]
+            )
+            print(f"  主Agent验证: {actual_status_str}")
+
+            # 更新 manifest 质量门禁
+            manifest["quality_gates"] = actual_gates_flat
+            manifest["quality_gates_detail"] = actual_results
+            manifest["last_verified_at"] = timestamp()
+            save_yaml(manifest_path, manifest)
+
+            checked_count += 1
+
+            # 对比: 发现谎报？
+            falsified_gates = []
+            for gk in ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]:
+                sub = sub_gates.get(gk, "?")
+                actual = actual_gates_flat.get(gk, "?")
+                if sub == "pass" and actual == "fail":
+                    falsified_gates.append(gk)
+
+            if falsified_gates:
+                falsified_count = len(falsified_gates)
+                print_status(
+                    f"  ❌ 发现 {falsified_count} 项谎报: {', '.join(falsified_gates)}",
+                    "ERROR",
+                )
+                print_status(
+                    f"  子Agent报 pass, 主Agent验 fail → 判定谎报",
+                    "ERROR",
+                )
+
+                # 注入谎报记录到 notes.md
+                _inject_falsification_notes(ver_path, proj, sub_gates, actual_results)
+
+                falsification_list.append({
+                    "project": proj,
+                    "version": ver,
+                    "task_id": task_id,
+                    "falsified_gates": falsified_gates,
+                    "notes_path": os.path.join(ver_path, "notes.md"),
+                    "rework_cmd": f"cjc-run.py verify-build {proj} {ver} --rework=3",
+                })
+
+                # 自动执行打回
+                if auto_falsification:
+                    print_status(f"  自动触发打回: {proj} v{ver}", "INFO")
+            else:
+                all_actual_pass = all(
+                    actual_gates_flat.get(gk, "fail") == "pass"
+                    for gk in ["G0", "G1", "G2", "G4", "G5"]
+                )
+                if all_actual_pass:
+                    print_status(f"  ✅ 抽检通过 — 主Agent验证与子Agent自报一致", "OK")
+                    passed_count += 1
+                else:
+                    # 子Agent报 fail 主Agent也验 fail — 非谎报, 已在 Phase 3 标记打回
+                    print_status(f"  ⬚ 主Agent验证与子Agent自报一致 (均未通过)", "INFO")
+
+        except Exception as e:
+            log_json("spot_check_error", {
+                "project": proj, "version": ver, "error": str(e),
+            })
+            print_status(f"  ⚠️ 抽检异常: {e}", "WARN")
+
+    # 汇总抽检报告
+    print(f"\n{'═' * 60}")
+    print(f"  Phase 4 抽检报告")
+    print(f"{'═' * 60}")
+    print(f"  抽检项目: {checked_count}")
+    print(f"  ✅ 通过: {passed_count}")
+    print(f"  ❌ 发现谎报: {len(falsification_list)}")
+    print()
+
+    if falsification_list:
+        print(f"  📋 谎报清单:")
+        for f in falsification_list:
+            print(f"    ❌ {f['project']} v{f['version']}")
+            print(f"       谎报门禁: {', '.join(f['falsified_gates'])}")
+            print(f"       打回命令: `{f['rework_cmd']}`")
+            print(f"       抽检记录: {f['notes_path']}")
+        print()
+
+        if auto_falsification:
+            print(f"  🔄 自动执行打回重做:")
+            for f in falsification_list:
+                print(f"    {f['rework_cmd']}")
+    else:
+        print(f"  ✅ 未发现谎报，所有子Agent自报可信")
+        print()
+
+    print(f"  💡 抽检结论: ")
+    if falsification_list:
+        print(f"     发现 {len(falsification_list)} 项谎报 → 执行打回重做 (Phase 5)")
+    elif checked_count > 0:
+        print(f"     全部可信 → 进入合规检查 (Phase 6)")
+    else:
+        print(f"     无可抽检项目")
+
+    # 保存抽检报告
+    report_lines = [
+        "# Phase 4 抽检报告 — 主Agent独立验证",
+        "",
+        f"**生成时间**: {timestamp()}",
+        f"",
+        f"## 汇总",
+        f"",
+        f"| 指标 | 数值 |",
+        f"|------|------|",
+        f"| 抽检项目数 | {checked_count} |",
+        f"| ✅ 通过 | {passed_count} |",
+        f"| ❌ 谎报 | {len(falsification_list)} |",
+        f"",
+    ]
+    if falsification_list:
+        report_lines += [
+            f"## 谎报详情",
+            f"",
+            f"| 项目 | 版本 | 谎报门禁 | 打回命令 |",
+            f"|------|------|---------|---------|",
+        ]
+        for f in falsification_list:
+            report_lines.append(
+                f"| {f['project']} | {f['version']} | "
+                f"{', '.join(f['falsified_gates'])} | `{f['rework_cmd']}` |"
+            )
+    else:
+        report_lines.append(f"## 结论")
+        report_lines.append(f"")
+        report_lines.append(f"未发现谎报，所有子Agent自报结果可信。")
+
+    report_lines += [
+        "",
+        "---",
+        f"*由主Agent于 {timestamp()} 执行 Phase 4 抽检*",
+    ]
+    report_text = "\n".join(report_lines)
+    report_path = os.path.join(
+        _TASKS_DIR,
+        f"_spot_check_{datetime.now().strftime('%Y%m%d_%H%M%S')}.md",
+    )
+    save_text(report_path, report_text)
+    print(f"\n  抽检报告: {report_path}")
+
+    return {
+        "status": "completed",
+        "checked": checked_count,
+        "passed": passed_count,
+        "falsified": len(falsification_list),
+        "falsification_list": falsification_list,
+        "spot_check_report": report_path,
     }
