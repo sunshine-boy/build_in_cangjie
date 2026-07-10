@@ -115,6 +115,7 @@ def analyze_repo(repo_url, output_dir=None):
     # 保存分析结果
     result = {
         "repo": repo_url,
+        "_clone_dir": output_dir,
         "analyzed_at": timestamp(),
         "total_files": total_files,
         "total_modules": len(modules),

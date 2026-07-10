@@ -1,0 +1,8 @@
+[package]
+  name = "bc-java4cj"
+  version = "1.0.0"
+  description = "bc-java — TPC 移植"
+  license = "MIT"
+  cangjie-version = "1.0.5"
+
+[dependencies]
