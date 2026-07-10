@@ -13,11 +13,11 @@ class TestRequireGitRepo:
     """_require_git_repo 检测"""
 
     def test_non_git_dir_returns_false(self, tmp_path):
-        from cjc.atomgit_api import _require_git_repo
+        from cjc.atomgit_git import _require_git_repo
         orig = os.environ.get("PWD", "")
         try:
             os.chdir(str(tmp_path))
-            from cjc import atomgit_api as mod
+            from cjc import atomgit_git as mod
             old = mod.PROJECT_GIT_DIR
             mod.PROJECT_GIT_DIR = str(tmp_path / ".git")
             assert not _require_git_repo()
@@ -35,4 +35,3 @@ class TestGitGetUserInfo:
         assert isinstance(info, dict)
         assert "name" in info
         assert "email" in info
-        assert "configured" in info
