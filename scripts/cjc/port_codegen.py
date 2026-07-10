@@ -50,8 +50,10 @@ def _java_pkg_to_cj_module(package, default_name):
 
 
 def _generate_cj_skeleton(class_name, java_content, module, module_name):
-    """从 Java 类生成 .cj 文件骨架"""
-    lines = [f"// {class_name}.cj — 自动生成, 待实现"]
+    """从 Java 类生成 .cj 文件骨架 (含自动方法体翻译)"""
+    from .java2cj_translator import translate_method, java_type_to_cj
+
+    lines = [f"// {class_name}.cj — 自动翻译"]
     lines.append(f"// 源: {module['package']}.{class_name}")
     lines.append(f"// 模块: {module_name}")
     lines.append("")
@@ -61,12 +63,9 @@ def _generate_cj_skeleton(class_name, java_content, module, module_name):
     if java_content:
         for m in re.finditer(r'^import\s+([a-zA-Z0-9_.*]+)\s*;', java_content, re.MULTILINE):
             imp = m.group(1)
-            # 映射到 Cangjie 等效包
             cj_imp = _java_import_to_cj(imp)
             if cj_imp:
                 imports.add(f"use {cj_imp}")
-        # 类型映射
-        has_map = _java_types_to_cj(java_content)
 
     if imports:
         lines.extend(sorted(imports))
@@ -77,32 +76,58 @@ def _generate_cj_skeleton(class_name, java_content, module, module_name):
     if java_content:
         cls_m = re.search(r'(?:public\s+)?(?:abstract\s+)?(?:class|interface|enum)\s+(\w+)', java_content)
         if cls_m:
-            class_name = cls_m.group(1)  # use original name
+            class_name = cls_m.group(1)
             if "interface" in java_content.split(cls_m.group(0))[0] if cls_m.group(0) in java_content else False:
                 class_sig = "interface"
-            elif "enum" in java_content:
-                class_sig = "enum"
 
     lines.append(f"{class_sig} {class_name} {{")
     lines.append("")
-    # 提取方法签名
-    methods = []
-    if java_content:
-        for m in re.finditer(r'(?:public\s+)?(?:static\s+)?(?:final\s+)?(\w+(?:<[^>]+>)?)\s+(\w+)\s*\(', java_content):
-            ret_type = _java_type_to_cj(m.group(1))
-            method_name = m.group(2)
-            if not method_name.startswith("_") and method_name not in ("class", "if", "for", "while"):
-                methods.append((method_name, ret_type))
 
-    for method_name, ret_type in methods[:10]:
-        lines.append(f"    public func {method_name}(): {ret_type} {{")
-        lines.append(f"        // TODO: 实现 {method_name}")
-        lines.append(f"        return safeDefault<{ret_type}>()")
-        lines.append(f"    }}")
-        lines.append("")
+    # 提取并翻译每个方法
+    if java_content:
+        method_starts = list(re.finditer(
+            r'(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?(?:synchronized\s+)?'
+            r'(\w+(?:\[\])?(?:<[^>]+>)?)\s+(\w+)\s*\(',
+            java_content
+        ))
+        seen_methods = set()
+        for m in method_starts:
+            method_name = m.group(2)
+            if method_name.startswith("_") or method_name in ("class", "if", "for", "while", "Object"):
+                continue
+            if method_name in seen_methods:
+                continue
+            seen_methods.add(method_name)
+
+            # 提取完整方法
+            start = m.start()
+            body_start = java_content.find('{', start)
+            if body_start == -1:
+                continue
+            depth = 0
+            for i in range(body_start, len(java_content)):
+                if java_content[i] == '{':
+                    depth += 1
+                elif java_content[i] == '}':
+                    depth -= 1
+                    if depth == 0:
+                        full_method = java_content[start:i+1]
+                        break
+            else:
+                continue
+
+            try:
+                cj_method = translate_method(full_method, "    ")
+                lines.append(cj_method)
+                lines.append("")
+            except Exception:
+                ret_type = java_type_to_cj(m.group(1))
+                lines.append(f"    public func {method_name}(): {ret_type} {{")
+                lines.append(f"        // TODO: 翻译失败, 需手动实现")
+                lines.append(f"    }}")
+                lines.append("")
 
     lines.append("}")
-
     return "\n".join(lines)
 
 

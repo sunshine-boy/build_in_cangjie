@@ -1,0 +1,651 @@
+'''
+cjc/java2cj_translator.py — Java→Cangjie 方法体自动翻译器
+
+将 Java 方法体自动翻译为仓颉代码。
+支持: if/else, for, while, return, 变量声明, 类型转换, 常见 API 映射。
+
+用法:
+    from cjc.java2cj_translator import translate_method
+    cj_code = translate_method(\"\"\"
+        public static boolean areEqual(byte[] a, byte[] b) {
+            if (a == b) return true;
+            return false;
+        }
+    \"\"\")
+'''
+
+import re
+from typing import List, Tuple, Optional
+
+
+# ============================================================
+#  Java 类型 → Cangjie 类型映射
+# ============================================================
+
+_TYPE_MAP = {
+    # 基本类型
+    "int": "Int64",
+    "long": "Int64",
+    "short": "Int16",
+    "byte": "Int8",
+    "char": "Rune",
+    "float": "Float32",
+    "double": "Float64",
+    "boolean": "Bool",
+    "void": "Unit",
+    # 包装类型
+    "Integer": "Int64",
+    "Long": "Int64",
+    "Short": "Int16",
+    "Byte": "Int8",
+    "Character": "Rune",
+    "Float": "Float32",
+    "Double": "Float64",
+    "Boolean": "Bool",
+    "String": "String",
+    "Object": "Any",
+    "Class": "Type",
+    "Throwable": "Error",
+    "Exception": "Error",
+    "RuntimeException": "Error",
+    "NullPointerException": "Error",
+    "IllegalArgumentException": "Error",
+    "IllegalStateException": "Error",
+    "UnsupportedOperationException": "Error",
+    "Arrays": "Array",
+    "List": "Array",
+    "ArrayList": "Array",
+    "Map": "HashMap",
+    "HashMap": "HashMap",
+    "Set": "HashSet",
+    "HashSet": "HashSet",
+    "StringBuilder": "StringBuilder",
+    "StringBuffer": "StringBuilder",
+    "Math": "Math",
+    "BigInteger": "BigInt",
+    "BigDecimal": "BigDecimal",
+}
+
+
+def java_type_to_cj(java_type: str) -> str:
+    """Java 类型 → Cangjie 类型"""
+    t = java_type.strip()
+    # 数组类型: byte[] → Array<Byte>
+    if t.endswith("[]"):
+        inner = java_type_to_cj(t[:-2].strip())
+        return f"Array<{inner}>"
+    # 泛型: List<String> → Array<String>
+    if "<" in t:
+        base = t[:t.index("<")]
+        params = t[t.index("<")+1:t.rindex(">")]
+        mapped_base = _TYPE_MAP.get(base.strip(), base.strip())
+        mapped_params = ", ".join(java_type_to_cj(p.strip()) for p in params.split(","))
+        if mapped_base == "Array":
+            return mapped_params  # Array<String> → String (数组简化)
+        return f"{mapped_base}<{mapped_params}>"
+    # 简单类型
+    return _TYPE_MAP.get(t, t)
+
+
+# ============================================================
+#  Java API → Cangjie API 映射
+# ============================================================
+
+_API_MAP = [
+    # System.arraycopy(src, srcPos, dest, destPos, len)
+    (r'System\.arraycopy\s*\(([^,]+),([^,]+),([^,]+),([^,]+),([^)]+)\)',
+     r'Array::copyOf(\1, \5)'),
+
+    # str.length() → str.size
+    (r'(\w+)\.length\s*\(\s*\)', r'\1.size'),
+
+    # str.charAt(i) → str[i]
+    (r'(\w+)\.charAt\s*\(([^)]+)\)', r'\1[\2]'),
+
+    # str.toCharArray()
+    (r'(\w+)\.toCharArray\s*\(\s*\)', r'\1.toArray()'),
+
+    # str.substring(a, b) → str.slice(a, b)
+    (r'(\w+)\.substring\s*\(([^)]+)\)', r'\1.slice(\2)'),
+
+    # str.indexOf(c) → str.indexOf(c)
+    (r'(\w+)\.indexOf\s*\(([^)]+)\)', r'\1.indexOf(\2)'),
+
+    # sb.append(x) → sb.append(x)
+    (r'(\w+)\.append\s*\(([^)]+)\)', r'\1.append(\2)'),
+
+    # str.equals(other) → str == other
+    (r'(\w+)\.equals\s*\(([^)]+)\)', r'\1 == \2'),
+
+    # str.isEmpty() → str.isEmpty()
+    (r'(\w+)\.isEmpty\s*\(\s*\)', r'\1.size == 0'),
+
+    # Math.max(a, b) → max(a, b)
+    (r'Math\.(\w+)\s*\(([^)]+)\)', r'\1(\2)'),
+
+    # array.length (字段) → array.size
+    (r'(\w+)\.length\b(?!\s*\()', r'\1.size'),
+
+    # Integer.parseInt(s) → Int64.parse(s)
+    (r'Integer\.parseInt\s*\(([^)]+)\)', r'Int64.parse(\1)'),
+
+    # Long.parseLong(s) → Int64.parse(s)
+    (r'Long\.parseLong\s*\(([^)]+)\)', r'Int64.parse(\1)'),
+
+    # Double.parseDouble(s) → Float64.parse(s)
+    (r'Double\.parseDouble\s*\(([^)]+)\)', r'Float64.parse(\1)'),
+
+    # Character.digit(c, radix) → digit(c, radix)
+    (r'Character\.digit\s*\(([^)]+)\)', r'\1'),
+
+    # new StringBuilder() → StringBuilder()
+    (r'new\s+StringBuilder\s*\(\s*\)', r'StringBuilder()'),
+
+    # new String(bytes) → String(bytes)
+    (r'new\s+String\s*\(([^)]+)\)', r'String(\1)'),
+
+    # new ArrayList<>() → ArrayList()
+    (r'new\s+ArrayList\s*<[^>]*>\s*\(\s*\)', r'ArrayList()'),
+
+    # new HashMap<>() → HashMap()
+    (r'new\s+HashMap\s*<[^>]*>\s*\(\s*\)', r'HashMap()'),
+
+    # valueOf
+    (r'String\.valueOf\s*\(([^)]+)\)', r'\1.toString()'),
+    (r'(\w+)\.valueOf\s*\(([^)]+)\)', r'\2'),
+
+    # toString()
+    (r'(\w+)\.toString\s*\(\s*\)', r'\1.toString()'),
+]
+
+
+def _translate_api_calls(expr: str) -> str:
+    """翻译 Java API 调用到 Cangjie"""
+    result = expr
+    for pattern, replacement in _API_MAP:
+        result = re.sub(pattern, replacement, result)
+    return result
+
+
+# ============================================================
+#  表达式翻译
+# ============================================================
+
+def _translate_expr(expr: str) -> str:
+    """翻译 Java 表达式到 Cangjie"""
+    expr = expr.strip()
+
+    # 去除末尾分号
+    if expr.endswith(";"):
+        expr = expr[:-1].strip()
+
+    # 三元表达式: cond ? a : b → if(cond) a else b
+    ternary = re.match(r'^(.*?)\s*\?\s*(.*?)\s*:\s*(.+)$', expr)
+    if ternary:
+        cond = _translate_expr(ternary.group(1))
+        true_val = _translate_expr(ternary.group(2))
+        false_val = _translate_expr(ternary.group(3))
+        return f"(if({cond}) {{ {true_val} }} else {{ {false_val} }})"
+
+    # 类型转换: (Type) expr → expr as Type
+    cast = re.match(r'^\s*\(\s*(\w+(?:\[\])?\s*)\)\s*(.+)$', expr)
+    if cast:
+        cj_type = java_type_to_cj(cast.group(1))
+        inner = _translate_expr(cast.group(2))
+        return f"({inner} as {cj_type})"
+
+    # new 表达式: new Type(args) → Type(args)
+    new_expr = re.match(r'^new\s+(\w+)\s*\(([^)]*)\)\s*$', expr)
+    if new_expr:
+        type_name = new_expr.group(1)
+        args = new_expr.group(2)
+        cj_type = _TYPE_MAP.get(type_name, type_name)
+        translated_args = _translate_expr(args) if args else ""
+        return f"{cj_type}({translated_args})"
+
+    # new 数组: new byte[len] → Array<Byte>(len)
+    new_arr = re.match(r'^new\s+(\w+)\s*\[([^\]]*)\]', expr)
+    if new_arr:
+        cj_type = java_type_to_cj(f"{new_arr.group(1)}[]")
+        size = _translate_expr(new_arr.group(2))
+        return f"{cj_type}({size})"
+
+    # 翻译 API 调用
+    expr = _translate_api_calls(expr)
+
+    # null → null
+    expr = re.sub(r'\bnull\b', 'null', expr)
+
+    # true/false → true/false (Cangjie 也小写)
+    expr = re.sub(r'\btrue\b', 'true', expr)
+    expr = re.sub(r'\bfalse\b', 'false', expr)
+
+    # this. → this.
+    expr = re.sub(r'\bthis\.', 'this.', expr)
+
+    return expr
+
+
+# ============================================================
+#  语句翻译
+# ============================================================
+
+def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
+    """翻译单个 Java 语句到 Cangjie"""
+    stmt = stmt.strip()
+    if not stmt:
+        return []
+
+    # 块注释
+    if stmt.startswith("/*") or stmt.startswith("*"):
+        return [f"{indent}// {stmt.strip('/*').strip('*/').strip()}"]
+
+    # 行注释
+    if stmt.startswith("//"):
+        return [f"{indent}{stmt}"]
+
+    # 空语句
+    if stmt == ";" or stmt == "":
+        return []
+
+    lines = []
+
+    # if-else
+    if_match = re.match(r'^if\s*\((.+)\)\s*\{?\s*(.*?)\s*\}?\s*(else\s*\{?\s*(.*?)\s*\}?)?$', stmt, re.DOTALL)
+    if if_match:
+        cond = _translate_expr(if_match.group(1))
+        then_body = if_match.group(2).strip()
+        else_clause = if_match.group(3)
+
+        lines.append(f"{indent}if ({cond}) {{")
+        if then_body:
+            lines.extend(_translate_statement(then_body, indent + "    "))
+        lines.append(f"{indent}}}")
+
+        if else_clause:
+            else_match = re.match(r'else\s*\{?\s*(.*?)\s*\}?\s*$', else_clause, re.DOTALL)
+            if else_match:
+                else_body = else_match.group(1).strip()
+                if else_body:
+                    lines.append(f"{indent}else {{")
+                    lines.extend(_translate_statement(else_body, indent + "    "))
+                    lines.append(f"{indent}}}")
+        return lines
+
+    # for 循环: for(int i=0; i<n; i++)
+    for_match = re.match(r'^for\s*\((.+?);\s*(.+?);\s*(.+?)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if for_match:
+        init = for_match.group(1).strip()
+        cond = _translate_expr(for_match.group(2))
+        update = for_match.group(3).strip()
+        body = for_match.group(4).strip()
+
+        # 解析 init 中的变量声明
+        var_match = re.match(r'(\w+(?:\[\])?)\s+(\w+)\s*=\s*(.*)', init)
+        if var_match:
+            var_type = var_match.group(1)
+            var_name = var_match.group(2)
+            var_init = var_match.group(3)
+            cj_var_type = java_type_to_cj(var_type)
+            # 优化: for (i in 0..n) 模式
+            range_match = re.match(r'(\w+)\s*<\s*(.+)', cond)
+            if range_match and range_match.group(1) == var_name:
+                upper = _translate_expr(range_match.group(2))
+                lines.append(f"{indent}for ({var_name} in 0..{upper}) {{")
+                if body:
+                    lines.extend(_translate_statement(body, indent + "    "))
+                lines.append(f"{indent}}}")
+                return lines
+            # 普通 for 循环
+            lines.append(f"{indent}var {var_name} = {_translate_expr(var_init)}")
+            lines.append(f"{indent}while ({cond}) {{")
+            if body:
+                lines.extend(_translate_statement(body, indent + "    "))
+            lines.append(f"{indent}    {_translate_expr(update)}")
+            lines.append(f"{indent}}}")
+            return lines
+
+        # 无 init 变量的 for
+        lines.append(f"{indent}while ({cond}) {{")
+        if body:
+            lines.extend(_translate_statement(body, indent + "    "))
+        lines.append(f"{indent}    {_translate_expr(update)}")
+        lines.append(f"{indent}}}")
+        return lines
+
+    # for-each 循环: for(Type x : items)
+    foreach_match = re.match(r'^for\s*\((\w+(?:\[\])?)\s+(\w+)\s*:\s*(.+?)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if foreach_match:
+        item_type = foreach_match.group(1)
+        item_name = foreach_match.group(2)
+        collection = _translate_expr(foreach_match.group(3))
+        body = foreach_match.group(4).strip()
+        lines.append(f"{indent}for ({item_name} in {collection}) {{")
+        if body:
+            lines.extend(_translate_statement(body, indent + "    "))
+        lines.append(f"{indent}}}")
+        return lines
+
+    # while 循环
+    while_match = re.match(r'^while\s*\((.+)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if while_match:
+        cond = _translate_expr(while_match.group(1))
+        body = while_match.group(2).strip()
+        lines.append(f"{indent}while ({cond}) {{")
+        if body:
+            lines.extend(_translate_statement(body, indent + "    "))
+        lines.append(f"{indent}}}")
+        return lines
+
+    # try-catch
+    try_match = re.match(r'^try\s*\{?\s*(.*?)\s*\}?\s*catch\s*\((\w+(?:\s+\w+)?)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if try_match:
+        try_body = try_match.group(1).strip()
+        catch_param = try_match.group(2).strip()
+        catch_body = try_match.group(3).strip()
+        # 提取异常变量名
+        catch_var = catch_param.split()[-1] if ' ' in catch_param else catch_param
+        lines.append(f"{indent}try {{")
+        lines.extend(_translate_statement(try_body, indent + "    "))
+        lines.append(f"{indent}}} catch ({catch_var}) {{")
+        if catch_body:
+            lines.extend(_translate_statement(catch_body, indent + "    "))
+        lines.append(f"{indent}}}")
+        return lines
+
+    # return 语句
+    return_match = re.match(r'^return\s*(.*?);?\s*$', stmt)
+    if return_match:
+        val = return_match.group(1).strip()
+        if val:
+            return [f"{indent}return {_translate_expr(val)}"]
+        return [f"{indent}return"]
+
+    # throw 语句
+    throw_match = re.match(r'^throw\s+(new\s+)?(\w+)\s*\(([^)]*)\)\s*;?\s*$', stmt)
+    if throw_match:
+        exc_type = throw_match.group(2)
+        exc_msg = throw_match.group(3)
+        cj_type = _TYPE_MAP.get(exc_type, exc_type)
+        if exc_msg:
+            return [f"{indent}throw {cj_type}({_translate_expr(exc_msg)})"]
+        return [f"{indent}throw {cj_type}()"]
+
+    # break
+    if re.match(r'^break\s*;?\s*$', stmt):
+        return [f"{indent}break"]
+
+    # continue
+    if re.match(r'^continue\s*;?\s*$', stmt):
+        return [f"{indent}continue"]
+
+    # 变量声明: Type name = expr;
+    var_decl = re.match(r'^(\w+(?:\[\])?(?:<[^>]+>)?)\s+(\w+)\s*=\s*(.+?);?\s*$', stmt)
+    if var_decl:
+        var_type = java_type_to_cj(var_decl.group(1))
+        var_name = var_decl.group(2)
+        var_init = _translate_expr(var_decl.group(3))
+        return [f"{indent}var {var_name}: {var_type} = {var_init}"]
+
+    # 变量声明无初始化: Type name;
+    var_decl_only = re.match(r'^(\w+(?:\[\])?(?:<[^>]+>)?)\s+(\w+)\s*;?\s*$', stmt)
+    if var_decl_only:
+        var_type = java_type_to_cj(var_decl_only.group(1))
+        var_name = var_decl_only.group(2)
+        return [f"{indent}var {var_name}: {var_type}"]
+
+    # 赋值/表达式语句
+    return [f"{indent}{_translate_expr(stmt)}"]
+
+
+def _translate_block(body: str, indent: str = "    ") -> List[str]:
+    """翻译代码块（多行语句）"""
+    if not body.strip():
+        return []
+
+    lines = []
+    # 按语句分割
+    stmts = _split_statements(body)
+    for stmt in stmts:
+        lines.extend(_translate_statement(stmt, indent))
+    return lines
+
+
+def _split_statements(body: str) -> List[str]:
+    """将代码块分割为语句列表，正确处理块嵌套"""
+    stmts = []
+    current = ""
+    depth = 0
+    in_string = False
+    string_char = None
+    i = 0
+    while i < len(body):
+        ch = body[i]
+
+        # 字符串处理
+        if in_string:
+            current += ch
+            if ch == '\\' and i + 1 < len(body):
+                i += 1
+                current += body[i]
+            elif ch == string_char:
+                in_string = False
+            i += 1
+            continue
+
+        if ch in ('"', "'"):
+            in_string = True
+            string_char = ch
+            current += ch
+            i += 1
+            continue
+
+        if ch == '{':
+            depth += 1
+            current += ch
+        elif ch == '}':
+            depth -= 1
+            current += ch
+        elif ch == ';' and depth == 0:
+            current += ch
+            stmts.append(current.strip())
+            current = ""
+        elif ch == '\n' and depth == 0:
+            if current.strip():
+                if not current.strip().startswith("//") and not current.strip().startswith("/*"):
+                    pass  # 格式化的代码块中可能包含控制流
+                else:
+                    stmts.append(current.strip())
+                    current = ""
+            # 处理注释行
+            rest = body[i:].strip()
+            if rest.startswith("//"):
+                nl = rest.find('\n')
+                if nl == -1:
+                    stmts.append(rest.strip())
+                    break
+                stmts.append(rest[:nl].strip())
+                i += nl + 1
+                continue
+            elif rest.startswith("/*"):
+                end = rest.find("*/")
+                if end != -1:
+                    stmts.append(rest[:end+2].strip())
+                    i += end + 2
+                    continue
+        else:
+            current += ch
+        i += 1
+
+    if current.strip():
+        stmts.append(current.strip())
+    return stmts
+
+
+def _extract_method_body(java_method: str) -> str:
+    """从 Java 方法声明中提取方法体"""
+    brace_start = java_method.find('{')
+    if brace_start == -1:
+        return ""
+    # 找到匹配的 }
+    depth = 0
+    for i in range(brace_start, len(java_method)):
+        if java_method[i] == '{':
+            depth += 1
+        elif java_method[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return java_method[brace_start+1:i]
+    return java_method[brace_start+1:]
+
+
+def _extract_method_signature(java_method: str) -> Tuple[str, str, str]:
+    """从 Java 方法声明中提取 (返回类型, 方法名, 参数列表)"""
+    sig = java_method.split('{')[0].strip()
+    # 去除注解
+    sig = re.sub(r'@\w+(?:\([^)]*\))?', '', sig).strip()
+    # 解析修饰符和方法签名
+    # public static boolean areEqual(byte[] a, byte[] b)
+    parts = sig.split('(')
+    if len(parts) < 2:
+        return ("void", "unknown", "")
+    head = parts[0].strip()
+    params = '(' + parts[1] if '(' not in sig[:1] else sig[sig.index('('):]
+
+    # 解析参数列表
+    param_str = params[1:params.rindex(')')].strip() if ')' in params else ""
+    # 提取返回类型和方法名
+    tokens = head.split()
+    if len(tokens) >= 2:
+        ret_type = tokens[-2]
+        method_name = tokens[-1]
+    else:
+        return ("void", "unknown", param_str)
+
+    return (ret_type, method_name, param_str)
+
+
+def translate_method(java_code: str, indent: str = "    ") -> str:
+    """翻译 Java 方法体到 Cangjie
+
+    Args:
+        java_code: 完整的 Java 方法声明 (含方法体)
+        indent: 缩进字符串
+
+    Returns:
+        Cangjie 方法代码
+    """
+    body = _extract_method_body(java_code)
+    ret_type, method_name, params = _extract_method_signature(java_code)
+
+    # 翻译参数列表
+    cj_params = []
+    if params:
+        for param in params.split(","):
+            param = param.strip()
+            if not param:
+                continue
+            # 解析 "Type name" 或 "Type[] name"
+            parts = param.rsplit(" ", 1)
+            if len(parts) == 2:
+                java_type = parts[0].strip()
+                param_name = parts[1].strip()
+                cj_type = java_type_to_cj(java_type)
+                cj_params.append(f"{param_name}: {cj_type}")
+
+    cj_ret_type = java_type_to_cj(ret_type)
+    cj_ret = f": {cj_ret_type}" if cj_ret_type != "Unit" else ""
+
+    lines = [
+        f"public func {method_name}({', '.join(cj_params)}){cj_ret} {{",
+    ]
+
+    if body.strip():
+        translated = _translate_block(body, indent)
+        lines.extend(translated)
+
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def translate_file(java_file_path: str, output_path: str = None) -> str:
+    """翻译 Java 文件到 Cangjie
+
+    Args:
+        java_file_path: Java 源文件路径
+        output_path: 可选输出路径
+
+    Returns:
+        Cangjie 代码字符串
+    """
+    with open(java_file_path) as f:
+        java_content = f.read()
+
+    # 提取包名
+    pkg_match = re.search(r'package\s+([\w.]+)\s*;', java_content)
+    package = pkg_match.group(1) if pkg_match else ""
+
+    # 提取类名
+    class_match = re.search(r'(?:public\s+)?(?:class|interface)\s+(\w+)', java_content)
+    class_name = class_match.group(1) if class_match else "Unknown"
+
+    # 提取 import
+    imports = re.findall(r'import\s+([\w.*]+)\s*;', java_content)
+
+    # 提取方法
+    methods = re.findall(r'(?:public|private|protected)\s+(?:static\s+)?(?:\w+(?:\[\])?)\s+\w+\s*\([^)]*\)\s*(?:\{|throws)', java_content)
+
+    lines = [
+        f"// 自动翻译自: {package}.{class_name}",
+        f"// 源文件: {java_file_path}",
+        "",
+    ]
+
+    # 添加 import 映射
+    for imp in imports:
+        if imp.startswith("java.") or imp.startswith("org."):
+            continue  # 标准库跳过
+        cj_module = imp.rsplit(".", 1)[0].replace(".", "::")
+        lines.append(f"use {cj_module}")
+
+    if imports:
+        lines.append("")
+
+    # 类声明
+    lines.append(f"class {class_name} {{")
+    lines.append("")
+
+    for method_code in methods:
+        full_method = ""
+        # 找到完整的方法声明
+        start = java_content.find(method_code)
+        if start != -1:
+            end = java_content.find('}', start)
+            if end != -1:
+                # 找到匹配的 }
+                depth = 0
+                for i in range(start, len(java_content)):
+                    if java_content[i] == '{':
+                        depth += 1
+                    elif java_content[i] == '}':
+                        depth -= 1
+                        if depth == 0:
+                            full_method = java_content[start:i+1]
+                            break
+        if full_method:
+            try:
+                cj_method = translate_method(full_method, "    ")
+                lines.append(cj_method)
+                lines.append("")
+            except Exception:
+                pass
+
+    lines.append("}")
+
+    result = "\n".join(lines)
+
+    if output_path:
+        from .io_helpers import save_text
+        save_text(output_path, result)
+
+    return result
