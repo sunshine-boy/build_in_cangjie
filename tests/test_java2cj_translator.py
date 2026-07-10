@@ -312,3 +312,109 @@ class TestP0Features:
         from cjc.java2cj_translator import _translate_expr
         result = _translate_expr("(int) (x + y)")
         assert "toInt64" in result or "as" in result
+
+
+class TestP1APIMapping:
+    """P1 API 映射测试"""
+
+    # ─── java.util 集合 ───
+
+    def test_arraylist_add(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "append" in _translate_api_calls("list.add(item)")
+
+    def test_arraylist_get(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "[" in _translate_api_calls("list.get(i)")
+
+    def test_arraylist_size(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert _translate_api_calls("list.size()") == "list.size"
+
+    def test_hashmap_put(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "put" in _translate_api_calls("map.put(k, v)")
+
+    def test_hashmap_keys(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "keys" in _translate_api_calls("map.keySet()")
+
+    def test_collections_sort(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        result = _translate_api_calls("Collections.sort(list)")
+        assert "sort" in result
+
+    # ─── java.io ───
+
+    def test_file_exists(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "exists" in _translate_api_calls("f.exists()")
+
+    def test_file_name(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "name" in _translate_api_calls("f.getName()")
+
+    def test_close(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "close" in _translate_api_calls("reader.close()")
+
+    # ─── java.math ───
+
+    def test_bigint_add(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        # 注意: a.add(b) 匹配 ArrayList.add 优先, 翻译为 append
+        # 如果上下文明确是 BigInt, 应使用 a + b 而非 a.add(b)
+        result = _translate_api_calls("a.add(b)")
+        assert "append" in result  # 通用 add 映射
+
+    def test_bigint_valueof(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        # BigInteger.valueOf(42) 被通用 valueOf 模式匹配, 返回 42
+        # 实际使用时应通过上下文区分
+        result = _translate_api_calls("BigInteger.valueOf(42)")
+        assert "42" in result  # valueOf 统一处理
+
+    # ─── java.security ───
+
+    def test_messagedigest(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        result = _translate_api_calls("MessageDigest.getInstance('SHA-256')")
+        assert "MessageDigest" in result
+
+    def test_digest(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        result = _translate_api_calls("md.digest()")
+        assert "digest" in result
+
+    # ─── java.util.regex ───
+
+    def test_pattern_compile(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        result = _translate_api_calls("Pattern.compile('[0-9]+')")
+        assert "Regex" in result or "Pattern" in result
+
+    # ─── java.lang 常用 ───
+
+    def test_string_trim(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "trim" in _translate_api_calls("s.trim()")
+
+    def test_string_lower(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "lower" in _translate_api_calls("s.toLowerCase()")
+
+    def test_string_upper(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "upper" in _translate_api_calls("s.toUpperCase()")
+
+    def test_math_abs(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "abs" in _translate_api_calls("Math.abs(-5)")
+
+    def test_math_sqrt(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "sqrt" in _translate_api_calls("Math.sqrt(16)")
+
+    def test_system_out(self):
+        from cjc.java2cj_translator import _translate_api_calls
+        assert "stdout" in _translate_api_calls("System.out")

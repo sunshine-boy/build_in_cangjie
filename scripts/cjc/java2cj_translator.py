@@ -156,6 +156,203 @@ _API_MAP = [
 
     # toString()
     (r'(\w+)\.toString\s*\(\s*\)', r'\1.toString()'),
+
+    # ================================================================
+    #  java.util 集合框架
+    # ================================================================
+
+    # ArrayList 操作
+    (r'(\w+)\.add\s*\(([^)]+)\)', r'\1.append(\2)'),
+    (r'(\w+)\.get\s*\(([^)]+)\)', r'\1[\2]'),
+    (r'(\w+)\.set\s*\(([^,]+),\s*([^)]+)\)', r'\1[\2] = \3'),
+    (r'(\w+)\.size\s*\(\s*\)', r'\1.size'),
+    (r'(\w+)\.isEmpty\s*\(\s*\)', r'\1.size == 0'),
+    (r'(\w+)\.clear\s*\(\s*\)', r'\1.clear()'),
+    (r'(\w+)\.contains\s*\(([^)]+)\)', r'\1.contains(\2)'),
+    (r'(\w+)\.remove\s*\(([^)]+)\)', r'\1.remove(\2)'),
+    (r'(\w+)\.addAll\s*\(([^)]+)\)', r'\1.appendAll(\2)'),
+    (r'(\w+)\.toArray\s*\(\s*\)', r'\1.toArray()'),
+    (r'Collections\.sort\s*\(([^)]+)\)', r'sort(\1)'),
+    (r'Collections\.reverse\s*\(([^)]+)\)', r'reverse(\1)'),
+    (r'Collections\.shuffle\s*\(([^)]+)\)', r'shuffle(\1)'),
+    (r'Collections\.min\s*\(([^)]+)\)', r'min(\1)'),
+    (r'Collections\.max\s*\(([^)]+)\)', r'max(\1)'),
+
+    # new ArrayList<>(items) → ArrayList(items)
+    (r'new\s+ArrayList\s*<[^>]*>\s*\(\s*([^)]+)\)', r'ArrayList(\1)'),
+
+    # HashMap 操作
+    (r'(\w+)\.put\s*\(([^,]+),\s*([^)]+)\)', r'\1.put(\2, \3)'),
+    (r'(\w+)\.get\s*\(([^)]+)\)', r'\1.get(\2)'),
+    (r'(\w+)\.containsKey\s*\(([^)]+)\)', r'\1.containsKey(\2)'),
+    (r'(\w+)\.containsValue\s*\(([^)]+)\)', r'\1.containsValue(\2)'),
+    (r'(\w+)\.keySet\s*\(\s*\)', r'\1.keys'),
+    (r'(\w+)\.values\s*\(\s*\)', r'\1.values'),
+    (r'(\w+)\.entrySet\s*\(\s*\)', r'\1.entries'),
+    (r'(\w+)\.remove\s*\(([^)]+)\)', r'\1.remove(\2)'),
+    (r'new\s+HashMap\s*<[^>]*>\s*\(\s*\)', r'HashMap()'),
+
+    # HashSet
+    (r'new\s+HashSet\s*<[^>]*>\s*\(\s*\)', r'HashSet()'),
+    (r'(\w+)\.add\s*\(([^)]+)\)', r'\1.add(\2)'),
+
+    # ================================================================
+    #  java.io / java.nio 文件与IO
+    # ================================================================
+
+    (r'new\s+File\s*\(([^)]+)\)', r'File(\1)'),
+    (r'(\w+)\.exists\s*\(\s*\)', r'\1.exists()'),
+    (r'(\w+)\.isFile\s*\(\s*\)', r'\1.isFile()'),
+    (r'(\w+)\.isDirectory\s*\(\s*\)', r'\1.isDir()'),
+    (r'(\w+)\.getName\s*\(\s*\)', r'\1.name'),
+    (r'(\w+)\.getPath\s*\(\s*\)', r'\1.path'),
+    (r'(\w+)\.getAbsolutePath\s*\(\s*\)', r'\1.absPath'),
+    (r'(\w+)\.length\s*\(\s*\)', r'\1.fileSize'),
+    (r'(\w+)\.mkdirs\s*\(\s*\)', r'\1.mkdirs()'),
+    (r'(\w+)\.delete\s*\(\s*\)', r'\1.delete()'),
+    (r'(\w+)\.listFiles\s*\(\s*\)', r'\1.listFiles()'),
+    (r'(\w+)\.read\s*\(\s*\)', r'\1.read()'),
+    (r'(\w+)\.read\s*\(([^)]+)\)', r'\1.read(\2)'),
+    (r'(\w+)\.write\s*\(([^)]+)\)', r'\1.write(\2)'),
+    (r'(\w+)\.close\s*\(\s*\)', r'\1.close()'),
+    (r'(\w+)\.flush\s*\(\s*\)', r'\1.flush()'),
+
+    # ================================================================
+    #  java.math 大数
+    # ================================================================
+
+    (r'BigInteger\.valueOf\s*\(([^)]+)\)', r'BigInt(\1)'),
+    (r'new\s+BigInteger\s*\(([^)]+)\)', r'BigInt(\1)'),
+    (r'BigDecimal\.valueOf\s*\(([^)]+)\)', r'BigDecimal(\1)'),
+    (r'new\s+BigDecimal\s*\(([^)]+)\)', r'BigDecimal(\1)'),
+    (r'(\w+)\.add\s*\(([^)]+)\)', r'\1 + \2'),
+    (r'(\w+)\.subtract\s*\(([^)]+)\)', r'\1 - \2'),
+    (r'(\w+)\.multiply\s*\(([^)]+)\)', r'\1 * \2'),
+    (r'(\w+)\.divide\s*\(([^)]+)\)', r'\1 / \2'),
+    (r'(\w+)\.remainder\s*\(([^)]+)\)', r'\1 % \2'),
+    (r'(\w+)\.compareTo\s*\(([^)]+)\)', r'\1.compareTo(\2)'),
+    (r'(\w+)\.abs\s*\(\s*\)', r'\1.abs()'),
+    (r'(\w+)\.negate\s*\(\s*\)', r'-\1'),
+    (r'(\w+)\.pow\s*\(([^)]+)\)', r'\1.pow(\2)'),
+    (r'(\w+)\.signum\s*\(\s*\)', r'\1.sign()'),
+
+    # ================================================================
+    #  java.security 安全
+    # ================================================================
+
+    (r'MessageDigest\.getInstance\s*\(([^)]+)\)', r'MessageDigest(\1)'),
+    (r'(\w+)\.digest\s*\(\s*\)', r'\1.digest()'),
+    (r'(\w+)\.digest\s*\(([^)]+)\)', r'\1.digest(\2)'),
+    (r'(\w+)\.update\s*\(([^)]+)\)', r'\1.update(\2)'),
+    (r'(\w+)\.reset\s*\(\s*\)', r'\1.reset()'),
+    (r'Signature\.getInstance\s*\(([^)]+)\)', r'Signature(\1)'),
+    (r'(\w+)\.initSign\s*\(([^)]+)\)', r'\1.initSign(\2)'),
+    (r'(\w+)\.initVerify\s*\(([^)]+)\)', r'\1.initVerify(\2)'),
+    (r'(\w+)\.sign\s*\(\s*\)', r'\1.sign()'),
+    (r'(\w+)\.verify\s*\(([^)]+)\)', r'\1.verify(\2)'),
+    (r'Cipher\.getInstance\s*\(([^)]+)\)', r'Cipher(\1)'),
+    (r'(\w+)\.init\s*\(([^)]+)\)', r'\1.init(\2)'),
+    (r'(\w+)\.doFinal\s*\(([^)]+)\)', r'\1.doFinal(\2)'),
+    (r'(\w+)\.doFinal\s*\(\s*\)', r'\1.doFinal()'),
+    (r'KeyGenerator\.getInstance\s*\(([^)]+)\)', r'KeyGenerator(\1)'),
+    (r'(\w+)\.generateKey\s*\(\s*\)', r'\1.generateKey()'),
+    (r'new\s+SecureRandom\s*\(\s*\)', r'Random()'),
+    (r'(\w+)\.nextBytes\s*\(([^)]+)\)', r'\1.nextBytes(\2)'),
+
+    # ================================================================
+    #  java.util.regex 正则
+    # ================================================================
+
+    (r'Pattern\.compile\s*\(([^)]+)\)', r'Regex(\1)'),
+    (r'(\w+)\.matcher\s*\(([^)]+)\)', r'\1.matches(\2)'),
+    (r'(\w+)\.matches\s*\(\s*\)', r'\1.matches()'),
+    (r'(\w+)\.find\s*\(\s*\)', r'\1.find()'),
+    (r'(\w+)\.group\s*\(([^)]+)\)', r'\1.group(\2)'),
+    (r'(\w+)\.group\s*\(\s*\)', r'\1.group()'),
+    (r'(\w+)\.start\s*\(\s*\)', r'\1.start()'),
+    (r'(\w+)\.end\s*\(\s*\)', r'\1.end()'),
+    (r'(\w+)\.replaceAll\s*\(([^,]+),\s*([^)]+)\)', r'\1.replaceAll(\2, \3)'),
+    (r'(\w+)\.replaceFirst\s*\(([^,]+),\s*([^)]+)\)', r'\1.replaceFirst(\2, \3)'),
+    (r'(\w+)\.split\s*\(([^)]+)\)', r'\1.split(\2)'),
+
+    # ================================================================
+    #  java.util 日期/时间/Optional/Arrays
+    # ================================================================
+
+    (r'new\s+Date\s*\(\s*\)', r'DateTime.now()'),
+    (r'(\w+)\.getTime\s*\(\s*\)', r'\1.timestamp()'),
+    (r'(\w+)\.before\s*\(([^)]+)\)', r'\1 < \2'),
+    (r'(\w+)\.after\s*\(([^)]+)\)', r'\1 > \2'),
+    (r'Optional\.of\s*\(([^)]+)\)', r'Option(\1)'),
+    (r'Optional\.ofNullable\s*\(([^)]+)\)', r'Option(\1)'),
+    (r'Optional\.empty\s*\(\s*\)', r'Option::None'),
+    (r'(\w+)\.isPresent\s*\(\s*\)', r'\1.isSome()'),
+    (r'(\w+)\.get\s*\(\s*\)', r'\1.get()'),
+    (r'(\w+)\.orElse\s*\(([^)]+)\)', r'\1.orElse(\2)'),
+    (r'(\w+)\.orElseGet\s*\(([^)]+)\)', r'\1.orElse(\2)'),
+    (r'(\w+)\.ifPresent\s*\(([^)]+)\)', r'\1.ifSome(\2)'),
+    (r'Arrays\.asList\s*\(([^)]+)\)', r'[\1]'),
+    (r'Arrays\.sort\s*\(([^)]+)\)', r'sort(\1)'),
+    (r'Arrays\.binarySearch\s*\(([^,]+),\s*([^)]+)\)', r'binarySearch(\1, \2)'),
+    (r'Arrays\.copyOf\s*\(([^)]+)\)', r'Array::copyOf(\1)'),
+    (r'Arrays\.fill\s*\(([^,]+),\s*([^)]+)\)', r'\1.fill(\2)'),
+    (r'Arrays\.toString\s*\(([^)]+)\)', r'\1.toString()'),
+
+    # ================================================================
+    #  java.lang 常用
+    # ================================================================
+
+    (r'System\.currentTimeMillis\s*\(\s*\)', r'time()'),
+    (r'System\.nanoTime\s*\(\s*\)', r'time()'),
+    (r'System\.exit\s*\(([^)]+)\)', r'exit(\1)'),
+    (r'System\.gc\s*\(\s*\)', r'gc()'),
+    (r'System\.in\b', r'stdin'),
+    (r'System\.out\b', r'stdout'),
+    (r'System\.err\b', r'stderr'),
+    (r'System\.arraycopy\s*\(([^)]+)\)', r'Array::copyOf(\1)'),
+    (r'Math\.abs\s*\(([^)]+)\)', r'abs(\1)'),
+    (r'Math\.min\s*\(([^)]+)\)', r'min(\1)'),
+    (r'Math\.max\s*\(([^)]+)\)', r'max(\1)'),
+    (r'Math\.sqrt\s*\(([^)]+)\)', r'sqrt(\1)'),
+    (r'Math\.pow\s*\(([^,]+),\s*([^)]+)\)', r'pow(\1, \2)'),
+    (r'Math\.floor\s*\(([^)]+)\)', r'floor(\1)'),
+    (r'Math\.ceil\s*\(([^)]+)\)', r'ceil(\1)'),
+    (r'Math\.round\s*\(([^)]+)\)', r'round(\1)'),
+    (r'Math\.random\s*\(\s*\)', r'random()'),
+    (r'Math\.sin\s*\(([^)]+)\)', r'sin(\1)'),
+    (r'Math\.cos\s*\(([^)]+)\)', r'cos(\1)'),
+    (r'Math\.tan\s*\(([^)]+)\)', r'tan(\1)'),
+    (r'Math\.log\s*\(([^)]+)\)', r'log(\1)'),
+    (r'Math\.exp\s*\(([^)]+)\)', r'exp(\1)'),
+    (r'Integer\.toHexString\s*\(([^)]+)\)', r'\1.toHexString()'),
+    (r'Integer\.toBinaryString\s*\(([^)]+)\)', r'\1.toBinaryString()'),
+    (r'Integer\.bitCount\s*\(([^)]+)\)', r'\1.bitCount()'),
+    (r'Integer\.highestOneBit\s*\(([^)]+)\)', r'\1.highestOneBit()'),
+    (r'Integer\.lowestOneBit\s*\(([^)]+)\)', r'\1.lowestOneBit()'),
+    (r'Integer\.numberOfLeadingZeros\s*\(([^)]+)\)', r'\1.leadingZeros()'),
+    (r'Integer\.numberOfTrailingZeros\s*\(([^)]+)\)', r'\1.trailingZeros()'),
+    (r'String\.format\s*\(([^)]+)\)', r'format(\1)'),
+    (r'String\.join\s*\(([^)]+)\)', r'join(\1)'),
+    (r'String\.copyValueOf\s*\(([^)]+)\)', r'String(\1)'),
+    (r'System\.getProperty\s*\(([^)]+)\)', r'env(\1)'),
+    (r'System\.getenv\s*\(([^)]+)\)', r'env(\1)'),
+    (r'System\.identityHashCode\s*\(([^)]+)\)', r'identityHash(\1)'),
+    (r'Class\.forName\s*\(([^)]+)\)', r'Type.forName(\1)'),
+    (r'(\w+)\.getClass\s*\(\s*\)', r'\1.type'),
+    (r'(\w+)\.hashCode\s*\(\s*\)', r'\1.hash()'),
+    (r'(\w+)\.clone\s*\(\s*\)', r'\1.clone()'),
+    (r'(\w+)\.trim\s*\(\s*\)', r'\1.trim()'),
+    (r'(\w+)\.toLowerCase\s*\(\s*\)', r'\1.lower()'),
+    (r'(\w+)\.toUpperCase\s*\(\s*\)', r'\1.upper()'),
+    (r'(\w+)\.startsWith\s*\(([^)]+)\)', r'\1.startsWith(\2)'),
+    (r'(\w+)\.endsWith\s*\(([^)]+)\)', r'\1.endsWith(\2)'),
+    (r'(\w+)\.contains\s*\(([^)]+)\)', r'\1.contains(\2)'),
+    (r'(\w+)\.replace\s*\(([^,]+),\s*([^)]+)\)', r'\1.replace(\2, \3)'),
+    (r'(\w+)\.replaceAll\s*\(([^,]+),\s*([^)]+)\)', r'\1.replaceAll(\2, \3)'),
+    (r'(\w+)\.matches\s*\(([^)]+)\)', r'\1.matches(\2)'),
+    (r'(\w+)\.concat\s*\(([^)]+)\)', r'\1 + \2'),
+    (r'(\w+)\.format\s*\(([^)]+)\)', r'\1.format(\2)'),
+    (r'(\w+)\.intern\s*\(\s*\)', r'\1'),
 ]
 
 
