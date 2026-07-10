@@ -6,6 +6,7 @@ from ..driver import step
 from ..config import CJCOV_CMD
 from ..utils import print_status
 from ..cmd import run_cmd
+from ..auto_learn import record_step_error
 
 
 @step("Step7")
@@ -19,3 +20,6 @@ def _step7_cov(ctx):
         print_status(f"覆盖率报告已生成: {reports_dir}/coverage", "OK")
     else:
         print_status("覆盖率报告生成失败（可能无测试）", "WARN")
+        record_step_error("Step7", cov_result.get("stderr", "")[:300],
+                         ctx["project_id"], ctx["version"],
+                         {"exit_code": cov_result["returncode"]})

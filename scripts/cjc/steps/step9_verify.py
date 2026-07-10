@@ -7,6 +7,7 @@ import tarfile
 from ..driver import step
 from ..utils import print_status
 from ..security import _safe_extractall
+from ..auto_learn import record_step_error
 
 
 @step("Step9")
@@ -43,6 +44,7 @@ def _step9_verify(ctx):
                     print_status(f"文档生成跳过: {e}", "INFO")
         except Exception as e:
             print_status(f"文档生成失败 (非阻塞): {e}", "WARN")
+            record_step_error("Step9", f"文档生成: {e}", ctx["project_id"], ctx["version"])
     else:
         print_status("项目文档已存在，跳过自动生成", "INFO")
 

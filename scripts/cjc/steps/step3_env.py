@@ -7,6 +7,7 @@ from ..driver import step
 from ..config import CJPM_CMD
 from ..utils import print_status
 from ..io_helpers import save_yaml
+from ..auto_learn import record_step_error
 
 
 @step("Step3")
@@ -27,5 +28,9 @@ def _step3_env(ctx):
         print(f"     {h}")
 
     ctx["manifest"]["build_config"]["platform"] = platform
-    save_yaml(os.path.join(ctx["ver_path"], "manifest.yaml"), ctx["manifest"])
+    try:
+        save_yaml(os.path.join(ctx["ver_path"], "manifest.yaml"), ctx["manifest"])
+    except OSError as e:
+        record_step_error("Step3", str(e), ctx["project_id"], ctx["version"])
+        print_status(f"保存 manifest 失败: {e}", "WARN")
     print_status("环境配置完成", "OK")

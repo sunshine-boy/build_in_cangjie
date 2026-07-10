@@ -4,6 +4,7 @@ from ..driver import step
 from ..config import CJFMT_CMD, CJLINT_CMD
 from ..utils import print_status
 from ..cmd import run_cmd
+from ..auto_learn import record_step_error
 
 
 @step("Step6")
@@ -26,3 +27,6 @@ def _step6_lint(ctx):
         print_status("静态检查发现问题:", "WARN")
         if lint_result["stdout"]:
             print(f"     {lint_result['stdout'][:300]}")
+        record_step_error("Step6", lint_result.get("stdout", "")[:300],
+                         ctx["project_id"], ctx["version"],
+                         {"exit_code": lint_result["returncode"]})
