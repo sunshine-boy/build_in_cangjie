@@ -74,17 +74,53 @@ def java_type_to_cj(java_type: str) -> str:
     if t.endswith("[]"):
         inner = java_type_to_cj(t[:-2].strip())
         return f"Array<{inner}>"
+    # 泛型通配符: ? extends T → T, ? super T → T, ? → Any
+    if t == "?":
+        return "Any"
+    if t.startswith("? extends "):
+        return java_type_to_cj(t[10:].strip())
+    if t.startswith("? super "):
+        return java_type_to_cj(t[8:].strip())
     # 泛型: List<String> → Array<String>
     if "<" in t:
         base = t[:t.index("<")]
-        params = t[t.index("<")+1:t.rindex(">")]
+        params_raw = t[t.index("<")+1:t.rindex(">")]
         mapped_base = _TYPE_MAP.get(base.strip(), base.strip())
-        mapped_params = ", ".join(java_type_to_cj(p.strip()) for p in params.split(","))
+        mapped_params = ", ".join(java_type_to_cj(p.strip()) for p in _split_generic_params(params_raw))
         if mapped_base == "Array":
             return mapped_params  # Array<String> → String (数组简化)
+        if mapped_base in ("ArrayList", "List"):
+            return f"Array<{mapped_params}>"
+        if mapped_base in ("HashMap", "Map"):
+            parts = mapped_params.split(", ", 1)
+            if len(parts) == 2:
+                return f"HashMap<{parts[0]}, {parts[1]}>"
+            return f"HashMap<{mapped_params}>"
         return f"{mapped_base}<{mapped_params}>"
     # 简单类型
     return _TYPE_MAP.get(t, t)
+
+
+def _split_generic_params(params: str) -> list:
+    """分割泛型参数, 正确处理嵌套 <>"""
+    parts = []
+    depth = 0
+    current = ""
+    for ch in params:
+        if ch == '<':
+            depth += 1
+            current += ch
+        elif ch == '>':
+            depth -= 1
+            current += ch
+        elif ch == ',' and depth == 0:
+            parts.append(current.strip())
+            current = ""
+        else:
+            current += ch
+    if current.strip():
+        parts.append(current.strip())
+    return parts
 
 
 # ============================================================
@@ -591,19 +627,57 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         lines.append(f"{indent}}}")
         return lines
 
-    # try-catch
-    try_match = re.match(r'^try\s*\{?\s*(.*?)\s*\}?\s*catch\s*\((\w+(?:\s+\w+)?)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
-    if try_match:
+    # try-catch (含多 catch + finally)
+    try_match = re.match(r'^try\s*\{?\s*(.*?)\s*\}?\s*(.*?)$', stmt, re.DOTALL)
+    if try_match and 'catch' in stmt[:30]:
         try_body = try_match.group(1).strip()
-        catch_param = try_match.group(2).strip()
-        catch_body = try_match.group(3).strip()
-        # 提取异常变量名
-        catch_var = catch_param.split()[-1] if ' ' in catch_param else catch_param
+        rest = try_match.group(2).strip()
         lines.append(f"{indent}try {{")
-        lines.extend(_translate_statement(try_body, indent + "    "))
-        lines.append(f"{indent}}} catch ({catch_var}) {{")
-        if catch_body:
-            lines.extend(_translate_statement(catch_body, indent + "    "))
+        if try_body:
+            lines.extend(_translate_block(try_body, indent + "    "))
+        lines.append(f"{indent}}}")
+
+        # 提取所有 catch 块
+        catch_blocks = re.findall(r'catch\s*\(([^)]+)\)\s*\{?\s*(.*?)\s*\}?\s*', rest, re.DOTALL)
+        for catch_param, catch_body in catch_blocks:
+            catch_param = catch_param.strip()
+            catch_body = catch_body.strip()
+            # 多异常: catch (A | B e)
+            if '|' in catch_param:
+                types_part = catch_param.split('|')
+                var_name = types_part[-1].strip().split()[-1] if ' ' in types_part[-1] else 'e'
+            else:
+                var_name = catch_param.split()[-1] if ' ' in catch_param else catch_param
+            lines.append(f"{indent}catch ({var_name}) {{")
+            if catch_body:
+                lines.extend(_translate_block(catch_body, indent + "    "))
+            lines.append(f"{indent}}}")
+
+        # finally 块
+        finally_m = re.search(r'finally\s*\{?\s*(.*?)\s*\}?\s*$', rest, re.DOTALL)
+        if finally_m:
+            finally_body = finally_m.group(1).strip()
+            lines.append(f"{indent}finally {{")
+            if finally_body:
+                lines.extend(_translate_block(finally_body, indent + "    "))
+            lines.append(f"{indent}}}")
+        return lines
+
+    # try-with-resources: try (Type x = expr) { ... }
+    try_res = re.match(r'^try\s*\(\s*(\w+(?:\[\])?)\s+(\w+)\s*=\s*(.+?)\s*\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if try_res:
+        res_type = try_res.group(1)
+        res_name = try_res.group(2)
+        res_init = _translate_expr(try_res.group(3))
+        res_body = try_res.group(4).strip()
+        cj_type = java_type_to_cj(res_type)
+        lines.append(f"{indent}// try-with-resources")
+        lines.append(f"{indent}var {res_name}: {cj_type} = {res_init}")
+        lines.append(f"{indent}try {{")
+        if res_body:
+            lines.extend(_translate_block(res_body, indent + "    "))
+        lines.append(f"{indent}}} finally {{")
+        lines.append(f"{indent}    {res_name}.close()")
         lines.append(f"{indent}}}")
         return lines
 

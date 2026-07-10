@@ -418,3 +418,77 @@ class TestP1APIMapping:
     def test_system_out(self):
         from cjc.java2cj_translator import _translate_api_calls
         assert "stdout" in _translate_api_calls("System.out")
+
+
+class TestP2Features:
+    """P2 异常处理与泛型测试"""
+
+    # ─── 多 catch 块 ───
+
+    def test_multi_catch(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public void readFile(String path) {
+    try {
+        open(path);
+    } catch (IOException | RuntimeException e) {
+        log(e);
+    }
+}""")
+        assert "try" in result
+        assert "catch" in result
+
+    # ─── finally 块 ───
+
+    def test_try_catch_finally(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public void close() {
+    try {
+        doWork();
+    } catch (Exception e) {
+        log(e);
+    } finally {
+        cleanup();
+    }
+}""")
+        assert "finally" in result
+        assert "try" in result
+        assert "catch" in result
+
+    # ─── try-with-resources ───
+
+    def test_try_with_resources(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public String readFile(String path) throws IOException {
+    try (BufferedReader br = new BufferedReader(new FileReader(path))) {
+        return br.readLine();
+    }
+}""")
+        assert "try" in result
+        assert "close" in result or "finally" in result
+
+    # ─── 泛型通配符 ───
+
+    def test_wildcard_extends(self):
+        from cjc.java2cj_translator import java_type_to_cj
+        assert "Number" in java_type_to_cj("? extends Number")
+
+    def test_wildcard_super(self):
+        from cjc.java2cj_translator import java_type_to_cj
+        assert "Object" in java_type_to_cj("? super Object") or "Any" in java_type_to_cj("? super Object")
+
+    def test_wildcard_alone(self):
+        from cjc.java2cj_translator import java_type_to_cj
+        assert java_type_to_cj("?") == "Any"
+
+    # ─── 泛型集合 ───
+
+    def test_generic_list(self):
+        from cjc.java2cj_translator import java_type_to_cj
+        result = java_type_to_cj("List<String>")
+        assert "String" in result
+
+    def test_generic_map(self):
+        from cjc.java2cj_translator import java_type_to_cj
+        result = java_type_to_cj("Map<String, Integer>")
+        assert "String" in result
+        assert "Int64" in result or "Integer" in result
