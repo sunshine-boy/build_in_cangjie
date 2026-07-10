@@ -1,13 +1,17 @@
 # 移植进度追踪: bc-java4cj
 
-**总进度**: 0/2 类已完成 (0%)
+**总进度**: 0/6 类已完成 (0%)
 
 ## 待办清单
 
 | 状态 | 类名 | Java 源文件 | Cangjie 模块 | Cangjie 文件 |
 |------|------|-------------|--------------|--------------|
+| ⬜ | ASN1Integer | ASN1Integer.java | bouncycastle::asn1::ASN1Integer | bouncycastle/asn1/ASN1Integer.cj |
+| ⬜ | Digest | Digest.java | bouncycastle::crypto::Digest | bouncycastle/crypto/Digest.cj |
+| ⬜ | SHA256Digest | SHA256Digest.java | bouncycastle::crypto::digests::SHA256Digest | bouncycastle/crypto/digests/SHA256Digest.cj |
 | ⬜ | Arrays | Arrays.java | bouncycastle::util::Arrays | bouncycastle/util/Arrays.cj |
-| ⬜ | Hex | Hex.java | bouncycastle::util::encoders::Hex | bouncycastle/util/encoders/Hex.cj |
+| ⬜ | SP800SecureRandom | SP800SecureRandom.java | bouncycastle::prng::SP800SecureRandom | bouncycastle/prng/SP800SecureRandom.cj |
+| ⬜ | BigInteger | BigInteger.java | bouncycastle::math::BigInteger | bouncycastle/math/BigInteger.cj |
 
 ---
 ## 使用说明

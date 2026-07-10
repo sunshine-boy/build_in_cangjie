@@ -24,11 +24,22 @@ class Arrays {
 
     static public func copyOf(data: Array<Int8>, newLength: Int64): Array<Int8> {
     let result: Array<Int8> = Array<Int8>(newLength)
-    if (newLength > data.size) {
-        newLength = data.size
-    }
-    Array::copyOf(data,  newLength)
+    let len: Int64 = min(newLength, data.size)
+    Array::copyOf(data,  len)
     return result
+    }
+
+    static public func fill(data: Array<Int8>, value: Int8) {
+    for (i in 0..data.size) {
+        data[i] = value
+    }
+    }
+
+    static public func concatenate(a: Array<Int8>, b: Array<Int8>): Array<Int8> {
+    let r: Array<Int8> = Array<Int8>(a.size + b.size)
+    Array::copyOf(a,  a.size)
+    Array::copyOf(b,  b.size)
+    return r
     }
 
 }

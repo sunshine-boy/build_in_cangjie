@@ -1,5 +1,5 @@
 [package]
-  name = "bc-java4cj"
+  name = "bc_java4cj"
   version = "1.0.0"
   description = "bc-java4cj — TPC 移植"
   license = "MIT"
