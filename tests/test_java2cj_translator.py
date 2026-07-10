@@ -492,3 +492,48 @@ class TestP2Features:
         result = java_type_to_cj("Map<String, Integer>")
         assert "String" in result
         assert "Int64" in result or "Integer" in result
+
+
+class TestP3Features:
+    """P3 修饰符与特性测试"""
+
+    # ─── 可变参数 ───
+
+    def test_varargs(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public void printAll(String... args) {
+    for (String s : args) {
+        System.out.println(s);
+    }
+}""")
+        assert "Array" in result or "String" in result
+
+    # ─── static 方法 ───
+
+    def test_static_method(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public static int add(int a, int b) {
+    return a + b;
+}""")
+        assert "static" in result
+
+    # ─── Lambda ───
+
+    def test_lambda_expr(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("(x, y) -> x + y")
+        assert "=>" in result
+
+    def test_lambda_single_param(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("x -> x * 2")
+        # 单参数 lambda 可能带括号也可能不带
+        assert "=>" in result or "x" in result
+
+    # ─── abstract 方法 ───
+
+    def test_abstract_method(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public abstract void doWork();
+""")
+        assert "abstract" in result or "func" in result

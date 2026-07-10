@@ -464,6 +464,16 @@ def _translate_expr(expr: str) -> str:
     # 翻译 API 调用
     expr = _translate_api_calls(expr)
 
+    # Lambda 表达式: (x, y) -> expr → { x, y => expr }
+    lambda_m = re.match(r'^\(([^)]*)\)\s*->\s*(.+)$', expr)
+    if lambda_m:
+        params = lambda_m.group(1).strip()
+        body = lambda_m.group(2).strip()
+        if params:
+            cj_params = ", ".join(p.strip() for p in params.split(",") if p.strip())
+            return f"{{ {cj_params} => {_translate_expr(body)} }}"
+        return f"{{ () => {_translate_expr(body)} }}"
+
     # 字符串拼接: "a" + x + "b" → "a" + x + "b" (Cangjie 也支持 +)
     # 但需要确保非字符串类型调用 toString()
 
@@ -889,12 +899,21 @@ def translate_method(java_code: str, indent: str = "    ") -> str:
     body = _extract_method_body(java_code)
     ret_type, method_name, params = _extract_method_signature(java_code)
 
-    # 翻译参数列表
+    # 翻译参数列表 (含可变参数 ... → Array<T>)
     cj_params = []
+    has_varargs = "..." in java_code
     if params:
         for param in params.split(","):
             param = param.strip()
             if not param:
+                continue
+            # 可变参数: Type... name → name: Array<T>
+            if param.endswith("..."):
+                base_type = param[:-3].strip()
+                param_name = base_type.split()[-1] if " " in base_type else "args"
+                base_type_clean = " ".join(base_type.split()[:-1]) if " " in base_type else base_type
+                cj_type = java_type_to_cj(base_type_clean + "[]")
+                cj_params.append(f"{param_name}: {cj_type}")
                 continue
             # 解析 "Type name" 或 "Type[] name"
             parts = param.rsplit(" ", 1)
@@ -907,15 +926,23 @@ def translate_method(java_code: str, indent: str = "    ") -> str:
     cj_ret_type = java_type_to_cj(ret_type)
     cj_ret = f": {cj_ret_type}" if cj_ret_type != "Unit" else ""
 
+    # 检测修饰符
+    sig = java_code.split('{')[0].strip()
+    is_static = "static" in sig
+    is_abstract = "abstract" in sig
+    modifier = "static " if is_static else ""
+
     lines = [
-        f"public func {method_name}({', '.join(cj_params)}){cj_ret} {{",
+        f"{indent}{modifier}public func {method_name}({', '.join(cj_params)}){cj_ret} {{",
     ]
 
-    if body.strip():
+    if is_abstract:
+        lines.append(f"{indent}    // abstract method - no implementation")
+    elif body.strip():
         translated = _translate_block(body, indent)
         lines.extend(translated)
 
-    lines.append("}")
+    lines.append(f"{indent}}}")
     return "\n".join(lines)
 
 
