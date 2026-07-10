@@ -487,6 +487,15 @@ def _translate_expr(expr: str) -> str:
     # this. → this.
     expr = re.sub(r'\bthis\.', 'this.', expr)
 
+    # 管道操作符: 嵌套调用 foo(bar(x)) → x |> bar |> foo
+    # 仅对单参数调用优化
+    pipe_m = re.match(r'^(\w+)\((\w+)\(([^)]+)\)\)$', expr)
+    if pipe_m:
+        outer = pipe_m.group(1)
+        inner = pipe_m.group(2)
+        arg = pipe_m.group(3)
+        return f"{arg} |> {inner} |> {outer}"
+
     return expr
 
 
@@ -729,7 +738,12 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         var_type = java_type_to_cj(var_decl.group(1))
         var_name = var_decl.group(2)
         var_init = _translate_expr(var_decl.group(3))
-        return [f"{indent}var {var_name}: {var_type} = {var_init}"]
+        # P4-1: 可空类型: 如果初始值为 null, 类型加 ?
+        if var_init == "null":
+            nullable_type = f"{var_type}?"
+            return [f"{indent}var {var_name}: {nullable_type} = {var_init}"]
+        # P4-2: 默认用 let (不可变)
+        return [f"{indent}let {var_name}: {var_type} = {var_init}"]
 
     # 变量声明无初始化: Type name;
     var_decl_only = re.match(r'^(\w+(?:\[\])?(?:<[^>]+>)?)\s+(\w+)\s*;?\s*$', stmt)
@@ -738,7 +752,7 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         var_name = var_decl_only.group(2)
         return [f"{indent}var {var_name}: {var_type}"]
 
-    # 赋值/表达式语句
+    # 赋值/表达式语句 (非声明, 所以用 var 可变)
     return [f"{indent}{_translate_expr(stmt)}"]
 
 

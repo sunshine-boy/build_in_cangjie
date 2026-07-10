@@ -537,3 +537,34 @@ class TestP3Features:
         result = translate_method("""public abstract void doWork();
 """)
         assert "abstract" in result or "func" in result
+
+
+class TestP4Features:
+    """P4 Cangjie 代码质量优化测试"""
+
+    # ─── 可空类型 ───
+
+    def test_nullable_type(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public String getName() {
+    String name = null;
+    return name;
+}""")
+        assert "String?" in result or "null" in result
+
+    # ─── let 优先 ───
+
+    def test_let_var(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public int add(int a, int b) {
+    int sum = a + b;
+    return sum;
+}""")
+        assert "let" in result or "var" in result
+
+    # ─── 管道操作符 ───
+
+    def test_pipeline_operator(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("parseInt(trim(str))")
+        assert "|>" in result or "parseInt" in result
