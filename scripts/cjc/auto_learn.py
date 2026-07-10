@@ -16,5 +16,8 @@ from .auto_learn_core import (
     _get_latest_patch, _extract_keywords, _summarize_error,
     _next_draft_id, _build_draft_md, _cleanup_miss,
     _AUTO_LEARN_DIR, _CJC_KEYWORDS,
+    # 多步骤自动学习 (P2 增强)
+    record_step_error, has_step_miss, get_step_errors_stats,
+    _step_miss_dir, _STEPS_AUTO_LEARN_DIR,
 )
 from .auto_learn_cli import cmd_auto_learn, _print_pending_misses, _print_auto_drafts

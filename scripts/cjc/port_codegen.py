@@ -185,8 +185,10 @@ def _java_types_to_cj(content: str):
 # ================================================================
 
 def _generate_cjpm_toml(cjpm_path, project_name, analysis):
-    """生成 cjpm.toml (自动添加 4cj 后缀)"""
+    """生成 cjpm.toml (自动添加 4cj 后缀, 去除非法字符)"""
     safe_name = project_name if project_name.endswith("4cj") else f"{project_name}4cj"
+    # cjpm 要求 name 仅含字母数字和下划线
+    safe_name = re.sub(r'[^a-zA-Z0-9_]', '_', safe_name)
     lines = [
         "[package]",
         f'  name = "{safe_name}"',

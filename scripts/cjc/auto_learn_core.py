@@ -15,9 +15,97 @@ from .io_helpers import save_json, load_json, save_yaml, load_yaml, save_text
 # ─── miss 记录存储 ───
 
 _AUTO_LEARN_DIR = os.path.join(BUILD_CONTEXT_DIR, ".auto-learn")
+# 各步骤错误记录存储 (区别于 engine miss)
+_STEPS_AUTO_LEARN_DIR = os.path.join(BUILD_CONTEXT_DIR, ".step-auto-learn")
 
 
-def _miss_dir(project_id: str, version: str) -> None:
+def _miss_dir(project_id: str, version: str) -> str:
+    """miss 记录目录: .build-contexts/.auto-learn/<project_id>/<version>/"""
+    safe_project = project_id.replace("/", "-")
+    return os.path.join(_AUTO_LEARN_DIR, safe_project, version)
+
+
+def _step_miss_dir(project_id: str, version: str, step: str) -> str:
+    """步骤错误记录目录: .build-contexts/.step-auto-learn/<step>/<project_id>/<version>/"""
+    safe_project = project_id.replace("/", "-")
+    return os.path.join(_STEPS_AUTO_LEARN_DIR, step, safe_project, version)
+
+
+def record_step_error(step: str, error_msg: str, project_id: str, version: str,
+                      details: dict = None) -> None:
+    """记录任意步骤的错误 (自动学习)
+
+    每个步骤失败时调用, 记录错误信息供后续生成知识图谱草稿。
+
+    参数:
+        step: 步骤名 (如 "Step2", "Step4", "Step8")
+        error_msg: 错误信息
+        project_id: 项目 ID
+        version: 版本号
+        details: 附加信息 (如 cjpm.toml 内容、依赖列表等)
+    """
+    miss_dir = _step_miss_dir(project_id, version, step)
+    os.makedirs(miss_dir, exist_ok=True)
+
+    miss_data = {
+        "step": step,
+        "project_id": project_id,
+        "version": version,
+        "error_msg": error_msg[:3000],
+        "details": details or {},
+        "timestamp": timestamp(),
+        "status": "pending",
+    }
+    save_json(os.path.join(miss_dir, "miss.json"), miss_data)
+
+    print_status(f"自动学习: 已记录 {step} 错误 ({project_id} v{version})", "INFO")
+    log_json("auto_learn_step", {
+        "action": "record_step_error",
+        "step": step,
+        "project_id": project_id,
+        "version": version,
+    })
+
+
+def has_step_miss(project_id: str, version: str, step: str = None) -> bool:
+    """检查是否存在待处理的步骤错误记录"""
+    if step:
+        return os.path.exists(os.path.join(_step_miss_dir(project_id, version, step), "miss.json"))
+    # 检查所有步骤
+    steps_dir = os.path.join(_STEPS_AUTO_LEARN_DIR)
+    if not os.path.isdir(steps_dir):
+        return False
+    for step_name in os.listdir(steps_dir):
+        if os.path.exists(os.path.join(_step_miss_dir(project_id, version, step_name), "miss.json")):
+            return True
+    return False
+
+
+def get_step_errors_stats() -> dict:
+    """获取各步骤错误统计"""
+    stats = {}
+    steps_dir = _STEPS_AUTO_LEARN_DIR
+    if not os.path.isdir(steps_dir):
+        return stats
+    for step in sorted(os.listdir(steps_dir)):
+        step_dir = os.path.join(steps_dir, step)
+        if not os.path.isdir(step_dir):
+            continue
+        project_count = 0
+        version_count = 0
+        for proj in os.listdir(step_dir):
+            proj_dir = os.path.join(step_dir, proj)
+            if not os.path.isdir(proj_dir):
+                continue
+            project_count += 1
+            for ver in os.listdir(proj_dir):
+                if os.path.exists(os.path.join(proj_dir, ver, "miss.json")):
+                    version_count += 1
+        stats[step] = {
+            "projects": project_count,
+            "versions": version_count,
+        }
+    return stats
     """miss 记录目录: .build-contexts/.auto-learn/<project_id>/<version>/"""
     safe_project = project_id.replace("/", "-")
     return os.path.join(_AUTO_LEARN_DIR, safe_project, version)

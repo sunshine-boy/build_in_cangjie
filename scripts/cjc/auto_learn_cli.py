@@ -12,7 +12,7 @@ import json
 from .config import GRAPH_DIR
 from .utils import print_status, format_step, log_json
 from .io_helpers import load_json, load_yaml
-from .auto_learn_core import _AUTO_LEARN_DIR, _summarize_error
+from .auto_learn_core import _AUTO_LEARN_DIR, _summarize_error, get_step_errors_stats, _STEPS_AUTO_LEARN_DIR
 
 
 def cmd_auto_learn(args: list) -> None:
@@ -35,9 +35,11 @@ def cmd_auto_learn(args: list) -> None:
         _print_pending_misses()
     elif subcmd == "drafts":
         _print_auto_drafts()
+    elif subcmd == "stats":
+        _print_step_stats()
     else:
         print(f"未知子命令: {subcmd}")
-        print("  用法: cjc-run.py auto-learn [list|drafts]")
+        print("  用法: cjc-run.py auto-learn [list|drafts|stats]")
 
 
 def _print_pending_misses():
@@ -98,3 +100,18 @@ def _print_auto_drafts():
         print(f"    {draft_id} — {title}")
         print(f"      来源: {source}")
         print(f"      确认: cjc-run.py graph promote {draft_id} [目标ID]")
+
+
+def _print_step_stats():
+    """打印各步骤自动学习统计"""
+    stats = get_step_errors_stats()
+    if not stats:
+        print_status("无步骤错误记录", "INFO")
+        return
+    print(format_step("各步骤自动学习统计"))
+    print(f"\n  {'步骤':<10} {'项目数':<10} {'版本数':<10}")
+    print(f"  {'-'*10} {'-'*10} {'-'*10}")
+    for step in sorted(stats.keys()):
+        s = stats[step]
+        print(f"  {step:<10} {s['projects']:<10} {s['versions']:<10}")
+    print(f"\n  总记录: {sum(s['versions'] for s in stats.values())} 条")
