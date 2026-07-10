@@ -3,18 +3,18 @@
 // 模块: bouncycastle::cms::jcajce
 
 use bouncycastle::asn1::ASN1Encodable
+use bouncycastle::asn1::ASN1Integer
 use bouncycastle::asn1::ASN1ObjectIdentifier
 use bouncycastle::asn1::ASN1OctetString
+use bouncycastle::asn1::ASN1Sequence
 use bouncycastle::asn1::cms::IssuerAndSerialNumber
 use bouncycastle::asn1::cryptopro::CryptoProObjectIdentifiers
 use bouncycastle::asn1::iso::ISOIECObjectIdentifiers
 use bouncycastle::asn1::oiw::OIWObjectIdentifiers
 use bouncycastle::asn1::pkcs::PKCSObjectIdentifiers
-use bouncycastle::asn1::rosstandart::RosstandartObjectIdentifiers
-use bouncycastle::asn1::sec::SECObjectIdentifiers
+use bouncycastle::asn1::x509::AlgorithmIdentifier
 use bouncycastle::asn1::x509::Certificate
 use bouncycastle::asn1::x509::Extension
-use bouncycastle::asn1::x9::X9ObjectIdentifiers
 use bouncycastle::cms::CMSAlgorithm
 use bouncycastle::cms::CMSException
 use bouncycastle::jcajce::util::AlgorithmParametersUtils
@@ -32,13 +32,13 @@ class CMSUtils {
 
     static public func getKekSize(symWrapAlg: ASN1ObjectIdentifier): Int64 {
     // TODO: add table
-    dd table        if (symWrapAlg == CMSAlgorithm.AES256_WRAP)        {
+    dd table        if (symWrapAlg == CMSAlgorithm.AES256_WRAP || symWrapAlg == CMSAlgorithm.AES256_WRAP_PAD)        {
             return 32;
         }
-    else if (symWrapAlg == CMSAlgorithm.AES128_WRAP)        {
+    else if (symWrapAlg == CMSAlgorithm.AES128_WRAP || symWrapAlg == CMSAlgorithm.AES128_WRAP_PAD)        {
             return  16;
         }
-    else if (symWrapAlg == CMSAlgorithm.AES192_WRAP)        {
+    else if (symWrapAlg == CMSAlgorithm.AES192_WRAP || symWrapAlg == CMSAlgorithm.AES192_WRAP_PAD)        {
             return  24;
         }
     else        {

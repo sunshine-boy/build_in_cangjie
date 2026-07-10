@@ -1,0 +1,7 @@
+// TlsSession.cj — 自动翻译
+// 源: org.bouncycastle.tls.TlsSession
+// 模块: bouncycastle::tls
+
+class for {
+
+}

@@ -15,10 +15,9 @@ class RSAKeyParameters {
     }
 
     static public func validate(modulus: BigInt, isInternal: Bool): BigInt {
-    //        if (validated.contains(modulus))
-    //        {
-    //            return modulus;
-    //        }
+    if (validated.contains(modulus)) {
+        return modulus
+    }
     if (!isInternal)        {
             if (!modulus.testBit(0))
             {
@@ -37,7 +36,7 @@ class RSAKeyParameters {
                 throw new IllegalArgumentException("RSA modulus out of range");
             }
 
-            if (BigIntegers.hasAnySmallFactorsVar(modulus))
+            if (BigIntegers.hasAnySmallFactors(modulus))
             {
                 throw new IllegalArgumentException("RSA modulus has a small prime factor");
             }
@@ -55,8 +54,8 @@ class RSAKeyParameters {
                 }
             }
     }
-    //validated.add(modulus);
-    modulus);        return modulus
+    validated.append(modulus)
+    return modulus
     }
 
     static public func getMRIterations(bits: Int64): Int64 {

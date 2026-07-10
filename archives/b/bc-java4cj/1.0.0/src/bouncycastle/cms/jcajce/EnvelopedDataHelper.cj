@@ -3,11 +3,15 @@
 // 模块: bouncycastle::cms::jcajce
 
 use bouncycastle::asn1::ASN1Encodable
+use bouncycastle::asn1::ASN1Encoding
 use bouncycastle::asn1::ASN1Null
 use bouncycastle::asn1::ASN1ObjectIdentifier
 use bouncycastle::asn1::ASN1OctetString
 use bouncycastle::asn1::DERNull
 use bouncycastle::asn1::DEROctetString
+use bouncycastle::asn1::cms::CMSObjectIdentifiers
+use bouncycastle::asn1::cryptopro::CryptoProObjectIdentifiers
+use bouncycastle::asn1::gm::GMObjectIdentifiers
 use bouncycastle::asn1::pkcs::PBKDF2Params
 use bouncycastle::asn1::pkcs::PKCSObjectIdentifiers
 use bouncycastle::asn1::pkcs::RC2CBCParameter
@@ -16,12 +20,19 @@ use bouncycastle::cms::CMSAlgorithm
 use bouncycastle::cms::CMSEnvelopedDataGenerator
 use bouncycastle::cms::CMSException
 use bouncycastle::cms::PasswordRecipient
+use bouncycastle::crypto::digests::SHA256Digest
+use bouncycastle::crypto::generators::HKDFBytesGenerator
+use bouncycastle::crypto::params::HKDFParameters
+use bouncycastle::crypto::util::OidCatalogue
+use bouncycastle::operator::AsymmetricKeyUnwrapper
 use bouncycastle::operator::DefaultSecretKeySizeProvider
 use bouncycastle::operator::GenericKey
 use bouncycastle::operator::SecretKeySizeProvider
 use bouncycastle::operator::SymmetricKeyUnwrapper
 use bouncycastle::operator::jcajce::JceAsymmetricKeyUnwrapper
 use bouncycastle::operator::jcajce::JceKTSKeyUnwrapper
+use bouncycastle::util::Properties
+use bouncycastle::util::Strings
 use javax::crypto::Cipher
 use javax::crypto::KeyAgreement
 use javax::crypto::KeyGenerator
@@ -34,6 +45,8 @@ use javax::crypto::spec::PBEKeySpec
 use javax::crypto::spec::RC2ParameterSpec
 use javax::crypto::spec::SecretKeySpec
 use std::collection
+use std::io
+use std::math
 use std::security
 
 class EnvelopedDataHelper {
@@ -80,15 +93,28 @@ class EnvelopedDataHelper {
                 InvalidKeyException, InvalidParameterSpecException, NoSuchAlgorithmException,
                 NoSuchPaddingException, NoSuchProviderException
             {
-                Cipher cipher = createCipher(encryptionAlgID.getAlgorithm());
-                ASN1Encodable sParams = encryptionAlgID.getParameters();
-                String encAlg = encryptionAlgID.getAlgorithm().getId();
+                AlgorithmIdentifier encAlgId;
+                // RFC 9709: the EncryptedContentInfo carries an outer id-alg-cek-hkdf-sha256
+                // wrapping the real inner content-encryption AlgorithmIdentifier. The HKDF
+                // derivation of the CEK happens upstream in getJceKey(AlgorithmIdentifier, ...);
+                // here we only need to unwrap to the inner algId to select the right cipher.
+                if (encryptionAlgID.getAlgorithm().equals(CMSObjectIdentifiers.id_alg_cek_hkdf_sha256))
+                {
+                    encAlgId = AlgorithmIdentifier.getInstance(encryptionAlgID.getParameters());
+                }
+                else
+                {
+                    encAlgId = encryptionAlgID;
+                }
+                Cipher cipher = createCipher(encAlgId.getAlgorithm());
+                ASN1Encodable sParams = encAlgId.getParameters();
+                String encAlg = encAlgId.getAlgorithm().getId();
 
                 if (sParams != null && !(sParams instanceof ASN1Null))
                 {
                     try
                     {
-                        AlgorithmParameters params = createAlgorithmParameters(encryptionAlgID.getAlgorithm());
+                        AlgorithmParameters params = createAlgorithmParameters(encAlgId.getAlgorithm());
 
                         CMSUtils.loadParameters(params, sParams);
 
@@ -134,13 +160,21 @@ class EnvelopedDataHelper {
     }
 
     public func doInJCE(): Any {
-    let cipher: Cipher = createCipher(encryptionAlgID.getAlgorithm())
-    let sParams: ASN1Encodable = encryptionAlgID.getParameters()
-    let encAlg: String = encryptionAlgID.getAlgorithm().getId()
-    if (sParams != null && !(sParams instanceof ASN1Null))                {
+    var encAlgId: AlgorithmIdentifier
+    // RFC 9709: the EncryptedContentInfo carries an outer id-alg-cek-hkdf-sha256
+    // wrapping the real inner content-encryption AlgorithmIdentifier. The HKDF
+    // derivation of the CEK happens upstream in getJceKey(AlgorithmIdentifier, ...);
+    // here we only need to unwrap to the inner algId to select the right cipher.
+    -cek-hkdf-sha256tifier. The HKDFdentifier, ...);he right cipher.                if (encryptionAlgID.getAlgorithm().equals(CMSObjectIdentifiers.id_alg_cek_hkdf_sha256))                {
+                    encAlgId = AlgorithmIdentifier.getInstance(encryptionAlgID.getParameters());
+                }
+    else                {
+                    encAlgId = encryptionAlgID;
+                }
+    Cipher cipher = createCipher(encAlgId.getAlgorithm());                ASN1Encodable sParams = encAlgId.getParameters();                String encAlg = encAlgId.getAlgorithm().getId();                if (sParams != null && !(sParams instanceof ASN1Null))                {
                     try
                     {
-                        AlgorithmParameters params = createAlgorithmParameters(encryptionAlgID.getAlgorithm());
+                        AlgorithmParameters params = createAlgorithmParameters(encAlgId.getAlgorithm());
 
                         CMSUtils.loadParameters(params, sParams);
 
@@ -156,13 +190,14 @@ class EnvelopedDataHelper {
                             || encAlg == CMSEnvelopedDataGenerator.AES256_CBC)
                         {
                             cipher.init(Cipher.DECRYPT_MODE, sKey, new IvParameterSpec(
-                                ASN1OctetString.getInstance(sParams).getOctets())) {
-    }
-    else {
-        throw e;
+                                ASN1OctetString.getInstance(sParams).getOctets()));
+                        }
+                        else
+                        {
+                            throw e;
                         }
                     }
-    }
+                }
     else                {
                     if (encAlg == CMSAlgorithm.DES_CBC.getId()
                         || encAlg == CMSEnvelopedDataGenerator.DES_EDE3_CBC
@@ -197,7 +232,7 @@ class EnvelopedDataHelper {
             }
             return helper.createKeyGenerator(algorithm.getId());
         }
-    catch (Exception e)        {
+    catch (GeneralSecurityException e)        {
             throw new CMSException("cannot create key generator: " + e.getMessage(), e);
         }
     }
@@ -220,17 +255,23 @@ class EnvelopedDataHelper {
             }
             return helper.createKeyFactory(algorithm.getId());
         }
-    catch (Exception e)        {
+    catch (GeneralSecurityException e)        {
             throw new CMSException("cannot create key factory: " + e.getMessage(), e);
         }
     }
 
     public func createAsymmetricUnwrapper(keyEncryptionAlgorithm: AlgorithmIdentifier, keyEncryptionKey: PrivateKey): JceAsymmetricKeyUnwrapper {
+    keyEncryptionKey = CMSUtils.cleanPrivateKey(keyEncryptionKey)
     return helper.createAsymmetricUnwrapper(keyEncryptionAlgorithm, keyEncryptionKey)
     }
 
     public func createSymmetricUnwrapper(keyEncryptionAlgorithm: AlgorithmIdentifier, keyEncryptionKey: SecretKey): SymmetricKeyUnwrapper {
     return helper.createSymmetricUnwrapper(keyEncryptionAlgorithm, keyEncryptionKey)
+    }
+
+    public func createKEMUnwrapper(keyEncryptionAlgorithm: AlgorithmIdentifier, keyEncryptionKey: PrivateKey): AsymmetricKeyUnwrapper {
+    keyEncryptionKey = CMSUtils.cleanPrivateKey(keyEncryptionKey)
+    return helper.createKEMUnwrapper(keyEncryptionAlgorithm, keyEncryptionKey)
     }
 
     public func getAlgorithmIdentifier(macOID: ASN1ObjectIdentifier, paramSpec: AlgorithmParameterSpec): AlgorithmIdentifier {
@@ -245,7 +286,7 @@ class EnvelopedDataHelper {
             if (effKeyBits != -1)
             {
                 int parameterVersion;
-                            
+
                 if (effKeyBits < 256)
                 {
                     parameterVersion = rc2Table[effKeyBits];

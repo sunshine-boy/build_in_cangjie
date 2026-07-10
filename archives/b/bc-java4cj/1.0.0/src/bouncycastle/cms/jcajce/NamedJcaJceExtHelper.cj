@@ -24,8 +24,7 @@ class NamedJcaJceExtHelper {
     }
 
     public func createKEMUnwrapper(keyEncryptionAlgorithm: AlgorithmIdentifier, keyEncryptionKey: PrivateKey): AsymmetricKeyUnwrapper {
-    return null
-    //TOD:
+    return new JceCMSKEMKeyUnwrapper(keyEncryptionAlgorithm, keyEncryptionKey).setProvider(providerName)
     }
 
 }

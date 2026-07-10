@@ -34,7 +34,7 @@ class JcePasswordRecipientInfoGenerator {
 
             return keyEncryptionCipher.wrap(contentEncryptionKeySpec);
         }
-    catch (Exception e)        {
+    catch (GeneralSecurityException e)        {
             throw new CMSException("cannot process content encryption key: " + e.getMessage(), e);
         }
     }

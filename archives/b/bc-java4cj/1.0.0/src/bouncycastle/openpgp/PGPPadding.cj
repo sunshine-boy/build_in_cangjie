@@ -13,10 +13,6 @@ use std::security
 
 class PGPPadding {
 
-    static public func padLen(random: SecureRandom): Int64 {
-    return random.nextInt() % (MAX_PADDING_LEN - MIN_PADDING_LEN + 1)
-    }
-
     public func getPadding(): Array<Int8> {
     return p.getPadding()
     }

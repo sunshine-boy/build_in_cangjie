@@ -1,0 +1,37 @@
+// DHParametersGenerator.cj — 自动翻译
+// 源: org.bouncycastle.crypto.generators.DHParametersGenerator
+// 模块: bouncycastle::crypto::generators
+
+use bouncycastle::crypto::params::DHParameters
+use bouncycastle::util::BigIntegers
+use std::math
+use std::security
+
+class DHParametersGenerator {
+
+    public func init(size: Int64, certainty: Int64, random: SecureRandom) {
+    this.size = size
+    this.certainty = certainty
+    this.random = random
+    }
+
+    public func generateParameters(): DHParameters {
+    //
+    //
+    // find a safe prime p where p = 2*q + 1, where p and q are prime.
+    //
+    //        BigInteger[] safePrimes = DHParametersHelper.generateSafePrimes(size, certainty, random, false);
+    //
+    //        BigInteger p = safePrimes[0];
+    //        BigInteger q = safePrimes[1];
+    //        BigInteger g = DHParametersHelper.selectGenerator(p, q, random);
+    // Generate a safe prime p (p == 2.q + 1) for which 2 has order q
+    e prime.      //s order q        BigInteger[] safePrimes = DHParametersHelper.generateSafePrimes(size, certainty, random, true)
+    let p: BigInt = safePrimes[0]
+    let q: BigInt = safePrimes[1]
+    //        assert (p.intValue() & 7) == 7;
+    let g: BigInt = BigIntegers.TWO
+    return DHParameters(p, g, q, BigIntegers.TWO, null)
+    }
+
+}

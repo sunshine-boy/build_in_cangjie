@@ -2,20 +2,17 @@
 // 源: org.bouncycastle.crypto.digests.SkeinEngine
 // 模块: bouncycastle::crypto::digests
 
-use bouncycastle::crypto::DataLengthException
 use bouncycastle::crypto::OutputLengthException
 use bouncycastle::crypto::engines::ThreefishEngine
 use bouncycastle::crypto::macs::SkeinMac
 use bouncycastle::crypto::params::SkeinParameters
 use bouncycastle::util::Arrays
+use bouncycastle::util::Integers
 use bouncycastle::util::Memoable
+use bouncycastle::util::Pack
 use std::collection
 
 class SkeinEngine {
-
-    public func getBytes(): Array<Int8> {
-    return bytes
-    }
 
     public func getType(): Int64 {
     return type
@@ -30,120 +27,20 @@ class SkeinEngine {
     }
 
     static public func variantIdentifier(blockSizeBytes: Int64, outputSizeBytes: Int64): Int64 {
-    return new Integer((outputSizeBytes << 16) | blockSizeBytes)
-    }
-
-    public func reset(tweak: UbiTweak) {
-    this.tweak = Arrays.clone(tweak.tweak, this.tweak)
-    this.extendedPosition = tweak.extendedPosition
-    }
-
-    public func setType(type: Int64) {
-    // Bits 120..125 = type
-    ..125 = type            tweak[1] = (tweak[1] & 0xFFFFFFC000000000L) | ((type & 0x3FL) << 56)
-    }
-
-    public func setFirst(first: Bool) {
-    if (first) {
-        tweak[1] |= T1_FIRST
-    }
-    else            {
-                tweak[1] &= ~T1_FIRST;
-            }
-    }
-
-    public func isFirst(): Bool {
-    return ((tweak[1] & T1_FIRST) != 0)
-    }
-
-    public func setFinal(last: Bool) {
-    if (last) {
-        tweak[1] |= T1_FINAL
-    }
-    else            {
-                tweak[1] &= ~T1_FINAL;
-            }
-    }
-
-    public func isFinal(): Bool {
-    return ((tweak[1] & T1_FINAL) != 0)
-    }
-
-    public func advancePosition(advance: Int64) {
-    // Bits 0..95 = position
-    5 = position            if (extendedPosition)            {
-                long[] parts = new long[3];
-                parts[0] = tweak[0] & 0xFFFFFFFFL;
-                parts[1] = (tweak[0] >>> 32) & 0xFFFFFFFFL;
-                parts[2] = tweak[1] & 0xFFFFFFFFL;
-
-                long carry = advance;
-                for (int i = 0; i < parts.size; i++)
-                {
-                    carry += parts[i];
-                    parts[i] = carry;
-                    carry >>>= 32;
-                }
-                tweak[0] = ((parts[1] & 0xFFFFFFFFL) << 32) | (parts[0] & 0xFFFFFFFFL);
-                tweak[1] = (tweak[1] & 0xFFFFFFFF00000000L) | (parts[2] & 0xFFFFFFFFL);
-            }
-    else            {
-                long position = tweak[0];
-                position += advance;
-                tweak[0] = position;
-                if (position > LOW_RANGE)
-                {
-                    extendedPosition = true;
-                }
-            }
-    }
-
-    public func getWords(): Array<Int64> {
-    return tweak
+    return (outputSizeBytes << 16 | blockSizeBytes)
     }
 
     public func toString(): String {
     return getType() + " first: " + isFirst() + ", final: " + isFinal()
     }
 
-    public func update(value: Array<Int8>, offset: Int64, len: Int64, output: Array<Int64>) {
-    // * Buffer complete blocks for the underlying Threefish cipher, only flushing when there
-             * are subsequent bytes (last block must be processed in doFinal() with final=true set).
-    // int copied = 0;
-    while (len > copied)            {
-                if (currentOffset == currentBlock.size)
-                {
-                    processBlock(output);
-                    tweak.setFirst(false);
-                    currentOffset = 0;
-                }
-
-                int toCopy = min((len - copied), currentBlock.size - currentOffset);
-                Array::copyOf(value,  toCopy);
-                copied += toCopy;
-                currentOffset += toCopy;
-                tweak.advancePosition(toCopy) {
-    }
-    }
-
     public func processBlock(output: Array<Int64>) {
     threefish.init(true, chain, tweak.getWords())
-    for (i in 0..message.size) {
-        message[i] = ThreefishEngine.bytesToWord(currentBlock, i * 8)
-    }
+    Pack.littleEndianToLong(currentBlock, 0, message)
     threefish.processBlock(message, output)
     for (i in 0..output.size) {
         output[i] ^= message[i]
     }
-    }
-
-    public func doFinal(output: Array<Int64>) {
-    // Pad remainder of current block with zeroes
-    with zeroes            for (int i = currentOffset; i < currentBlock.size; i++)            {
-                currentBlock[i] = 0;
-            }
-    tweak.setFinal(true)
-    processBlock(output)
     }
 
     public func copyIn(engine: SkeinEngine) {
@@ -168,6 +65,14 @@ class SkeinEngine {
 
     public func copy(): Memoable {
     return SkeinEngine(this)
+    }
+
+    public func reset(other: Memoable) {
+    let s: SkeinEngine = (other as SkeinEngine)
+    if ((getBlockSize() != s.getBlockSize()) || (outputSizeBytes != s.outputSizeBytes))        {
+            throw new IllegalArgumentException("Incompatible parameters in provided SkeinEngine.") {
+    }
+    copyIn(s)
     }
 
     public func getOutputSize(): Int64 {
@@ -259,7 +164,7 @@ class SkeinEngine {
             }
 
             // Process configuration block
-            ubiComplete(PARAM_TYPE_CONFIG, new Configuration(outputSizeBytes * 8).getBytes());
+            ubiComplete(PARAM_TYPE_CONFIG, new Configuration(outputSizeBytes * 8L).getBytes());
         }
     // Process additional pre-message parameters
     arameters        if (preMessageParameters != null)        {
@@ -292,9 +197,40 @@ class SkeinEngine {
     }
     }
 
+    public func update(in: Int8) {
+    singleByte[0] = in
+    update(singleByte, 0, 1)
+    }
+
+    public func doFinal(out: Array<Int8>, outOff: Int64): Int64 {
+    checkInitialised()
+    if (out.size < (outOff + outputSizeBytes))        {
+            throw new OutputLengthException("Output buffer is too short to hold output") {
+    }
+    // Finalise message block
+    age block        ubiFinal()
+    // Process additional post-message parameters
+    arameters        if (postMessageParameters != null)        {
+            for (int i = 0; i < postMessageParameters.size; i++)
+            {
+                Parameter param = postMessageParameters[i];
+                ubiComplete(param.getType(), param.getValue());
+            }
+        }
+    // Perform the output transform
+    transform        final int blockSize = getBlockSize()
+    final int blocksRequired = ((outputSizeBytes + blockSize - 1) / blockSize)
+    for (i in 0..blocksRequired) {
+        final int toWrite = min(blockSize, outputSizeBytes - (i * blockSize))
+        output(i, out, outOff + (i * blockSize), toWrite)
+    }
+    reset()
+    return outputSizeBytes
+    }
+
     public func output(outputSequence: Int64, out: Array<Int8>, outOff: Int64, outputBytes: Int64) {
     let currentBytes: Array<Int8> = Array<Int8>(8)
-    ThreefishEngine.wordToBytes(outputSequence, currentBytes, 0)
+    Pack.longToLittleEndian(outputSequence, currentBytes, 0)
     // Output is a sequence of UBI invocations all of which use and preserve the pre-output
     // state
     re-output// state        long[] outputWords = new long[chain.size]
@@ -305,10 +241,10 @@ class SkeinEngine {
     for (i in 0..wordsRequired) {
         let toWrite: Int64 = min(8, outputBytes - (i * 8))
         if (toWrite == 8)            {
-                ThreefishEngine.wordToBytes(outputWords[i], out, outOff + (i * 8)) {
+                Pack.longToLittleEndian(outputWords[i], out, outOff + (i * 8)) {
         }
         else            {
-                ThreefishEngine.wordToBytes(outputWords[i], currentBytes, 0);
+                Pack.longToLittleEndian(outputWords[i], currentBytes, 0);
                 Array::copyOf(currentBytes,  toWrite);
             }
     }

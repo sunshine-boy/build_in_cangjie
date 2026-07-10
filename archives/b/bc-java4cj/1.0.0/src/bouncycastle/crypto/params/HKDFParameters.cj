@@ -20,7 +20,7 @@ class for {
     }
 
     public func skipExtract(): Bool {
-    return skipExpand
+    return skipExtract
     }
 
     public func getSalt(): Array<Int8> {

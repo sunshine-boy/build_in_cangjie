@@ -59,8 +59,8 @@ def generate_scaffold(project_id: str, analysis, output_dir=None) -> None:
         module_name = _java_pkg_to_cj_module(module["package"], module["name"])
         cj_path = os.path.join(output_dir, *module_name.split("::"))
 
-        # 为每个类生成 .cj 文件
-        for java_file in module["files"][:30]:  # 限制每模块最多 30 个类
+        # 为每个类生成 .cj 文件 (无上限)
+        for java_file in module["files"]:
             class_name = java_file.replace(_JAVA_EXT[0], "").replace(_JAVA_EXT[1], "")
             if not class_name:
                 continue
