@@ -293,14 +293,14 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
                 upper = _translate_expr(range_match.group(2))
                 lines.append(f"{indent}for ({var_name} in 0..{upper}) {{")
                 if body:
-                    lines.extend(_translate_statement(body, indent + "    "))
+                    lines.extend(_translate_block(body, indent + "    "))
                 lines.append(f"{indent}}}")
                 return lines
             # 普通 for 循环
             lines.append(f"{indent}var {var_name} = {_translate_expr(var_init)}")
             lines.append(f"{indent}while ({cond}) {{")
             if body:
-                lines.extend(_translate_statement(body, indent + "    "))
+                lines.extend(_translate_block(body, indent + "    "))
             lines.append(f"{indent}    {_translate_expr(update)}")
             lines.append(f"{indent}}}")
             return lines
@@ -308,7 +308,7 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         # 无 init 变量的 for
         lines.append(f"{indent}while ({cond}) {{")
         if body:
-            lines.extend(_translate_statement(body, indent + "    "))
+            lines.extend(_translate_block(body, indent + "    "))
         lines.append(f"{indent}    {_translate_expr(update)}")
         lines.append(f"{indent}}}")
         return lines
@@ -322,7 +322,7 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         body = foreach_match.group(4).strip()
         lines.append(f"{indent}for ({item_name} in {collection}) {{")
         if body:
-            lines.extend(_translate_statement(body, indent + "    "))
+            lines.extend(_translate_block(body, indent + "    "))
         lines.append(f"{indent}}}")
         return lines
 
@@ -333,7 +333,7 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         body = while_match.group(2).strip()
         lines.append(f"{indent}while ({cond}) {{")
         if body:
-            lines.extend(_translate_statement(body, indent + "    "))
+            lines.extend(_translate_block(body, indent + "    "))
         lines.append(f"{indent}}}")
         return lines
 
@@ -412,10 +412,11 @@ def _translate_block(body: str, indent: str = "    ") -> List[str]:
 
 
 def _split_statements(body: str) -> List[str]:
-    """将代码块分割为语句列表，正确处理块嵌套"""
+    """将代码块分割为语句列表，正确处理块嵌套和括号"""
     stmts = []
     current = ""
-    depth = 0
+    depth = 0       # {} 深度
+    paren_depth = 0  # () 深度 (防止 for 循环头部的 ; 被当作语句分隔符)
     in_string = False
     string_char = None
     i = 0
@@ -440,13 +441,23 @@ def _split_statements(body: str) -> List[str]:
             i += 1
             continue
 
-        if ch == '{':
+        if ch == '(':
+            paren_depth += 1
+            current += ch
+        elif ch == ')':
+            paren_depth -= 1
+            current += ch
+        elif ch == '{':
             depth += 1
             current += ch
         elif ch == '}':
             depth -= 1
             current += ch
-        elif ch == ';' and depth == 0:
+            # 块结束时, 如果 depth == 0 且当前不是空行, 结束当前语句
+            if depth == 0 and current.strip():
+                stmts.append(current.strip())
+                current = ""
+        elif ch == ';' and depth == 0 and paren_depth == 0:
             current += ch
             stmts.append(current.strip())
             current = ""
