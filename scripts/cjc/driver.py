@@ -80,7 +80,7 @@ def step(step_key):
     return decorator
 
 
-def _register_step(step_key, handler_fn):
+def _register_step(step_key: str, handler_fn) -> None:
     """显式注册步骤处理器 (P2-c Registry 显式入口)
 
     step() 装饰器的副作用式注册靠 import 触发, 时序耦合隐性。本函数提供
@@ -127,7 +127,7 @@ def _execute_step(step_key, ctx):
 #  管线入口
 # ================================================================
 
-def cmd_build(args):
+def cmd_build(args: list) -> None:
     """完整 11 步构建管线
     
     用法:

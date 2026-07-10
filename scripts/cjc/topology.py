@@ -22,7 +22,7 @@ from .io_helpers import load_yaml
 from .cmd import run_cmd
 
 
-def parse_dependencies(cjpm_toml_path):
+def parse_dependencies(cjpm_toml_path) -> None:
     """解析 cjpm.toml 提取依赖关系
     
     Returns:
@@ -69,7 +69,7 @@ def _resolve_transitive(deps, max_depth=5):
     return deps  # 简化实现：cjpm tree 解析较复杂，Phase 2 暂用直接依赖
 
 
-def topology_sort(project_dir):
+def topology_sort(project_dir) -> None:
     """对项目及其依赖进行拓扑排序
     
     Args:
@@ -154,7 +154,7 @@ def print_dep_tree(deps, indent=0):
         print(f"{prefix}├── {name}{dep_type}")
 
 
-def cmd_topology(args):
+def cmd_topology(args: list) -> None:
     """CLI 入口: cjc-run.py topology <project_dir>"""
     if not args:
         project_dir = os.getcwd()

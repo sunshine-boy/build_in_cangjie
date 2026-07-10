@@ -92,7 +92,7 @@ def _verify_sha256(tarball_path, sha256_path=None):
     return False
 
 
-def _install_from_tarball(tarball_path, install_prefix):
+def _install_from_tarball(tarball_path, install_prefix) -> None:
     """解压并安装"""
     print_status(f"解压到: {install_prefix}", "STEP")
     os.makedirs(install_prefix, exist_ok=True)

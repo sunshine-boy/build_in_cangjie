@@ -135,7 +135,7 @@ def trace_artifact(query, use_sha256=False):
     return matches
 
 
-def _show_trace(matches, max_results=10):
+def _show_trace(matches, max_results=10) -> None:
     """显示溯源结果"""
     if not matches:
         print_status("未找到匹配的产物", "INFO")
@@ -188,7 +188,7 @@ def _cmd_trace_list():
         print(f"  {a['artifact'][:48]:<50} {a['project']:<24} {a['version']:<8} {a['platform']:<12} {size_str:<8}")
 
 
-def cmd_trace(args):
+def cmd_trace(args: list) -> None:
     """CLI: cjc-run.py trace <artifact> [--sha256|list]
 
     用法:

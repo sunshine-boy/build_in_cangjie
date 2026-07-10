@@ -79,7 +79,7 @@ def execute_step_safe(step_key, ctx, execute_step_fn):
         return False, str(e)
 
 
-def run_parallel_group(step_keys, ctx, execute_step_fn):
+def run_parallel_group(step_keys, ctx: dict, execute_step_fn) -> None:
     """并行执行一组独立步骤
 
     P3-a: execute_step_fn 改强制参数 (去掉 lazy import 兜底反模式)。

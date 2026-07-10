@@ -17,7 +17,7 @@ from .utils import print_status, format_step, timestamp, log_json
 from .io_helpers import load_yaml, save_yaml
 
 
-def _list_snapshots(project_id, version="latest"):
+def _list_snapshots(project_id: str, version="latest") -> None:
     """列出可回滚的快照"""
     from .registry import _resolve_project_path
     from .patch_pipeline import _get_backup_dir
@@ -120,7 +120,7 @@ def _do_rollback(snapshot):
     return True
 
 
-def cmd_rollback(args):
+def cmd_rollback(args: list) -> None:
     """CLI: cjc-run.py rollback <project> [version] [--list]
 
     用法:

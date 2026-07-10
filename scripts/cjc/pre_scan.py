@@ -96,7 +96,7 @@ def _default_rules():
     ]
 
 
-def check_cj_version(project_manifest, src_dir=None):
+def check_cj_version(project_manifest, src_dir=None) -> None:
     """检查仓颉版本"""
     result = run_cmd("cjc --version 2>/dev/null || cjpm --version 2>/dev/null")
     if not result["success"]:
@@ -118,7 +118,7 @@ def check_cjpm_deps(project_manifest, src_dir):
     return {"status": "warning", "message": "未找到 cjpm.toml 或依赖未解析"}
 
 
-def check_ffi_libs(project_manifest, src_dir=None):
+def check_ffi_libs(project_manifest, src_dir=None) -> None:
     """检查 FFI 依赖的 C 库"""
     pkgs_path = os.path.join(os.path.dirname(GRAPH_DIR), "archives")
     return {"status": "ok", "message": "FFI 检查完成（无强制要求）"}
@@ -129,7 +129,7 @@ def check_stdx_version(project_manifest, src_dir=None):
     return {"status": "ok", "message": "stdx 版本检查（需手动确认）"}
 
 
-def check_cross_compile(project_manifest, src_dir=None):
+def check_cross_compile(project_manifest, src_dir=None) -> None:
     """检查交叉编译环境"""
     return {"status": "ok", "message": f"当前平台: {sys.platform}"}
 
@@ -144,7 +144,7 @@ def check_macos_dylib(project_manifest, src_dir=None):
     return {"status": "ok", "message": "非 macOS 平台，跳过"}
 
 
-def check_windows_path(project_manifest, src_dir=None):
+def check_windows_path(project_manifest, src_dir=None) -> None:
     """Windows 路径检查"""
     if sys.platform == "win32":
         return {"status": "warning", "message": "Windows: 确保使用 '\\\\' 或 '/' 作为路径分隔符"}
@@ -156,7 +156,7 @@ def check_harmonyos(project_manifest, src_dir=None):
     return {"status": "ok", "message": "未检测到鸿蒙交叉编译配置，跳过"}
 
 
-def run_pre_scan(project_id, version, ver_path, manifest, src_dir):
+def run_pre_scan(project_id: str, version: str, ver_path: str, manifest: dict, src_dir: str) -> None:
     """运行完整预扫描
     
     Returns:

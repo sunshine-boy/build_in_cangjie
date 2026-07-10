@@ -30,7 +30,7 @@ from .io_helpers import save_text, load_text
 #  步骤级增量哈希 (细粒度: 单步骤是否需重新执行)
 # ================================================================
 
-def step_incremental_hash(step_key, src_dir, project_id, version):
+def step_incremental_hash(step_key: str, src_dir: str, project_id: str, version: str) -> None:
     """计算单步骤的增量哈希 (用于判断该步骤是否需要重新执行)
 
     返回: (hash_string, cache_path)
@@ -93,7 +93,7 @@ def check_step_incremental(step_key, src_dir, project_id, version):
     return False
 
 
-def save_step_incremental(step_key, src_dir, project_id, version):
+def save_step_incremental(step_key: str, src_dir: str, project_id: str, version: str) -> None:
     """保存步骤哈希 (标记已完成)"""
     current_hash, cache_file = step_incremental_hash(step_key, src_dir, project_id, version)
     try:
@@ -106,7 +106,7 @@ def save_step_incremental(step_key, src_dir, project_id, version):
 #  源码级构建缓存 (整体跳过 Step4)
 # ================================================================
 
-def compute_src_hash(src_dir):
+def compute_src_hash(src_dir: str) -> str:
     """计算源码目录的快速哈希 (仅 .cj/.toml 文件)"""
     if not src_dir or not os.path.isdir(src_dir):
         return None
@@ -126,7 +126,7 @@ def compute_src_hash(src_dir):
     return hasher.hexdigest()
 
 
-def check_cache(project_id, version, src_dir):
+def check_cache(project_id: str, version: str, src_dir: str) -> None:
     """检查是否有可用构建缓存"""
     cache_path = os.path.join(CACHE_DIR, project_id.replace('/', '_'), version)
     cache_file = os.path.join(cache_path, "cache.json")

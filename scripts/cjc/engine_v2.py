@@ -13,7 +13,7 @@ from .utils import print_status, format_step
 from .engine_core import match_error_v2
 
 
-def cmd_engine_v2(args):
+def cmd_engine_v2(args: list) -> None:
     """CLI 入口: cjc-run.py engine "<error message>"
 
     用法:
@@ -169,7 +169,7 @@ def _interactive_engine(enable_rag=True):
     print(f"  本次会话诊断了 {len([h for h in history if h[0]=='user'])} 个错误")
 
 
-def _show_interactive_results(results, top_k=5):
+def _show_interactive_results(results, top_k=5) -> None:
     """显示交互模式的结果"""
     print(f"\n  📚 找到 {len(results)} 个匹配项:\n")
     for i, m in enumerate(results[:top_k], 1):

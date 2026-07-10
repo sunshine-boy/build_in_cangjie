@@ -12,7 +12,7 @@ from .io_helpers import load_yaml, save_yaml
 from .cmd import run_cmd
 
 
-def run_finish(project_id, version, ver_path, manifest):
+def run_finish(project_id: str, version: str, ver_path: str, manifest: dict) -> None:
     """执行收尾流程
     
     6 步收尾:
