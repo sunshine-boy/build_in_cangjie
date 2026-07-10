@@ -10,17 +10,15 @@ class ASN1Integer {
     return value
     }
 
-    public func getBytes(): Array<Int8> {
+    public func getEncoded(): Array<Int8> {
     return bytes
     }
 
     static public func getInstance(obj: Any): ASN1Integer {
-    if (obj instanceof ASN1Integer) {
-            return (ASN1Integer) {
+    if (obj instanceof ASN1Integer) return (ASN1Integer) {
         obj
     }
-    if (obj instanceof byte[]) {
-            return new ASN1Integer(BigInt((byte[]) obj)) {
+    if (obj instanceof byte[]) return new ASN1Integer(BigInt((byte[]) obj)) {
     }
     throw Error("unknown object")
     }
@@ -36,8 +34,7 @@ class ASN1Integer {
     if (!(o instanceof ASN1Integer)) {
         return false
     }
-    let other: ASN1Integer = (o as ASN1Integer)
-    return value == other.value
+    return value == ((ASN1Integer o).value)
     }
 
 }

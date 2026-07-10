@@ -24,8 +24,7 @@ class Arrays {
 
     static public func copyOf(data: Array<Int8>, newLength: Int64): Array<Int8> {
     let result: Array<Int8> = Array<Int8>(newLength)
-    let len: Int64 = min(newLength, data.size)
-    Array::copyOf(data,  len)
+    Array::copyOf(data,  min(newLength, data.size))
     return result
     }
 
@@ -40,6 +39,15 @@ class Arrays {
     Array::copyOf(a,  a.size)
     Array::copyOf(b,  b.size)
     return r
+    }
+
+    static public func toHexString(data: Array<Int8>): String {
+    let sb: StringBuilder = StringBuilder(data.size * 2)
+    for (i in 0..data.size) {
+        sb.append((data[i] >> 4.toHexString() & 0x0F))
+        sb.append(data[i] & 0x0F.toHexString())
+    }
+    return sb.toString()
     }
 
 }
