@@ -37,16 +37,22 @@ VERSION_MANIFEST_TEMPLATE = {
 }
 
 
-def _resolve_project_path(project_id: str) -> None:
+def _resolve_project_path(project_id: str) -> str:
     """解析项目的归档路径
-    
-    project_id 格式: "namespace/project" 或 "project"
-    如: "example/http-server" → archives/example/http-server/
-        "my-app"             → archives/my-app/
+
+    遵循 SKILL.md R11/R12:
+    - 4cj 项目: archives/{首字母}/{project_id}/
+      如 "bc-java4cj" → archives/b/bc-java4cj/
+    - 命名空间项目: "example/http-server" → archives/example/http-server/
+    - 普通项目: "my-app" → archives/my-app/
     """
     if "/" in project_id:
         namespace, name = project_id.split("/", 1)
         return os.path.join(ARCHIVES_DIR, namespace, name)
+    # 4cj 项目: 提取首字母作为目录
+    if project_id.endswith("4cj"):
+        first_letter = project_id[0].lower()
+        return os.path.join(ARCHIVES_DIR, first_letter, project_id)
     return os.path.join(ARCHIVES_DIR, project_id)
 
 
