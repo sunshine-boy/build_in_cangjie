@@ -48,15 +48,19 @@
 
 ### 文件依赖
 
+> 注：以下依赖关系由 `docgen` 自动生成模板，实际文件间存在隐式依赖
+>（如 `parse.cj` 依赖 `types.cj` 的 `JsonType`/`JsonNode` 定义）
+> 当前版本仅记录直接编译依赖关系。
+
 | 文件 | 依赖 |
 |------|------|
-| `demo.cj` | — |
-| `fuzz.cj` | — |
-| `memory.cj` | — |
-| `numparse.cj` | — |
-| `operations.cj` | — |
-| `parse.cj` | — |
-| `patch.cj` | — |
-| `pointer.cj` | — |
-| `print.cj` | — |
-| `types.cj` | — |
+| `demo.cj` | memory, operations, parse, print, patch, pointer |
+| `fuzz.cj` | parse, memory |
+| `memory.cj` | types |
+| `numparse.cj` | types |
+| `operations.cj` | types, memory |
+| `parse.cj` | types, numparse, memory |
+| `patch.cj` | types, pointer, operations |
+| `pointer.cj` | types |
+| `print.cj` | types, memory |
+| `types.cj` | （无 — 基础类型定义） |

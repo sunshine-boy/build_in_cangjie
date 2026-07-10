@@ -228,7 +228,7 @@ quality_gates:
 | gifdrawable4cj | 图像处理 |
 | gv-code-cj | UI类 |
 
-### h/ — 3 个
+### h/ — 4 个
 | 库名 | 分类 |
 |------|------|
 | hello4cj | 示例 ✅ |

@@ -58,30 +58,91 @@ def generate_summary():
     entries = _load_index()
     cats = Counter(e.get("category", "unknown") for e in entries)
     
-    # 模块清单
-    modules = [
-        ("CLI 入口", "cjc-run.py", "统一命令行入口"),
-        ("配置", "scripts/cjc/config.py", "全局常量与配置"),
-        ("工具", "scripts/cjc/utils.py", "通用工具函数"),
-        ("注册", "scripts/cjc/registry.py", "项目注册与状态管理"),
-        ("驱动", "scripts/cjc/driver.py", "10 步构建管线引擎"),
-        ("预扫描", "scripts/cjc/pre_scan.py", "构建前风险扫描"),
-        ("引擎", "scripts/cjc/engine.py", "五阶段错误匹配引擎 (Phase 1)"),
-        ("引擎 v2", "scripts/cjc/engine_v2.py", "增强版引擎 + RAG 兜底 (Phase 2)"),
-        ("打包", "scripts/cjc/package_builder.py", "打包归档"),
-        ("收尾", "scripts/cjc/finish.py", "6 步收尾（含补丁管线）"),
-        ("验证", "scripts/cjc/verify.py", "G0-G4 质量门禁"),
-        ("补丁管线", "scripts/cjc/patch_pipeline.py", "自动生成/管理/应用补丁"),
-        ("Corpus RAG", "scripts/cjc/corpus_rag.py", "CangjieCorpus 全文检索+engine集成"),
-        ("Skills 管理", "scripts/cjc/skills_manager.py", "CangjieSkills 技能注入"),
-        ("Agent 执行", "scripts/cjc/agent_runner.py", "CangjieMagic DSL + 技能注入"),
-        ("编辑追踪", "scripts/cjc/edit_tracker.py", "源码变更追踪"),
-        ("工作流检查", "scripts/cjc/workflow_checks.py", "W1-W4 工作流合规"),
-        ("知识质量", "scripts/cjc/kb_quality.py", "知识图谱校验/升级/度量"),
-        ("CI 环境初始化", "ci/cangjie/setup.sh", "环境初始化"),
-        ("CI 构建验证", "ci/cangjie/build_and_test.sh", "构建与验证"),
-        ("CI 产物上传", "ci/cangjie/upload.sh", "产物上传"),
-    ]
+    # 模块清单 — 从 scripts/cjc/ 动态扫描
+    cjc_dir = os.path.join(PROJECT_ROOT, "scripts", "cjc")
+    modules = []
+    # 核心 CLI 入口
+    modules.append(("CLI 入口", "cjc-run.py", "统一命令行入口"))
+    # 动态扫描 scripts/cjc/*.py
+    MODULE_DESC = {
+        "config.py": ("配置", "全局常量与配置"),
+        "utils.py": ("工具", "通用工具函数（日志/输出/HANDOFF）"),
+        "io_helpers.py": ("IO 工具", "文件读写/原子追加/构建上下文"),
+        "http.py": ("HTTP 工具", "HTTP GET/PUT/HEAD + 超时重试"),
+        "cmd.py": ("命令执行", "subprocess 安全执行 + 工具检测"),
+        "security.py": ("安全工具", "SHA256 / 安全解压 tar"),
+        "registry.py": ("注册", "项目注册与状态管理"),
+        "driver.py": ("驱动", "11 步构建管线引擎"),
+        "pre_scan.py": ("预扫描", "构建前风险扫描（8 条规则）"),
+        "engine.py": ("引擎 v1", "五阶段错误匹配引擎 (Phase 1)"),
+        "engine_v2.py": ("引擎 v2", "增强版引擎 + RAG 兜底 (Phase 2)"),
+        "package_builder.py": ("打包", "Strip + SHA256 + CycloneDX SBOM"),
+        "installer.py": ("安装", "自托管注册中心 + install 命令"),
+        "finish.py": ("收尾", "6 步收尾（补丁+归档+G0-G6+知识缺口+摘要+定稿）"),
+        "verify.py": ("验证", "G0-G6 质量门禁 + 自动打回重做"),
+        "patch_pipeline.py": ("补丁管线", "自动生成/管理/应用补丁"),
+        "corpus_rag.py": ("Corpus RAG", "CangjieCorpus 全文检索+engine集成"),
+        "vector_recall.py": ("向量召回", "char n-gram TF-IDF 向量召回"),
+        "skills_manager.py": ("Skills 管理", "CangjieSkills 技能注入"),
+        "skill_spec.py": ("技能市场", "技能市场 .skillspec (B2)"),
+        "agent_runner.py": ("Agent 执行", "CangjieMagic DSL + 技能注入"),
+        "agent_task.py": ("Agent 任务", "Agent 任务存储 + 分区管理"),
+        "agent_topology.py": ("Agent 拓扑", "Agent 拓扑视图 (B1)"),
+        "agent_memory.py": ("Agent 记忆", "Agent 记忆持久化 (B3)"),
+        "decomposer.py": ("任务拆解", "D3 适配任务→8-11 子任务"),
+        "atomcode_runner.py": ("AtomCode", "AtomCode Skill 上下文"),
+        "edit_tracker.py": ("编辑追踪", "源码变更追踪（快照→对比→manifest）"),
+        "workflow_checks.py": ("工作流检查", "W1-W5 工作流合规"),
+        "kb_quality.py": ("知识质量", "知识图谱校验/升级/度量"),
+        "kg_health.py": ("KG 健康", "KG 健康度量（覆盖率/衰减率/准确率）"),
+        "kg_cluster.py": ("知识聚类", "跨项目知识迁移 (A4)"),
+        "build_metrics.py": ("构建指标", "构建耗时分析 + 耗时预测 + 并行效率"),
+        "dashboard.py": ("仪表盘", "HTML 可视化 Gantt 图/热力图"),
+        "live_server.py": ("实时服务", "SSE 实时推送"),
+        "port.py": ("移植", "TPC 移植自动化 (D2)"),
+        "trace.py": ("溯源", "构建溯源 (E4)"),
+        "runner.py": ("执行器", "构建执行器"),
+        "parallel.py": ("并行", "ThreadPoolExecutor 并行组"),
+        "cache.py": ("缓存", "步骤级增量 hash + 源码级构建缓存"),
+        "incremental_cache.py": ("增量缓存", "文件级+符号级增量 (C4)"),
+        "remote_cache.py": ("远程缓存", "远程构建缓存 (C1)"),
+        "plugin_loader.py": ("插件加载", "plugins/ 外部步骤自动发现"),
+        "plugin_manager.py": ("插件管理", "插件市场管理 (D3)"),
+        "root_cause.py": ("根因分析", "构建失败根因分类 (F2)"),
+        "rollback.py": ("回滚", "一键回滚 (F6)"),
+        "auto_fix.py": ("自动修复", "AI 自动修复 (F4)"),
+        "auto_learn.py": ("自动学习", "自动学习闭环 (A2)"),
+        "topology.py": ("拓扑排序", "Kahn 拓扑排序"),
+        "dependency.py": ("依赖解析", "cjpm.toml 依赖解析"),
+        "platform.py": ("平台检测", "四平台自动检测 + 交叉编译"),
+        "dispatch_v2.py": ("批量调度", "并行批量调度 + 远程分发"),
+        "summary.py": ("总结", "SUMMARY.md 自动生成"),
+        "ci_generator.py": ("CI 生成", "GitHub Actions 模板生成"),
+        "config.py": ("配置", "全局常量与 BUILD_STEPS"),
+        "knowledge.py": ("知识", "知识图谱读写"),
+    }
+    for fname in sorted(os.listdir(cjc_dir)):
+        if fname.endswith(".py") and not fname.startswith("_"):
+            if fname in MODULE_DESC:
+                name, desc = MODULE_DESC[fname]
+                modules.append((name, f"scripts/cjc/{fname}", desc))
+            else:
+                # 未在描述表中的模块，自动生成条目
+                name = fname.replace(".py", "").replace("_", " ").title()
+                modules.append((name, f"scripts/cjc/{fname}", ""))
+    
+    # CI 脚本
+    modules.append(("CI 环境初始化", "ci/cangjie/setup.sh", "环境初始化"))
+    modules.append(("CI 构建验证", "ci/cangjie/build_and_test.sh", "构建与验证"))
+    modules.append(("CI 产物上传", "ci/cangjie/upload.sh", "产物上传"))
+    
+    # 读取 VERSION 文件
+    version_path = os.path.join(PROJECT_ROOT, "VERSION")
+    try:
+        with open(version_path, "r") as f:
+            version_str = f.read().strip()
+    except Exception:
+        version_str = "12.2.0"
     
     # 生成 SUMMARY.md
     lines = []
@@ -93,14 +154,14 @@ def generate_summary():
     lines.append("")
     lines.append("| 指标 | 数据 |")
     lines.append("|------|------|")
-    lines.append(f"| 版本 | v1.0 (补丁管线/CI/RAG/Skills/Agent 完整增强) |")
+    lines.append(f"| 版本 | **v{version_str}** |")
     lines.append(f"| 核心模块 | {len(modules)} 个 |")
     all_versions = sum(len(p["versions"]) for p in projects)
     lines.append(f"| 已收录项目 | {len(projects)} 个 / {all_versions} 个版本 |")
     lines.append(f"| 知识图谱条目 | {len(entries)} 条 |")
-    lines.append(f"| 质量门禁 | G0-G4 |")
-    lines.append(f"| 构建步骤 | 10 步管线 + 6 步收尾 |")
-    lines.append(f"| 外部依赖 | 零 |")
+    lines.append(f"| 质量门禁 | G0-G6（含自动打回重做） |")
+    lines.append(f"| 构建步骤 | 11 步管线 + 6 步收尾 |")
+    lines.append(f"| 外部依赖 | 零（仅 pytest + pyyaml） |")
     lines.append("")
     
     lines.append("## 模块清单")

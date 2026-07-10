@@ -16,11 +16,11 @@
 ### Q: 构建中断了怎么恢复？
 **A**: 使用 `--resume-from=StepN`:
 ```bash
-python3 cjc-run.py build example/my-app 1.0.0 --resume-from=Step4
+python3 cjc-run.py build m/markdown4cj 1.0.0 --resume-from=Step4
 ```
 
 ### Q: 如何跳过某些步骤？
-**A**: 目前 10 步管线必须完整执行。可以通过 `--resume-from` 跳过已通过的步骤。
+**A**: 目前 11 步管线必须完整执行。可以通过 `--resume-from` 跳过已通过的步骤。
 
 ### Q: 如何指定使用哪个 LLM 模型？
 **A**: 在 `manifest.yaml` 的 `build_config.model` 中配置，或在 `.env` 中设置 `API_MODEL`。
