@@ -25,8 +25,8 @@ def _make_task(tmp_path, tasks):
 
 def test_collect_and_check_empty(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: [])
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: [])
     r = collect_and_check()
     assert r["status"] == "empty"
     out = capsys.readouterr().out
@@ -42,8 +42,8 @@ def test_collect_and_check_all_pass(monkeypatch, tmp_path, capsys):
                               "G3": "pass", "G4": "pass", "G5": "pass"}},
     }]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check()
     assert r["status"] == "completed"
     assert r["total"] == 1
@@ -60,8 +60,8 @@ def test_collect_and_check_build_fail_rework(monkeypatch, tmp_path, capsys):
         "quality": {"gates": {}},
     }]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check()
     assert r["rework_needed"] == 1
     assert r["rework_list"][0]["project"] == "t/fail4cj"
@@ -77,8 +77,8 @@ def test_collect_and_check_gate_fail_rework(monkeypatch, tmp_path, capsys):
                               "G3": "pending", "G4": "pass", "G5": "fail"}},
     }]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check()
     assert r["rework_needed"] == 1
     reasons = r["rework_list"][0]["reasons"]
@@ -93,8 +93,8 @@ def test_collect_and_check_auto_rework_flag(monkeypatch, tmp_path, capsys):
         "status": "failed", "build": {"success": False}, "quality": {"gates": {}},
     }]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     # auto_rework=False → 不显自动打回提示
     collect_and_check(auto_rework=False)
     out = capsys.readouterr().out
@@ -109,8 +109,8 @@ def test_collect_and_check_filter_by_ids(monkeypatch, tmp_path, capsys):
          "build": {"success": True}, "quality": {"gates": {}}},
     ]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check(task_ids=["keep"])
     assert r["total"] == 1
     assert r["passed"] == 1
@@ -123,8 +123,8 @@ def test_collect_and_check_summary_report_saved(monkeypatch, tmp_path, capsys):
     }]
     tasks_dir = tmp_path / ".tasks"
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tasks_dir))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: tasks_dir.mkdir(exist_ok=True))
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: tasks_dir.mkdir(exist_ok=True))
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check()
     assert os.path.exists(r["summary_path"])
     content = open(r["summary_path"]).read()
@@ -138,8 +138,8 @@ def test_collect_and_check_rework_cmd_format(monkeypatch, tmp_path, capsys):
         "status": "failed", "build": {"success": False}, "quality": {"gates": {}},
     }]
     monkeypatch.setattr("cjc.agent_collect._TASKS_DIR", str(tmp_path / ".tasks"))
-    monkeypatch.setattr("cjc.agent_collect._ensure_tasks_dir", lambda: None)
-    monkeypatch.setattr("cjc.agent_collect._list_tasks", lambda: tasks)
+    monkeypatch.setattr("cjc.agent_collect_core._ensure_tasks_dir", lambda: None)
+    monkeypatch.setattr("cjc.agent_collect_core._list_tasks", lambda: tasks)
     r = collect_and_check()
     cmd = r["rework_list"][0]["rework_cmd"]
     assert "cjc-run.py" in cmd
