@@ -1,0 +1,9 @@
+// KeyGeneratorSpi.cj — 自动翻译
+// 源: javax.crypto.KeyGeneratorSpi
+// 模块: javax::crypto
+
+use std::security
+
+class defines {
+
+}

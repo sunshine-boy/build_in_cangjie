@@ -2,6 +2,6 @@
 // 源: org.bouncycastle.crypto.Digest
 // 模块: bouncycastle::crypto
 
-class Digest {
+class that {
 
 }

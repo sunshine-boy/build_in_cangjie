@@ -1,0 +1,22 @@
+// KMIPObjectType.cj — 自动翻译
+// 源: org.bouncycastle.kmip.wire.enumeration.KMIPObjectType
+// 模块: bouncycastle::kmip::wire::enumeration
+
+class KMIPObjectType {
+
+    public func getValue(): Int64 {
+    return value
+    }
+
+    static public func fromValue(value: Int64): KMIPObjectType {
+    for (type in KMIPObjectType.values() {
+        )        {
+            if (type.getValue() == value)
+            {
+                return type;
+            }
+    }
+    throw Error("No ObjectType found for value: " + value)
+    }
+
+}

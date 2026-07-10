@@ -2,31 +2,40 @@
 // 源: org.bouncycastle.est.ESTRequest
 // 模块: bouncycastle::est
 
+use std::collection
 use std::io
+use std::net
 
 class ESTRequest {
 
-    public func getUrl(): String {
+    public func getMethod(): String {
+    return method
+    }
+
+    public func getURL(): URL {
     return url
     }
 
-    public func getData(): Array<Int8> {
-    return data
+    public func getHeaders(): String[]> {
+    return (Map<String, String[]>)headers.clone()
     }
 
-    public func getContentType(): String {
-    return contentType
+    public func getHijacker(): ESTHijacker {
+    return hijacker
     }
 
-    public func setContentType(ct: String) {
-    this.contentType = ct
+    public func getClient(): ESTClient {
+    return estClient
     }
 
-    public func getEncoded(): Array<Int8> {
-    let out: ByteArrayOutputStream = ByteArrayOutputStream()
-    if (data != null) out.write(data) {
+    public func getListener(): ESTSourceConnectionListener {
+    return listener
     }
-    return out.toByteArray()
+
+    public func writeData(os: OutputStream) {
+    if (data != null)        {
+            os.write(data) {
+    }
     }
 
 }

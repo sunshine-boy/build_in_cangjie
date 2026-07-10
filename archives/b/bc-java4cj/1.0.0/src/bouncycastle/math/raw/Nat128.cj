@@ -1,0 +1,586 @@
+// Nat128.cj — 自动翻译
+// 源: org.bouncycastle.math.raw.Nat128
+// 模块: bouncycastle::math::raw
+
+use bouncycastle::util::Pack
+use std::math
+
+class Nat128 {
+
+    static public func add(x: Array<Int64>, y: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (x[0] & M) + (y[0] & M)
+    z[0] = (int)c
+    c >>>= 32
+    c += (x[1] & M) + (y[1] & M)
+    z[1] = (int)c
+    c >>>= 32
+    c += (x[2] & M) + (y[2] & M)
+    z[2] = (int)c
+    c >>>= 32
+    c += (x[3] & M) + (y[3] & M)
+    z[3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func addBothTo(x: Array<Int64>, y: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (x[0] & M) + (y[0] & M) + (z[0] & M)
+    z[0] = (int)c
+    c >>>= 32
+    c += (x[1] & M) + (y[1] & M) + (z[1] & M)
+    z[1] = (int)c
+    c >>>= 32
+    c += (x[2] & M) + (y[2] & M) + (z[2] & M)
+    z[2] = (int)c
+    c >>>= 32
+    c += (x[3] & M) + (y[3] & M) + (z[3] & M)
+    z[3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func addTo(x: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (x[0] & M) + (z[0] & M)
+    z[0] = (int)c
+    c >>>= 32
+    c += (x[1] & M) + (z[1] & M)
+    z[1] = (int)c
+    c >>>= 32
+    c += (x[2] & M) + (z[2] & M)
+    z[2] = (int)c
+    c >>>= 32
+    c += (x[3] & M) + (z[3] & M)
+    z[3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func addToEachOther(u: Array<Int64>, uOff: Int64, v: Array<Int64>, vOff: Int64): Int64 {
+    let c: Int64 = 0
+    c += (u[uOff + 0] & M) + (v[vOff + 0] & M)
+    u[uOff + 0] = (int)c
+    v[vOff + 0] = (int)c
+    c >>>= 32
+    c += (u[uOff + 1] & M) + (v[vOff + 1] & M)
+    u[uOff + 1] = (int)c
+    v[vOff + 1] = (int)c
+    c >>>= 32
+    c += (u[uOff + 2] & M) + (v[vOff + 2] & M)
+    u[uOff + 2] = (int)c
+    v[vOff + 2] = (int)c
+    c >>>= 32
+    c += (u[uOff + 3] & M) + (v[vOff + 3] & M)
+    u[uOff + 3] = (int)c
+    v[vOff + 3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func copy(x: Array<Int64>, z: Array<Int64>) {
+    z[0] = x[0]
+    z[1] = x[1]
+    z[2] = x[2]
+    z[3] = x[3]
+    }
+
+    static public func copy64(x: Array<Int64>, z: Array<Int64>) {
+    z[0] = x[0]
+    z[1] = x[1]
+    }
+
+    static public func create(): Array<Int64> {
+    return Array<Int64>(4)
+    }
+
+    static public func create64(): Array<Int64> {
+    return Array<Int64>(2)
+    }
+
+    static public func createExt(): Array<Int64> {
+    return Array<Int64>(8)
+    }
+
+    static public func createExt64(): Array<Int64> {
+    return Array<Int64>(4)
+    }
+
+    static public func diff(x: Array<Int64>, xOff: Int64, y: Array<Int64>, yOff: Int64, z: Array<Int64>, zOff: Int64): Bool {
+    let pos: Bool = gte(x, xOff, y, yOff)
+    if (pos)        {
+            sub(x, xOff, y, yOff, z, zOff) {
+    }
+    else        {
+            sub(y, yOff, x, xOff, z, zOff);
+        }
+    return pos
+    }
+
+    static public func eq(x: Array<Int64>, y: Array<Int64>): Bool {
+    var i = 3
+    while (i >= 0) {
+        if (x[i] != y[i]) {
+            return false
+        }
+        --i
+    }
+    return true
+    }
+
+    static public func eq64(x: Array<Int64>, y: Array<Int64>): Bool {
+    var i = 1
+    while (i >= 0) {
+        if (x[i] != y[i]) {
+            return false
+        }
+        --i
+    }
+    return true
+    }
+
+    static public func fromBigInteger(x: BigInt): Array<Int64> {
+    if (x.sign() < 0 || x.bitLength() > 128)        {
+            throw new IllegalArgumentException() {
+    }
+    let z: Array<Int64> = create()
+    // NOTE: Use a fixed number of loop iterations
+    terations        for (int i = 0; i < 4; ++i)        {
+            z[i] = x.intValue();
+            x = x.shiftRight(32);
+        }
+    return z
+    }
+
+    static public func fromBigInteger64(x: BigInt): Array<Int64> {
+    if (x.sign() < 0 || x.bitLength() > 128)        {
+            throw new IllegalArgumentException() {
+    }
+    let z: Array<Int64> = create64()
+    // NOTE: Use a fixed number of loop iterations
+    terations        for (int i = 0; i < 2; ++i)        {
+            z[i] = x.longValue();
+            x = x.shiftRight(64);
+        }
+    return z
+    }
+
+    static public func getBit(x: Array<Int64>, bit: Int64): Int64 {
+    if (bit == 0) {
+        return x[0] & 1
+    }
+    let w: Int64 = bit >> 5
+    if (w < 0 || w >= 4) {
+        return 0
+    }
+    let b: Int64 = bit & 31
+    return (x[w] >>> b) & 1
+    }
+
+    static public func gte(x: Array<Int64>, y: Array<Int64>): Bool {
+    var i = 3
+    while (i >= 0) {
+        let x_i: Int64 = x[i] + Integer.MIN_VALUE
+        let y_i: Int64 = y[i] + Integer.MIN_VALUE
+        if (x_i < y_i) {
+            return false
+        }
+        if (x_i > y_i) {
+            return true
+        }
+        --i
+    }
+    return true
+    }
+
+    static public func isOne(x: Array<Int64>): Bool {
+    if (x[0] != 1) {
+        return false
+    }
+    for (i in 0..4) {
+        if (x[i] != 0) {
+            return false
+        }
+    }
+    return true
+    }
+
+    static public func isOne64(x: Array<Int64>): Bool {
+    if (x[0] != 1L) {
+        return false
+    }
+    for (i in 0..2) {
+        if (x[i] != 0L) {
+            return false
+        }
+    }
+    return true
+    }
+
+    static public func isZero(x: Array<Int64>): Bool {
+    for (i in 0..4) {
+        if (x[i] != 0) {
+            return false
+        }
+    }
+    return true
+    }
+
+    static public func isZero64(x: Array<Int64>): Bool {
+    for (i in 0..2) {
+        if (x[i] != 0L) {
+            return false
+        }
+    }
+    return true
+    }
+
+    static public func mul(x: Array<Int64>, y: Array<Int64>, zz: Array<Int64>) {
+    let y_0: Int64 = y[0] & M
+    let y_1: Int64 = y[1] & M
+    let y_2: Int64 = y[2] & M
+    let y_3: Int64 = y[3] & M
+    {
+            long c = 0, x_0 = x[0] & M;
+            c += x_0 * y_0;
+            zz[0] = (int)c;
+            c >>>= 32;
+            c += x_0 * y_1;
+            zz[1] = (int)c;
+            c >>>= 32;
+            c += x_0 * y_2;
+            zz[2] = (int)c;
+            c >>>= 32;
+            c += x_0 * y_3;
+            zz[3] = (int)c;
+            c >>>= 32;
+            zz[4] = (int)c;
+        }
+    for (i in 0..4) {
+        let c: Int64 = 0, x_i = x[i] & M
+        c += x_i * y_0 + (zz[i + 0] & M)
+        zz[i + 0] = (int)c
+        c >>>= 32
+        c += x_i * y_1 + (zz[i + 1] & M)
+        zz[i + 1] = (int)c
+        c >>>= 32
+        c += x_i * y_2 + (zz[i + 2] & M)
+        zz[i + 2] = (int)c
+        c >>>= 32
+        c += x_i * y_3 + (zz[i + 3] & M)
+        zz[i + 3] = (int)c
+        c >>>= 32
+        zz[i + 4] = (int)c
+    }
+    }
+
+    static public func mulAddTo(x: Array<Int64>, y: Array<Int64>, zz: Array<Int64>): Int64 {
+    let y_0: Int64 = y[0] & M
+    let y_1: Int64 = y[1] & M
+    let y_2: Int64 = y[2] & M
+    let y_3: Int64 = y[3] & M
+    let zc: Int64 = 0
+    for (i in 0..4) {
+        let c: Int64 = 0, x_i = x[i] & M
+        c += x_i * y_0 + (zz[i + 0] & M)
+        zz[i + 0] = (int)c
+        c >>>= 32
+        c += x_i * y_1 + (zz[i + 1] & M)
+        zz[i + 1] = (int)c
+        c >>>= 32
+        c += x_i * y_2 + (zz[i + 2] & M)
+        zz[i + 2] = (int)c
+        c >>>= 32
+        c += x_i * y_3 + (zz[i + 3] & M)
+        zz[i + 3] = (int)c
+        c >>>= 32
+        zc += c + (zz[i + 4] & M)
+        zz[i + 4] = (int)zc
+        zc >>>= 32
+    }
+    return zc.toInt64()
+    }
+
+    static public func mul33Add(w: Int64, x: Array<Int64>, xOff: Int64, y: Array<Int64>, yOff: Int64, z: Array<Int64>, zOff: Int64): Int64 {
+    // assert w >>> 31 == 0;
+    31 == 0
+    let c: Int64 = 0, wVal = w & M
+    let x0: Int64 = x[xOff + 0] & M
+    c += wVal * x0 + (y[yOff + 0] & M)
+    z[zOff + 0] = (int)c
+    c >>>= 32
+    let x1: Int64 = x[xOff + 1] & M
+    c += wVal * x1 + x0 + (y[yOff + 1] & M)
+    z[zOff + 1] = (int)c
+    c >>>= 32
+    let x2: Int64 = x[xOff + 2] & M
+    c += wVal * x2 + x1 + (y[yOff + 2] & M)
+    z[zOff + 2] = (int)c
+    c >>>= 32
+    let x3: Int64 = x[xOff + 3] & M
+    c += wVal * x3 + x2 + (y[yOff + 3] & M)
+    z[zOff + 3] = (int)c
+    c >>>= 32
+    c += x3
+    return c
+    }
+
+    static public func mulWordAddExt(x: Int64, yy: Array<Int64>, yyOff: Int64, zz: Array<Int64>, zzOff: Int64): Int64 {
+    // assert yyOff <= 4;
+    ff <= 4
+    // assert zzOff <= 4;
+    ff <= 4
+    let c: Int64 = 0, xVal = x & M
+    c += xVal * (yy[yyOff + 0] & M) + (zz[zzOff + 0] & M)
+    zz[zzOff + 0] = (int)c
+    c >>>= 32
+    c += xVal * (yy[yyOff + 1] & M) + (zz[zzOff + 1] & M)
+    zz[zzOff + 1] = (int)c
+    c >>>= 32
+    c += xVal * (yy[yyOff + 2] & M) + (zz[zzOff + 2] & M)
+    zz[zzOff + 2] = (int)c
+    c >>>= 32
+    c += xVal * (yy[yyOff + 3] & M) + (zz[zzOff + 3] & M)
+    zz[zzOff + 3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func mul33DWordAdd(x: Int64, y: Int64, z: Array<Int64>, zOff: Int64): Int64 {
+    // assert x >>> 31 == 0;
+    31 == 0
+    // assert zOff <= 0;
+    ff <= 0
+    let c: Int64 = 0, xVal = x & M
+    let y00: Int64 = y & M
+    c += xVal * y00 + (z[zOff + 0] & M)
+    z[zOff + 0] = (int)c
+    c >>>= 32
+    let y01: Int64 = y >>> 32
+    c += xVal * y01 + y00 + (z[zOff + 1] & M)
+    z[zOff + 1] = (int)c
+    c >>>= 32
+    c += y01 + (z[zOff + 2] & M)
+    z[zOff + 2] = (int)c
+    c >>>= 32
+    c += (z[zOff + 3] & M)
+    z[zOff + 3] = (int)c
+    c >>>= 32
+    return c.toInt64()
+    }
+
+    static public func mul33WordAdd(x: Int64, y: Int64, z: Array<Int64>, zOff: Int64): Int64 {
+    // assert x >>> 31 == 0;
+    31 == 0
+    // assert zOff <= 1;
+    ff <= 1
+    let c: Int64 = 0, xVal = x & M, yVal = y & M
+    c += yVal * xVal + (z[zOff + 0] & M)
+    z[zOff + 0] = (int)c
+    c >>>= 32
+    c += yVal + (z[zOff + 1] & M)
+    z[zOff + 1] = (int)c
+    c >>>= 32
+    c += (z[zOff + 2] & M)
+    z[zOff + 2] = (int)c
+    c >>>= 32
+    return (if(c == 0) { 0 } else { Nat.incAt(4, z, zOff, 3) })
+    }
+
+    static public func mulWordDwordAdd(x: Int64, y: Int64, z: Array<Int64>, zOff: Int64): Int64 {
+    // assert zOff <= 1;
+    ff <= 1
+    let c: Int64 = 0, xVal = x & M
+    c += xVal * (y & M) + (z[zOff + 0] & M)
+    z[zOff + 0] = (int)c
+    c >>>= 32
+    c += xVal * (y >>> 32) + (z[zOff + 1] & M)
+    z[zOff + 1] = (int)c
+    c >>>= 32
+    c += (z[zOff + 2] & M)
+    z[zOff + 2] = (int)c
+    c >>>= 32
+    return (if(c == 0) { 0 } else { Nat.incAt(4, z, zOff, 3) })
+    }
+
+    static public func mulWordsAdd(x: Int64, y: Int64, z: Array<Int64>, zOff: Int64): Int64 {
+    // assert zOff <= 2;
+    ff <= 2
+    let c: Int64 = 0, xVal = x & M, yVal = y & M
+    c += yVal * xVal + (z[zOff + 0] & M)
+    z[zOff + 0] = (int)c
+    c >>>= 32
+    c += (z[zOff + 1] & M)
+    z[zOff + 1] = (int)c
+    c >>>= 32
+    return (if(c == 0) { 0 } else { Nat.incAt(4, z, zOff, 2) })
+    }
+
+    static public func mulWord(x: Int64, y: Array<Int64>, z: Array<Int64>, zOff: Int64): Int64 {
+    let c: Int64 = 0, xVal = x & M
+    let i: Int64 = 0
+    while (true) {
+        c += xVal * (y[i] & M)
+        z[zOff + i] = (int)c
+        c >>>= 32
+        if (!(++i < 4)) {
+            break
+        }
+    }
+    return c.toInt64()
+    }
+
+    static public func square(x: Array<Int64>, zz: Array<Int64>) {
+    let x_0: Int64 = x[0] & M
+    var zz_1: Int64
+    let c: Int64 = 0, w
+    {
+            int i = 3, j = 8;
+            do
+            {
+                long xVal = (x[i--] & M);
+                long p = xVal * xVal;
+                zz[--j] = (c << 31) | (int)(p >>> 33);
+                zz[--j] = (int)(p >>> 1);
+                c = (int)p;
+            }
+            while (i > 0);
+
+            {
+                long p = x_0 * x_0;
+                zz_1 = ((c << 31) & M) | (p >>> 33);
+                zz[0] = (int)p;
+                c = (int)(p >>> 32) & 1;
+            }
+        }
+    let x_1: Int64 = x[1] & M
+    let zz_2: Int64 = zz[2] & M
+    {
+            zz_1 += x_1 * x_0;
+            w = (int)zz_1;
+            zz[1] = (w << 1) | c;
+            c = w >>> 31;
+            zz_2 += zz_1 >>> 32;
+        }
+    let x_2: Int64 = x[2] & M
+    let zz_3: Int64 = zz[3] & M
+    let zz_4: Int64 = zz[4] & M
+    {
+            zz_2 += x_2 * x_0;
+            w = (int)zz_2;
+            zz[2] = (w << 1) | c;
+            c = w >>> 31;
+            zz_3 += (zz_2 >>> 32) + x_2 * x_1;
+            zz_4 += zz_3 >>> 32;
+            zz_3 &= M;
+        }
+    let x_3: Int64 = x[3] & M
+    let zz_5: Int64 = (zz[5] & M) + (zz_4 >>> 32)
+    zz_4 &= M
+    let zz_6: Int64 = (zz[6] & M) + (zz_5 >>> 32)
+    zz_5 &= M
+    {
+            zz_3 += x_3 * x_0;
+            w = (int)zz_3;
+            zz[3] = (w << 1) | c;
+            c = w >>> 31;
+            zz_4 += (zz_3 >>> 32) + x_3 * x_1;
+            zz_5 += (zz_4 >>> 32) + x_3 * x_2;
+            zz_6 += zz_5 >>> 32;
+            zz_5 &= M;
+        }
+    w = (int)zz_4
+    zz[4] = (w << 1) | c
+    c = w >>> 31
+    w = (int)zz_5
+    zz[5] = (w << 1) | c
+    c = w >>> 31
+    w = (int)zz_6
+    zz[6] = (w << 1) | c
+    c = w >>> 31
+    w = zz[7] + (int)(zz_6 >>> 32)
+    zz[7] = (w << 1) | c
+    }
+
+    static public func sub(x: Array<Int64>, y: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (x[0] & M) - (y[0] & M)
+    z[0] = (int)c
+    c >>= 32
+    c += (x[1] & M) - (y[1] & M)
+    z[1] = (int)c
+    c >>= 32
+    c += (x[2] & M) - (y[2] & M)
+    z[2] = (int)c
+    c >>= 32
+    c += (x[3] & M) - (y[3] & M)
+    z[3] = (int)c
+    c >>= 32
+    return c.toInt64()
+    }
+
+    static public func subBothFrom(x: Array<Int64>, y: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (z[0] & M) - (x[0] & M) - (y[0] & M)
+    z[0] = (int)c
+    c >>= 32
+    c += (z[1] & M) - (x[1] & M) - (y[1] & M)
+    z[1] = (int)c
+    c >>= 32
+    c += (z[2] & M) - (x[2] & M) - (y[2] & M)
+    z[2] = (int)c
+    c >>= 32
+    c += (z[3] & M) - (x[3] & M) - (y[3] & M)
+    z[3] = (int)c
+    c >>= 32
+    return c.toInt64()
+    }
+
+    static public func subFrom(x: Array<Int64>, z: Array<Int64>): Int64 {
+    let c: Int64 = 0
+    c += (z[0] & M) - (x[0] & M)
+    z[0] = (int)c
+    c >>= 32
+    c += (z[1] & M) - (x[1] & M)
+    z[1] = (int)c
+    c >>= 32
+    c += (z[2] & M) - (x[2] & M)
+    z[2] = (int)c
+    c >>= 32
+    c += (z[3] & M) - (x[3] & M)
+    z[3] = (int)c
+    c >>= 32
+    return c.toInt64()
+    }
+
+    static public func toBigInteger(x: Array<Int64>): BigInt {
+    let bs: Array<Int8> = Array<Int8>(16)
+    for (i in 0..4) {
+        let x_i: Int64 = x[i]
+        if (x_i != 0)            {
+                Pack.intToBigEndian(x_i, bs, (3 - i) << 2) {
+        }
+    }
+    return BigInt(1, bs)
+    }
+
+    static public func toBigInteger64(x: Array<Int64>): BigInt {
+    let bs: Array<Int8> = Array<Int8>(16)
+    for (i in 0..2) {
+        let x_i: Int64 = x[i]
+        if (x_i != 0L)            {
+                Pack.longToBigEndian(x_i, bs, (1 - i) << 3) {
+        }
+    }
+    return BigInt(1, bs)
+    }
+
+    static public func zero(z: Array<Int64>) {
+    z[0] = 0
+    z[1] = 0
+    z[2] = 0
+    z[3] = 0
+    }
+
+}
