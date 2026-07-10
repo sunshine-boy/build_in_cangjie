@@ -38,7 +38,7 @@ from .verify_g6 import (
 )
 
 
-def run_verify(project_id, version, ver_path, manifest, check_g5=True):
+def run_verify(project_id: str, version: str, ver_path: str, manifest: dict, check_g5=True) -> None:
     """运行所有质量门禁
 
     Args:
@@ -173,7 +173,7 @@ def run_verify(project_id, version, ver_path, manifest, check_g5=True):
     return results
 
 
-def _should_rework(results):
+def _should_rework(results: dict) -> None:
     """判断是否需要打回"""
     for gate_key, gate_val in results.items():
         if isinstance(gate_val, dict):
@@ -185,7 +185,7 @@ def _should_rework(results):
     return False
 
 
-def _get_failed_gates(results):
+def _get_failed_gates(results: dict) -> None:
     """获取所有失败的/partial的门禁列表"""
     failed = []
     for gate_key, gate_val in results.items():

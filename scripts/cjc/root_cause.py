@@ -62,7 +62,7 @@ _ERROR_PATTERNS = [
 ]
 
 
-def classify_error(error_msg, step=None):
+def classify_error(error_msg: str, step=None) -> None:
     """对错误消息进行根因分类
 
     参数:
@@ -142,7 +142,7 @@ def _get_suggestions(primary, sub_class):
     return suggestions.get(sub_class or primary, ["查看构建日志获取详细信息"])
 
 
-def analyze_failure(project_id, version="latest", error_msg=None, step=None):
+def analyze_failure(project_id: str, version="latest", error_msg=None, step=None) -> None:
     """分析构建失败的根因
 
     综合:
@@ -230,7 +230,7 @@ def _cmd_root_cause_show(report):
     log_json("root_cause", {"project": report["project"], "classification": cls})
 
 
-def cmd_root_cause(args):
+def cmd_root_cause(args: list) -> None:
     """CLI: cjc-run.py root-cause <project> [version]
           cjc-run.py root-cause analyze <step> "<error>"
 

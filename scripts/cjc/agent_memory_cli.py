@@ -13,7 +13,7 @@ from .agent_memory_core import (
 )
 
 
-def cmd_agent_memory(args):
+def cmd_agent_memory(args: list) -> None:
     """CLI: cjc-run.py agent memory [stats|recall|list]
 
     用法:
@@ -58,7 +58,7 @@ def _cmd_memory_stats():
             print(f"    {ptype:<12} {bar} {count}")
 
 
-def _cmd_memory_recall(project_id):
+def _cmd_memory_recall(project_id: str) -> None:
     """测试回忆: 显示与目标项目相关的历史经验"""
     print(format_step(f"记忆回顾: {project_id}"))
 

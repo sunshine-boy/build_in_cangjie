@@ -96,7 +96,7 @@ def _find_skill_dir(name_or_key):
     return None, None
 
 
-def _cmd_skills_create(name, target_dir=None):
+def _cmd_skills_create(name: str, target_dir=None) -> None:
     """脚手架: 生成新的技能包骨架 (含 .skillspec)"""
     if not name or not re.match(r'^[a-zA-Z0-9_-]+$', name):
         print_status(f"无效的技能名: '{name}' (仅允许字母/数字/下划线/连字符)", "ERROR")
@@ -131,7 +131,7 @@ def _cmd_skills_create(name, target_dir=None):
     print(f"    cjc-run.py skills export {name}  # 导出技能包")
 
 
-def _cmd_skills_export(name, out_path=None):
+def _cmd_skills_export(name: str, out_path=None) -> None:
     """导出技能包为可分发的 tar.gz"""
     spec_path, skill_dir = _find_skill_dir(name)
     if not skill_dir:
@@ -261,7 +261,7 @@ def _cmd_skills_install(pkg):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _cmd_skills_info(name):
+def _cmd_skills_info(name: str) -> None:
     """查看技能详情 (含 .skillspec 元信息)"""
     spec_path, skill_dir = _find_skill_dir(name)
     if not skill_dir:

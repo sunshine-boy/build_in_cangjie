@@ -106,7 +106,7 @@ def check_cj_version(project_manifest, src_dir=None) -> None:
     return {"status": "ok", "message": f"仓颉工具链可用: {result['stdout'][:50]}"}
 
 
-def check_cjpm_deps(project_manifest, src_dir):
+def check_cjpm_deps(project_manifest, src_dir: str) -> None:
     """检查 cjpm 依赖"""
     check_dirs = [src_dir, os.getcwd()]
     for d in check_dirs:
@@ -182,7 +182,7 @@ def run_pre_scan(project_id: str, version: str, ver_path: str, manifest: dict, s
     return results
 
 
-def cmd_pre_scan(args):
+def cmd_pre_scan(args: list) -> None:
     """CLI 入口: cjc-run.py pre-scan <project_id> [version]"""
     if not args:
         print("用法: cjc-run.py pre-scan <project_id> [version]")

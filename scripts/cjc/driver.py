@@ -68,7 +68,7 @@ def _discover_plugins():
     return discover_plugins(_STEP_HANDLERS)
 
 
-def step(step_key):
+def step(step_key: str) -> None:
     """装饰器: 将函数注册为管线步骤处理器
 
     冲突检测: 同一 step_key 重复注册时 raise RuntimeError, 防静默覆盖
@@ -100,7 +100,7 @@ def _register_step(step_key: str, handler_fn) -> None:
     _STEP_HANDLERS[step_key] = handler_fn
 
 
-def _execute_step(step_key, ctx):
+def _execute_step(step_key: str, ctx: dict) -> None:
     """执行单个构建步骤 (通过注册表分发)
 
     Registry 合规性 (P0-a 设计模式修复):

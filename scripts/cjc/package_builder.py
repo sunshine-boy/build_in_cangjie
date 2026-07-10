@@ -45,7 +45,7 @@ def _detect_platform_arch():
     return os_name, arch
 
 
-def _strip_binary(filepath):
+def _strip_binary(filepath: str) -> None:
     """Strip 瘦身二进制文件"""
     try:
         if sys.platform == "darwin":
@@ -58,7 +58,7 @@ def _strip_binary(filepath):
         return False
 
 
-def _fix_rpath_macos(filepath):
+def _fix_rpath_macos(filepath: str) -> None:
     """修复 macOS dylib install_name"""
     if sys.platform != "darwin":
         return
@@ -78,13 +78,13 @@ from .security import _compute_sha256
 from .io_helpers import _format_size
 
 
-def _generate_package_name(project_id, version, platform, arch):
+def _generate_package_name(project_id: str, version: str, platform: str, arch) -> None:
     """生成规范化包名: {name}-{version}-{platform}-{arch}.tar.gz"""
     name = project_id.replace('/', '_')
     return f"{name}-{version}-{platform}-{arch}.tar.gz"
 
 
-def _collect_artifacts(src_dir):
+def _collect_artifacts(src_dir: str) -> None:
     """收集构建产物 (target/release 目录)"""
     target_dir = os.path.join(src_dir, "target")
     release_dir = os.path.join(target_dir, "release")
@@ -111,7 +111,7 @@ def _collect_artifacts(src_dir):
     return [], None
 
 
-def build_package(project_id, version, ver_path, manifest, src_dir):
+def build_package(project_id: str, version: str, ver_path: str, manifest: dict, src_dir: str) -> None:
     """构建增强打包产物
     
     Returns: dict with package info, or None if failed
@@ -228,7 +228,7 @@ def build_package(project_id, version, ver_path, manifest, src_dir):
 #  D4 SBOM (CycloneDX) 生成
 # ================================================================
 
-def _generate_sbom(project_id, version, pkg_info, manifest):
+def _generate_sbom(project_id: str, version: str, pkg_info, manifest: dict) -> None:
     """生成 CycloneDX 格式的 SBOM (Software Bill of Materials)
 
     CycloneDX v1.4 JSON 格式, 记录:
@@ -324,7 +324,7 @@ def _generate_sbom(project_id, version, pkg_info, manifest):
     return sbom
 
 
-def cmd_package(args):
+def cmd_package(args: list) -> None:
     """CLI 入口: cjc-run.py package <project_id> [version]"""
     if not args:
         print("用法: cjc-run.py package <project_id> [version]")

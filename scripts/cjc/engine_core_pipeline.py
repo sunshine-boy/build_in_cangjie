@@ -10,7 +10,7 @@ from .kg_index import load_index as _load_index
 from .engine_core_stages import DEFAULT_MATCH_STAGES, _rag_fallback
 
 
-def match_error_v2(error_msg, platform=None, enable_rag=True, stages=None):
+def match_error_v2(error_msg: str, platform=None, enable_rag=True, stages=None) -> None:
     """完整的 Phase 2 五阶段错误匹配 + RAG 兜底 (A1: 含向量召回)
 
     P2-a Chain of Responsibility 重构: 五阶段抽为 MatchStage 协议,

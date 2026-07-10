@@ -119,7 +119,7 @@ PARTITIONS = {
 PARTITION_NAMES = ["a-m", "n-z"]
 
 
-def _get_partition(project_id):
+def _get_partition(project_id: str) -> None:
     """返回项目所属的分区名 (a-m / n-z)"""
     name = project_id.split("/")[-1]
     for pname, predicate in PARTITIONS.items():

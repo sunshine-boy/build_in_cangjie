@@ -38,7 +38,7 @@ BUILTIN_PATTERNS = {
 }
 
 
-def _tokenize(text):
+def _tokenize(text: str) -> None:
     """词元分解: 将错误消息分解为有意义的词元序列
 
     处理: 小写化 → 按空格/标点分割 → 去停用词 → 返回词频
@@ -54,7 +54,7 @@ def _tokenize(text):
     return Counter(t for t in tokens if t not in stopwords and len(t) > 1)
 
 
-def _extract_context(error_msg):
+def _extract_context(error_msg: str) -> None:
     """从错误消息中提取上下文信息
 
     Returns:
@@ -87,7 +87,7 @@ def _extract_context(error_msg):
     return ctx
 
 
-def _coarse_filter_v2(error_msg, index_entries, vector_recall_ids=None):
+def _coarse_filter_v2(error_msg: str, index_entries, vector_recall_ids=None) -> None:
     """阶段 1: 增强版索引粗筛 (A1 升级: 支持向量召回候选放宽关键词门槛)"""
     error_tokens = _tokenize(error_msg)
     error_context = _extract_context(error_msg)
@@ -161,7 +161,7 @@ def _coarse_filter_v2(error_msg, index_entries, vector_recall_ids=None):
     return matches
 
 
-def _fine_rank_v2(matches, error_msg):
+def _fine_rank_v2(matches, error_msg: str) -> None:
     """阶段 2: 增强版精排
 
     加载 KV 后重新计算置信度:
@@ -358,7 +358,7 @@ DEFAULT_MATCH_STAGES = [
 ]
 
 
-def _rag_fallback(error_msg, top_k=3):
+def _rag_fallback(error_msg: str, top_k=3) -> None:
     """阶段 5.5: RAG 兜底 — 当知识图谱匹配不足时查询 CangjieCorpus
 
     对齐 cangjie_runtime release/1.0 (30 std 模块)

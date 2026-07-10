@@ -127,7 +127,7 @@ def is_valid_transition(from_value, to_value):
     return to_s in ALLOWED_TRANSITIONS.get(from_s, set())
 
 
-def transition(manifest, to_value, force=False):
+def transition(manifest: dict, to_value, force=False) -> None:
     """守卫式状态转移 (State 模式核心)
 
     Args:
@@ -157,6 +157,6 @@ def transition(manifest, to_value, force=False):
     return manifest
 
 
-def get_state(manifest):
+def get_state(manifest: dict) -> None:
     """提取 manifest 当前状态 (枚举形式, 缺省返回 REGISTERED)"""
     return _coerce_state(manifest.get("build_status", BuildState.REGISTERED.value))

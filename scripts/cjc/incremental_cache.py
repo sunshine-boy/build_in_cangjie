@@ -19,7 +19,7 @@ from .utils import print_status, timestamp, log_json
 from .io_helpers import save_text, load_text, load_yaml
 
 
-def compute_file_hashes(src_dir):
+def compute_file_hashes(src_dir: str) -> None:
     """计算每个 .cj 文件的哈希 (文件级增量)
 
     返回:
@@ -45,7 +45,7 @@ def compute_file_hashes(src_dir):
     return hashes
 
 
-def check_file_incremental(src_dir, project_id, version):
+def check_file_incremental(src_dir: str, project_id: str, version: str) -> None:
     """检查哪些 .cj 文件发生了变更 (文件级增量)
 
     返回:
@@ -82,7 +82,7 @@ def check_file_incremental(src_dir, project_id, version):
             "total": len(current), "changed_count": len(changed), "new_count": len(new_files)}
 
 
-def save_file_hashes(src_dir, project_id, version):
+def save_file_hashes(src_dir: str, project_id: str, version: str) -> None:
     """保存文件哈希快照"""
     inc_path = os.path.join(INCREMENTAL_DIR, project_id.replace('/', '_'), version)
     os.makedirs(inc_path, exist_ok=True)
@@ -91,7 +91,7 @@ def save_file_hashes(src_dir, project_id, version):
     save_text(snapshot_file, json.dumps(hashes, indent=2))
 
 
-def parse_compile_commands(src_dir):
+def parse_compile_commands(src_dir: str) -> None:
     """解析 cjpm 生成的 compile_commands.json
 
     返回:
@@ -113,7 +113,7 @@ def parse_compile_commands(src_dir):
     return []
 
 
-def compute_affected_files(src_dir, project_id, version):
+def compute_affected_files(src_dir: str, project_id: str, version: str) -> None:
     """计算受影响的编译单元 (文件级 + 编译依赖)"""
     inc = check_file_incremental(src_dir, project_id, version)
     direct_changed = set(inc.get("changed", []) + inc.get("new", []))
@@ -142,7 +142,7 @@ def compute_affected_files(src_dir, project_id, version):
             "all_to_rebuild": all_to_rebuild, "skipped": skipped}
 
 
-def _build_dep_graph(src_dir):
+def _build_dep_graph(src_dir: str) -> None:
     """从 .cj 源码构建符号依赖图 (use/import/from 语句)"""
     if not src_dir or not os.path.isdir(src_dir):
         return {}
@@ -187,7 +187,7 @@ def _build_dep_graph(src_dir):
     return {k: sorted(v) for k, v in dep_graph.items()}
 
 
-def print_incremental_report(src_dir, project_id, version):
+def print_incremental_report(src_dir: str, project_id: str, version: str) -> None:
     """打印文件级增量构建报告"""
     affected = compute_affected_files(src_dir, project_id, version)
     inc = check_file_incremental(src_dir, project_id, version)
@@ -208,7 +208,7 @@ def print_incremental_report(src_dir, project_id, version):
             print(f"    {f}{tag}")
 
 
-def cmd_incremental(args):
+def cmd_incremental(args: list) -> None:
     """CLI: cjc-run.py incremental [check|save|report|graph] <project>"""
     if len(args) < 2:
         print("用法: cjc-run.py incremental check|save|report|graph <project> [version]")

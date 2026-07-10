@@ -151,7 +151,7 @@ def _java_type_to_cj(java_type):
     return type_map.get(base, base)
 
 
-def _java_types_to_cj(content):
+def _java_types_to_cj(content: str):
     return set()
 
 

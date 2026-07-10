@@ -37,7 +37,7 @@ VERSION_MANIFEST_TEMPLATE = {
 }
 
 
-def _resolve_project_path(project_id):
+def _resolve_project_path(project_id: str) -> None:
     """解析项目的归档路径
     
     project_id 格式: "namespace/project" 或 "project"
@@ -70,7 +70,7 @@ def _check_environment():
     return missing
 
 
-def cmd_init(args):
+def cmd_init(args: list) -> None:
     """注册新项目
 
     用法: cjc-run.py init <project_id> <version> [--template=lib|cli|ffi] [--check-env]
@@ -196,7 +196,7 @@ _TEMPLATE_MAP = {
 }
 
 
-def _scaffold_from_template(project_id, version, version_path, template_name):
+def _scaffold_from_template(project_id: str, version: str, version_path, template_name) -> None:
     """从模板目录复制文件到项目版本路径"""
     from .config import TEMPLATES_DIR
     import shutil
@@ -262,7 +262,7 @@ def _scaffold_from_template(project_id, version, version_path, template_name):
     _create_default_notes(project_id, version, version_path)
 
 
-def _replace_placeholders(filepath, project_name, placeholders=None):
+def _replace_placeholders(filepath: str, project_name, placeholders=None) -> None:
     """替换模板文件中的占位符 (P2-b: 接收 placeholders 隔离表)
 
     Args:
@@ -285,7 +285,7 @@ def _replace_placeholders(filepath, project_name, placeholders=None):
         print_status(f"模板填充失败: {e}", "WARN")
 
 
-def _create_default_readme(project_id, version, version_path):
+def _create_default_readme(project_id: str, version: str, version_path) -> None:
     """创建默认 README"""
     readme_path = os.path.join(version_path, "README.md")
     if not os.path.exists(readme_path):
@@ -295,7 +295,7 @@ def _create_default_readme(project_id, version, version_path):
             f.write("## 构建命令\n\n```bash\ncjc-run.py build {project_id} {version}\n```\n")
 
 
-def _create_default_notes(project_id, version, version_path):
+def _create_default_notes(project_id: str, version: str, version_path) -> None:
     """创建默认适配笔记"""
     notes_path = os.path.join(version_path, "notes.md")
     if not os.path.exists(notes_path):
@@ -305,7 +305,7 @@ def _create_default_notes(project_id, version, version_path):
             f.write("## 踩坑记录\n\n<!-- 编译过程中遇到的问题和解决方案 -->\n\n")
 
 
-def cmd_status(args):
+def cmd_status(args: list) -> None:
     """查看构建状态
     
     用法: cjc-run.py status <project_id> [version]

@@ -9,7 +9,7 @@ from .utils import print_status, format_step
 from .io_helpers import save_yaml, save_text, load_text
 
 
-def cmd_graph(args):
+def cmd_graph(args: list) -> None:
     """知识图谱管理
     
     用法:
@@ -79,7 +79,7 @@ def _cmd_graph_list():
         print(f"    {e.get('id', '?')} — {e.get('title', '?')}")
 
 
-def _cmd_graph_add(args):
+def _cmd_graph_add(args: list) -> None:
     """添加知识图谱草稿"""
     draft = "--draft" in args
     quick = "--quick" in args

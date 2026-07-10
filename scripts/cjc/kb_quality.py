@@ -75,7 +75,7 @@ def _validate_entry(eid, kv_path, md_path):
     return len(issues) == 0, issues
 
 
-def cmd_graph_validate(args):
+def cmd_graph_validate(args: list) -> None:
     """graph validate — 校验所有知识条目"""
     print(format_step("知识图谱完整性校验"))
     
@@ -115,7 +115,7 @@ def cmd_graph_validate(args):
     return passed == total
 
 
-def cmd_graph_metrics(args):
+def cmd_graph_metrics(args: list) -> None:
     """graph metrics — 知识图谱质量度量"""
     print(format_step("知识图谱质量度量"))
     
@@ -183,7 +183,7 @@ def cmd_graph_metrics(args):
 #  promote — 草稿升级
 # ============================================================
 
-def cmd_graph_promote(args):
+def cmd_graph_promote(args: list) -> None:
     """graph promote <draft_id> — 将草稿提升为正式条目
     
     用法:

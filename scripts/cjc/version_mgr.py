@@ -98,7 +98,7 @@ def _update_files(version: str, dry_run: bool = False) -> list:
     return changes
 
 
-def cmd_version(args):
+def cmd_version(args: list) -> None:
     """CLI: cjc-run.py version [bump|set] [...]"""
     if not args:
         # 显示当前版本

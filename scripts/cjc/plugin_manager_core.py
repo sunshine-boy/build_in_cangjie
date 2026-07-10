@@ -88,12 +88,12 @@ def _load_plugin_manifest():
     return {}
 
 
-def _save_plugin_manifest(manifest):
+def _save_plugin_manifest(manifest: dict) -> None:
     """保存 plugins/plugin.json 清单"""
     save_text(MANIFEST_FILE, json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
-def _extract_hooks(filepath):
+def _extract_hooks(filepath: str) -> None:
     """从插件文件中提取所有钩子: @step / @verify / @package"""
     hooks = {"step": [], "verify": [], "package": []}
     try:
@@ -108,7 +108,7 @@ def _extract_hooks(filepath):
     return {k: v for k, v in hooks.items() if v}
 
 
-def _extract_steps(filepath):
+def _extract_steps(filepath: str) -> None:
     """从插件文件中提取 @step 注册的步骤名"""
     steps = []
     try:
@@ -122,7 +122,7 @@ def _extract_steps(filepath):
     return steps
 
 
-def _extract_description(filepath):
+def _extract_description(filepath: str) -> None:
     """从插件文件 docstring 提取描述"""
     try:
         with open(filepath) as f:

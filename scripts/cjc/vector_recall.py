@@ -47,7 +47,7 @@ CACHE_DIR = os.path.join(ARCHIVES_DIR, ".vector_cache")
 #  char n-gram 分词
 # ================================================================
 
-def _char_ngrams(text, n=NGRAM_SIZE):
+def _char_ngrams(text: str, n=NGRAM_SIZE) -> None:
     """将文本分解为 char n-gram 集合
 
     "unresolved" n=3 → {"unr", "nre", "res", "eso", "sol", "olv", "lve", "ved"}
@@ -63,7 +63,7 @@ def _char_ngrams(text, n=NGRAM_SIZE):
     return [text[i:i+n] for i in range(len(text) - n + 1)]
 
 
-def _build_document_text(entry):
+def _build_document_text(entry: dict) -> None:
     """从索引条目构建用于向量化的文档文本
 
     拼接 title + match_keywords (去引号), 这是知识图谱最核心的匹配字段。
@@ -359,7 +359,7 @@ def get_vector_index():
     return _index_singleton
 
 
-def vector_recall(error_msg, top_k=TOP_K_RECALL):
+def vector_recall(error_msg: str, top_k=TOP_K_RECALL) -> None:
     """向量召回 top-K 候选 (供 engine_v2 调用)
 
     Args:

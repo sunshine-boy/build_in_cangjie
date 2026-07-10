@@ -25,7 +25,7 @@ from .io_helpers import load_text
 from .llm_service import call_llm
 
 
-def generate_fix(error_msg, context_text="", kg_matches=None):
+def generate_fix(error_msg: str, context_text="", kg_matches=None) -> None:
     """生成修复建议
 
     参数:
@@ -73,7 +73,7 @@ def generate_fix(error_msg, context_text="", kg_matches=None):
         }
 
 
-def _rule_based_fix(error_msg):
+def _rule_based_fix(error_msg: str) -> None:
     """基于规则的修复建议 (LLM 不可用时的回退)"""
     error_lower = error_msg.lower()
     suggestions = []
@@ -113,7 +113,7 @@ def _rule_based_fix(error_msg):
     }
 
 
-def cmd_auto_fix(args):
+def cmd_auto_fix(args: list) -> None:
     """CLI: cjc-run.py auto-fix "<error>" [--context=<file>]
 
     用法:

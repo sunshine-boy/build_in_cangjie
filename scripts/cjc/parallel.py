@@ -55,7 +55,7 @@ _PARALLEL_GROUPS = _get_parallel_groups()
 #  并行执行
 # ================================================================
 
-def execute_step_safe(step_key, ctx, execute_step_fn):
+def execute_step_safe(step_key: str, ctx: dict, execute_step_fn) -> None:
     """安全执行步骤 (供并行使用，返回结果而非 sys.exit)
 
     P3-a 依赖注入合规性: execute_step_fn 改为强制参数, 去掉 lazy import 兜底。

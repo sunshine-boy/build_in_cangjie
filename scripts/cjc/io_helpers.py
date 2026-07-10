@@ -34,40 +34,40 @@ def _format_size(size):
 
 # ─── 文本/JSON/YAML 读写 ───────────────────────────────────────
 
-def load_yaml(path):
+def load_yaml(path: str) -> None:
     """加载 YAML 文件"""
     with open(path, "r", encoding="utf-8") as f:
         return yaml.safe_load(f)
 
 
-def save_yaml(path, data):
+def save_yaml(path: str, data: dict) -> None:
     """保存 YAML 文件"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         yaml.dump(data, f, allow_unicode=True, default_flow_style=False)
 
 
-def load_json(path):
+def load_json(path: str) -> None:
     """加载 JSON 文件"""
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def save_json(path, data):
+def save_json(path: str, data: dict) -> None:
     """保存 JSON 文件"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
-def save_text(path, content):
+def save_text(path: str, content: str) -> None:
     """保存文本文件"""
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(content)
 
 
-def load_text(path):
+def load_text(path: str) -> None:
     """加载文本文件"""
     with open(path, "r", encoding="utf-8") as f:
         return f.read()
@@ -75,7 +75,7 @@ def load_text(path):
 
 # ─── 原子追加 (线程安全) ───────────────────────────────────────
 
-def atomic_append_jsonl(path, line):
+def atomic_append_jsonl(path: str, line) -> None:
     """原子追加一行到 JSONL 文件 (线程安全)。
 
     用 threading.Lock 序列化 + os.write(fd, bytes) 单次系统调用。
@@ -97,7 +97,7 @@ def atomic_append_jsonl(path, line):
 
 # ─── 构建上下文 IO ─────────────────────────────────────────────
 
-def _ctx_file_path(project, version):
+def _ctx_file_path(project, version: str) -> None:
     """构建上下文文件路径 (save/load 共用, 保证文件名一致)
 
     project 可能含 / (如 github/foo), 统一替换为 - 作为文件名片段
@@ -106,7 +106,7 @@ def _ctx_file_path(project, version):
     return os.path.join(BUILD_CONTEXT_DIR, f".build-context-{safe_project}-{version}")
 
 
-def load_build_context(project, version):
+def load_build_context(project, version: str) -> None:
     """加载构建上下文
 
     优先按 JSON 格式解析 (新格式); 失败则回退旧 key=value 文本格式 (向后兼容)。
@@ -139,7 +139,7 @@ def load_build_context(project, version):
     return ctx
 
 
-def save_build_context(project, version, **kwargs):
+def save_build_context(project, version: str, **kwargs) -> None:
     """保存构建上下文 (JSON 格式, UTF-8 编码)
 
     迁移自旧 key=value 文本格式, 统一与 save_json/load_json 一致。

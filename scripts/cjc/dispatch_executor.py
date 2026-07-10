@@ -23,7 +23,7 @@ from .utils import print_status, format_step, timestamp, log_json
 from .io_helpers import load_yaml
 
 
-def _build_single(project_id, version, results_dict):
+def _build_single(project_id: str, version: str, results_dict) -> None:
     """单个项目的构建执行器 (在子线程中运行, 使用新 ctx API)"""
     from .registry import _resolve_project_path
 
@@ -85,7 +85,7 @@ def _build_single(project_id, version, results_dict):
         results_dict[project_id]["resume_cmd"] = f"cjc-run.py build {project_id} {version}"
 
 
-def _verify_single(project_id, version):
+def _verify_single(project_id: str, version: str) -> None:
     """对单个项目运行 G0-G5 质量门禁验证
 
     Returns:
@@ -116,7 +116,7 @@ def _verify_single(project_id, version):
     }
 
 
-def _verify_and_retry(project_id, version, max_retries=3, results_dict=None):
+def _verify_and_retry(project_id: str, version: str, max_retries=3, results_dict=None) -> None:
     """质量门禁检查 + 自动打回重做循环
 
     流程:

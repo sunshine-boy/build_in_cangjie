@@ -136,7 +136,7 @@ def generate_atomcode_skill_install_cmd():
     ]
 
 
-def cmd_atomcode(args):
+def cmd_atomcode(args: list) -> None:
     """CLI 入口: cjc-run.py atomcode [context|prompt|install] [project] [version]"""
     if not args:
         subcmd = "context"

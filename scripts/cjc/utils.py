@@ -46,7 +46,7 @@ def format_step(step_name):
     return f"\n{'─' * 60}\n  {step_name}\n{'─' * 60}"
 
 
-def print_status(msg, level="INFO"):
+def print_status(msg: str, level="INFO") -> None:
     """彩色状态输出"""
     color = {"OK": "\033[32m", "WARN": "\033[33m", "ERROR": "\033[31m"}.get(level, "\033[36m")
     reset = "\033[0m"
@@ -78,7 +78,7 @@ def log_json(event, data=None):
         print(f"  [json] {line}")
 
 
-def print_handoff(project, version, step, error, deps=None):
+def print_handoff(project, version: str, step, error: str, deps=None) -> None:
     """输出 HANDOFF 结构化中断块"""
     print(f"\n{'=' * 60}")
     print(f"  HANDOFF — 构建中断")

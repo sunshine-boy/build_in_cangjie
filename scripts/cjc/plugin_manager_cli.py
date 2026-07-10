@@ -21,7 +21,7 @@ from .plugin_manager_core import (
 # (monkeypatch 改 plugin_manager_core._core.PLUGINS_DIR 能被 cli 内部 _core._core.PLUGINS_DIR 看到)
 
 
-def cmd_plugin(args):
+def cmd_plugin(args: list) -> None:
     """CLI: cjc-run.py plugin list|info|enable|disable|install|search|create"""
     if not args:
         print("用法: cjc-run.py plugin list|info|enable|disable|install|search|create")
@@ -72,7 +72,7 @@ def _fmt_hooks(hooks):
     return " ".join(parts) if parts else "—"
 
 
-def _cmd_info(name):
+def _cmd_info(name: str):
     if not name:
         print("用法: cjc-run.py plugin info <name>")
         return
@@ -96,7 +96,7 @@ def _cmd_info(name):
             print(f"  @{t}:       {', '.join(items)}")
 
 
-def _cmd_enable(name):
+def _cmd_enable(name: str):
     fname = name if name.endswith(".py") else f"{name}.py"
     disabled_path = os.path.join(_core.DISABLED_DIR, fname)
     active_path = os.path.join(_core.PLUGINS_DIR, fname)
@@ -109,7 +109,7 @@ def _cmd_enable(name):
     print_status(f"插件已启用: {name}", "OK")
 
 
-def _cmd_disable(name):
+def _cmd_disable(name: str):
     if not name:
         print("用法: cjc-run.py plugin disable <name>")
         return
@@ -124,7 +124,7 @@ def _cmd_disable(name):
     print_status(f"插件已禁用: {name} → .disabled/", "OK")
 
 
-def _update_manifest_for(name, enabled=True):
+def _update_manifest_for(name: str, enabled=True) -> None:
     """启用/禁用时自动更新 plugin.json"""
     manifest = _load_plugin_manifest()
     if name not in manifest:
@@ -235,7 +235,7 @@ def _cmd_search(query):
     print(f"  安装社区插件: cjc-run.py plugin install <url>")
 
 
-def _cmd_create(name):
+def _cmd_create(name: str) -> None:
     """脚手架生成新插件"""
     if not name:
         print("用法: cjc-run.py plugin create <name>")

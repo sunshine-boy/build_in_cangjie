@@ -9,7 +9,7 @@ import sys
 from .dispatch_v2_core import _DISPATCH_STRATEGIES
 
 
-def cmd_dispatch_v2(args):
+def cmd_dispatch_v2(args: list) -> None:
     """CLI 入口: cjc-run.py dispatch plan|run|status <proj1> [proj2...]
 
     新参数:

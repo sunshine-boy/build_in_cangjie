@@ -15,7 +15,7 @@ from .port_skeleton import generate_scaffold
 #  CLI
 # ================================================================
 
-def cmd_port(args):
+def cmd_port(args: list) -> None:
     """CLI 入口: cjc-run.py port analyze|scaffold|plan|list
 
     用法:

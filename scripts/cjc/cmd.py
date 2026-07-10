@@ -13,7 +13,7 @@ import shutil
 import subprocess
 
 
-def run_cmd(cmd, cwd=None, timeout=None, capture=True):
+def run_cmd(cmd: str, cwd=None, timeout=None, capture=True) -> None:
     """执行命令并返回结果 (无 shell=True, 使用 shlex.split 防注入)"""
     try:
         result = subprocess.run(

@@ -14,7 +14,7 @@ from .kg_cluster_core import (
 )
 
 
-def cmd_kg_cluster(args):
+def cmd_kg_cluster(args: list) -> None:
     """CLI: cjc-run.py kg-cluster [info|similar|preload|query|rebuild]
 
     用法:
@@ -123,7 +123,7 @@ def _show_cluster_summary():
             print(f"    [{len(c):2d}] {centroid} → {members}")
 
 
-def _cmd_info(entry_id):
+def _cmd_info(entry_id: str) -> None:
     """显示条目所属聚类"""
     info = get_cluster_info(entry_id)
     if info is None:
@@ -144,7 +144,7 @@ def _cmd_info(entry_id):
             print(f"       相似: {similar}")
 
 
-def _cmd_similar(entry_id):
+def _cmd_similar(entry_id: str) -> None:
     """显示与指定条目最相似的条目"""
     results = get_similar_entries(entry_id, top_k=12)
     if not results:
@@ -176,7 +176,7 @@ def _cmd_query(query_text):
         print(f"  {r['id']:<6} {bar} {r['score']:.3f}  [{r['category']}] {r['title'][:60]}")
 
 
-def _cmd_preload(project_id, version=None):
+def _cmd_preload(project_id: str, version=None) -> None:
     """模拟预加载 — 显示哪些条目会被加载"""
     print(format_step(f"跨项目预加载模拟: {project_id}"))
     results = preload_for_project(project_id, version=version, top_k=_TOP_K_DEFAULT)

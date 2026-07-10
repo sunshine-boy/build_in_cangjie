@@ -39,7 +39,7 @@ def _tracker_path(work_dir):
     return os.path.join(work_dir, _TRACKER_FILE)
 
 
-def _sha256_file(filepath):
+def _sha256_file(filepath: str) -> None:
     """计算文件的 SHA256 哈希"""
     h = hashlib.sha256()
     try:
@@ -51,7 +51,7 @@ def _sha256_file(filepath):
         return ""
 
 
-def _should_skip(name):
+def _should_skip(name: str) -> None:
     """判断文件/目录是否应该被跳过"""
     if name in _SKIP_DIRS:
         return True
@@ -121,7 +121,7 @@ def snapshot(work_dir, project_id=None, version=None):
     return tracker
 
 
-def track(work_dir, filepath, note=""):
+def track(work_dir, filepath: str, note="") -> None:
     """记录一个文件被编辑
     
     Args:
@@ -288,7 +288,7 @@ def get_manifest(work_dir):
     }
 
 
-def cmd_track(args):
+def cmd_track(args: list) -> None:
     """CLI 入口: cjc-run.py track <work_dir> [snapshot|scan|status]"""
     if len(args) < 1:
         print("用法: cjc-run.py track <word_dir> [snapshot|scan|status]")

@@ -28,7 +28,7 @@ def _ensure_dir():
 
 # ─── 1. 记录引擎查询 (engine_v2.match_error_v2 调用) ───
 
-def record_lookup(error_msg, matches, project=None):
+def record_lookup(error_msg: str, matches, project=None) -> None:
     """记录一次引擎查询结果
 
     参数:
@@ -86,7 +86,7 @@ def _update_entry_stats(match_ids):
 
 # ─── 2. 记录构建结果 (driver.py Step10 调用) ───
 
-def record_build_outcome(project_id, version, success, match_ids=None, engine_used=False):
+def record_build_outcome(project_id: str, version: str, success, match_ids=None, engine_used=False) -> None:
     """记录一次构建的结果 (用于准确率计算)
 
     参数:

@@ -134,7 +134,7 @@ def _build_index():
 
 # ─── 语义搜索 ───
 
-def _load_content(path):
+def _load_content(path: str) -> None:
     """加载文档内容并提取标题和正文"""
     content = load_text(path)
     lines = content.split("\n")
@@ -261,7 +261,7 @@ def _extract_snippet(content_lower, query_lower, lines):
     return "\n".join(lines[:5]) + "\n..."
 
 
-def _display_results(results):
+def _display_results(results: dict) -> None:
     """显示搜索结果的 CLI 界面"""
     if not results:
         print_status("未找到匹配结果", "INFO")
@@ -288,7 +288,7 @@ def _display_results(results):
 
 # ─── engine_v2 集成接口 ───
 
-def rag_lookup(error_msg, max_results=5):
+def rag_lookup(error_msg: str, max_results=5) -> None:
     """供 engine_v2 调用的 RAG 查询接口
 
     当知识图谱匹配失败时，调用此方法从 CangjieCorpus 中检索相关文档。
@@ -327,7 +327,7 @@ def rag_lookup(error_msg, max_results=5):
     return unique[:max_results]
 
 
-def _extract_search_terms(error_msg):
+def _extract_search_terms(error_msg: str) -> None:
     """从错误消息中提取搜索关键词
 
     提取策略:

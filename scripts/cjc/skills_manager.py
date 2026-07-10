@@ -39,7 +39,7 @@ from .skills_store import (
 
 # ─── CLI 命令 ──────────────────────────────────────────────────
 
-def cmd_skills(args):
+def cmd_skills(args: list) -> None:
     """CLI 入口: cjc-run.py skills <subcommand> [options]
 
     用法:
@@ -198,7 +198,7 @@ def _cmd_skills_list():
 
 # ─── 技能注入 ──────────────────────────────────────────────────
 
-def inject_skills_to_project(project_id, version="latest", step_name=None):
+def inject_skills_to_project(project_id: str, version="latest", step_name=None) -> None:
     """为项目构建注入相关的 CangjieSkills 上下文
 
     根据构建步骤，自动选择和注入相关的技能上下文。

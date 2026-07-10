@@ -13,7 +13,7 @@ import re
 from .utils import print_status, timestamp
 
 
-def _scan_src_modules(src_dir):
+def _scan_src_modules(src_dir: str) -> None:
     """扫描源码目录，收集所有 .cj 模块信息
 
     Returns:
@@ -44,7 +44,7 @@ def _scan_src_modules(src_dir):
     return modules
 
 
-def _run_g5_check(project_id, ver_path, manifest):
+def _run_g5_check(project_id: str, ver_path: str, manifest: dict) -> None:
     """G5: 功能完备性检查
 
     Returns:
@@ -124,7 +124,7 @@ def _print_g5_detail(detail):
         print(f"    缺失模块: {', '.join(detail['missing_modules'])}")
 
 
-def _inject_rework_notes(ver_path, gate, detail):
+def _inject_rework_notes(ver_path: str, gate, detail) -> None:
     """将打回原因写入 notes.md"""
     notes_path = os.path.join(ver_path, "notes.md")
     rework_entry = (

@@ -24,13 +24,13 @@ from .cmd import run_cmd
 from .security import _safe_extractall
 
 
-def _remote_cache_key(project_id, version, src_hash):
+def _remote_cache_key(project_id: str, version: str, src_hash: str) -> None:
     """生成远程缓存键"""
     safe_project = project_id.replace("/", "-")
     return f"{safe_project}/{version}/{src_hash[:16]}.cache.gz"
 
 
-def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
+def push_remote_cache(project_id: str, version: str, src_hash: str, build_artifacts_dir) -> None:
     """上传构建产物到远程缓存
 
     返回: bool 是否上传成功
@@ -84,7 +84,7 @@ def push_remote_cache(project_id, version, src_hash, build_artifacts_dir):
     return success
 
 
-def pull_remote_cache(project_id, version, src_hash, output_dir):
+def pull_remote_cache(project_id: str, version: str, src_hash: str, output_dir) -> None:
     """从远程缓存下载构建产物
 
     返回: bool 是否下载成功
@@ -131,7 +131,7 @@ def pull_remote_cache(project_id, version, src_hash, output_dir):
         return False
 
 
-def check_remote_cache(project_id, version, src_hash):
+def check_remote_cache(project_id: str, version: str, src_hash: str) -> None:
     """检查远程缓存是否存在 (不下载)"""
     if not REMOTE_CACHE_ENABLED:
         return False
@@ -148,7 +148,7 @@ def check_remote_cache(project_id, version, src_hash):
         return os.path.exists(os.path.join(url, cache_key))
 
 
-def cmd_cache(args):
+def cmd_cache(args: list) -> None:
     """CLI: cjc-run.py cache [status|push|pull|check]"""
     subcmd = args[0] if args else "status"
 
@@ -184,7 +184,7 @@ def cmd_cache(args):
         print("  用法: cjc-run.py cache [status|push|pull|check]")
 
 
-def _cmd_cache_push(project_id, version):
+def _cmd_cache_push(project_id: str, version: str) -> None:
     """手动推送本地缓存到远程"""
     cache_path = os.path.join(CACHE_DIR, project_id.replace("/", "_"), version, "cache.json")
     if not os.path.exists(cache_path):
@@ -215,7 +215,7 @@ def _cmd_cache_push(project_id, version):
         print_status("推送失败", "ERROR")
 
 
-def _cmd_cache_pull(project_id, version):
+def _cmd_cache_pull(project_id: str, version: str) -> None:
     """从远程下载缓存到本地"""
     from .cache import compute_src_hash
     from .registry import _resolve_project_path
@@ -237,7 +237,7 @@ def _cmd_cache_pull(project_id, version):
         print_status("远程缓存未命中", "INFO")
 
 
-def _cmd_cache_check(project_id, version):
+def _cmd_cache_check(project_id: str, version: str) -> None:
     """检查远程缓存是否存在"""
     from .cache import compute_src_hash
     from .registry import _resolve_project_path

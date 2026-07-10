@@ -193,7 +193,7 @@ def _service_status():
     return True
 
 
-def ensure_serve_cmd_enhanced(args):
+def ensure_serve_cmd_enhanced(args: list) -> None:
     """增强 serve 命令: 支持 --install/--uninstall/--status"""
     if not args:
         print("用法: cjc-run.py serve [--port=8765] [--poll=5]")

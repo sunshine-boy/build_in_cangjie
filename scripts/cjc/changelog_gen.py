@@ -129,7 +129,7 @@ def _generate_entry(commits: list, version: str) -> str:
     return "\n".join(lines)
 
 
-def cmd_changelog(args):
+def cmd_changelog(args: list) -> None:
     """CLI: cjc-run.py changelog [generate|show] [...]"""
     if not args:
         print("用法:")

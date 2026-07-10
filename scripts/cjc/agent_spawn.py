@@ -17,7 +17,7 @@ from .utils import print_status, format_step, timestamp, log_json
 from .io_helpers import load_yaml, save_text
 
 
-def generate_subagent_context(project_id, version, task_type="build"):
+def generate_subagent_context(project_id: str, version: str, task_type="build") -> None:
     """为子Agent生成编译任务上下文（含 SKILL 注入）
 
     这是主Agent委派子Agent的核心函数。

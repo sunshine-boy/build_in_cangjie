@@ -14,7 +14,7 @@ PATCH_INDEX_FILE = "_index.yaml"
 from .security import _compute_sha256
 
 
-def _get_patches_dir(project_path, version):
+def _get_patches_dir(project_path, version: str) -> None:
     """获取补丁目录路径"""
     ver_path = os.path.join(project_path, version)
     patches_dir = os.path.join(ver_path, PATCHES_DIRNAME)
@@ -22,7 +22,7 @@ def _get_patches_dir(project_path, version):
     return patches_dir
 
 
-def _get_backup_dir(project_path, version):
+def _get_backup_dir(project_path, version: str) -> None:
     """获取备份目录路径（用于构建前的源码备份）"""
     ver_path = os.path.join(project_path, version)
     backup_dir = os.path.join(ver_path, BACKUP_DIRNAME)

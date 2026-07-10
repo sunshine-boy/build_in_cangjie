@@ -156,7 +156,7 @@ def _count_classes(root, java_files):
     return max(count, len(java_files))
 
 
-def _print_analysis(result):
+def _print_analysis(result: dict) -> None:
     """打印分析结果"""
     print(f"\n  📦 仓库分析报告")
     print(f"  {'─' * 50}")
@@ -183,7 +183,7 @@ def _print_analysis(result):
 #  分析结果检索 (port_cli.cmd_port 经壳调用)
 # ================================================================
 
-def _find_latest_analysis(project_id):
+def _find_latest_analysis(project_id: str) -> None:
     """查找与项目名相关的最近分析结果"""
     project_name = project_id.split("/")[-1]
     # 从项目名推断仓库名

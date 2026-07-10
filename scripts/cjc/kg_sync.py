@@ -52,7 +52,7 @@ def _git_kg_cmd(cmd_args: list, cwd: str = None) -> dict:
     return run_cmd(cmd_args, cwd=cwd)
 
 
-def cmd_kg_sync(args):
+def cmd_kg_sync(args: list) -> None:
     """CLI: cjc-run.py kg-sync [status|push|pull|stats] [...]"""
     if not args:
         print("用法:")

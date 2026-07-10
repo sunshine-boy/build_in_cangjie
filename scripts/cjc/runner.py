@@ -9,7 +9,7 @@ from .utils import print_status, format_step
 from .cmd import run_cmd
 
 
-def cmd_test(args):
+def cmd_test(args: list) -> None:
     """运行测试"""
     project_dir = args[0] if args else os.getcwd()
     print(format_step("运行测试"))
@@ -24,7 +24,7 @@ def cmd_test(args):
             print(result["stderr"][:500])
 
 
-def cmd_lint(args):
+def cmd_lint(args: list) -> None:
     """运行静态检查"""
     project_dir = args[0] if args else os.getcwd()
     print(format_step("静态代码检查"))
@@ -46,7 +46,7 @@ def cmd_lint(args):
             print(lint_result["stdout"][:500])
 
 
-def cmd_cov(args):
+def cmd_cov(args: list) -> None:
     """生成覆盖率报告"""
     project_dir = args[0] if args else os.getcwd()
     cov_dir = args[1] if len(args) > 1 else os.path.join(project_dir, "coverage")

@@ -360,7 +360,7 @@ def start_server(port=8765, poll_interval=5):
         server.shutdown()
 
 
-def cmd_serve(args):
+def cmd_serve(args: list) -> None:
     """CLI 入口: cjc-run.py serve [--port=N] [--poll=N] [--install|--uninstall|--status]"""
     # P2-14: 服务管理
     if any(a in args for a in ("--install", "--uninstall", "--status")):

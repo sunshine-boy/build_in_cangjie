@@ -425,7 +425,7 @@ def _generate_g6_reports(
     }
 
 
-def _run_g6_check(ver_path, manifest):
+def _run_g6_check(ver_path: str, manifest: dict) -> None:
     """G6: API 覆盖与测试映射检查 (基于 REVIEW_SKILL.md 标准)
 
     Returns:

@@ -130,7 +130,7 @@ def spot_check_and_report(collect_report=None, task_ids=None, auto_falsification
     }
 
 
-def _inject_falsification_notes_local(ver_path, project_id, sub_gates, actual_gates):
+def _inject_falsification_notes_local(ver_path: str, project_id: str, sub_gates, actual_gates) -> None:
     """将谎报记录注入 notes.md (本地函数)"""
     from .agent_collect_core import _inject_falsification_notes
     _inject_falsification_notes(ver_path, project_id, sub_gates, actual_gates)

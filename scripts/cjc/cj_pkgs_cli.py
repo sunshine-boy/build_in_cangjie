@@ -40,7 +40,7 @@ def _resolve_pkg_path(cj_pkgs_url):
     return os.path.normpath(os.path.join(CJ_PKGS_DIR, "cache", rel_path))
 
 
-def cli_push(url):
+def cli_push(url: str) -> None:
     """从 stdin 读取数据写入 cj-pkgs 缓存"""
     data = sys.stdin.buffer.read()
     if not data:
@@ -49,7 +49,7 @@ def cli_push(url):
     return _push_data(url, data)
 
 
-def _push_data(url, data):
+def _push_data(url: str, data: dict) -> None:
     """将数据写入 cj-pkgs 缓存"""
     dst = _resolve_pkg_path(url)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -64,7 +64,7 @@ def _push_data(url, data):
         return False
 
 
-def cli_pull(url):
+def cli_pull(url: str) -> None:
     """从 cj-pkgs 读取数据并写到 stdout"""
     data = _pull_data(url)
     if data is None:
@@ -73,7 +73,7 @@ def cli_pull(url):
     return True
 
 
-def _pull_data(url):
+def _pull_data(url: str) -> None:
     """从 cj-pkgs 缓存读取数据"""
     src = _resolve_pkg_path(url)
     if not os.path.exists(src):
@@ -87,7 +87,7 @@ def _pull_data(url):
         return None
 
 
-def cli_exists(url):
+def cli_exists(url: str) -> None:
     """检查 cj-pkgs 中是否存在指定缓存"""
     path = _resolve_pkg_path(url)
     exists = os.path.exists(path)
@@ -95,7 +95,7 @@ def cli_exists(url):
     return exists
 
 
-def _exists_data(url):
+def _exists_data(url: str) -> None:
     """检查缓存是否存在 (供 direct import)"""
     path = _resolve_pkg_path(url)
     return os.path.exists(path)
@@ -212,7 +212,7 @@ def cli_git_push(do_push=False):
 #  CLI 入口 (注册在 cjc-run.py 的 COMMANDS 中)
 # ============================================================
 
-def cmd_cj_pkgs(args):
+def cmd_cj_pkgs(args: list) -> None:
     """CLI: cjc-run.py cj-pkgs <subcommand> [...]"""
     if not args:
         print("用法:")

@@ -22,7 +22,7 @@ def _metrics_path():
     return os.path.join(_METRICS_DIR, "build_history.jsonl")
 
 
-def record_build(project_id, version, step_durations, total_duration, status="success"):
+def record_build(project_id: str, version: str, step_durations, total_duration, status="success") -> None:
     """记录一次完整构建的耗时数据
 
     参数:
@@ -161,7 +161,7 @@ def detect_anomalies(project_id=None, threshold_pct=30):
 
 # ─── C3 构建耗时预测 — 基于历史 + 项目规模的轻量回归模型 ───
 
-def estimate_project_size(project_id, version, src_dir=None):
+def estimate_project_size(project_id: str, version: str, src_dir=None) -> None:
     """估算项目规模 (C3)
 
     返回:
@@ -191,7 +191,7 @@ def estimate_project_size(project_id, version, src_dir=None):
     return result
 
 
-def predict_duration(project_id, version=None, src_dir=None):
+def predict_duration(project_id: str, version=None, src_dir=None) -> None:
     """预测本次构建的预计耗时
 
     基于: 同类项目历史平均 + 项目规模 (.cj 文件数) + 依赖深度
@@ -247,7 +247,7 @@ def predict_duration(project_id, version=None, src_dir=None):
             "confidence": "low", "source": "default", "project_size": size, "baseline_count": 0}
 
 
-def check_duration_anomaly(project_id, version, actual_duration, src_dir=None):
+def check_duration_anomaly(project_id: str, version: str, actual_duration, src_dir=None) -> None:
     """检查实际耗时与预测的偏差"""
     pred = predict_duration(project_id, version, src_dir)
     if pred["baseline_count"] == 0 and pred["source"] == "default":
@@ -270,7 +270,7 @@ def check_duration_anomaly(project_id, version, actual_duration, src_dir=None):
     }
 
 
-def _read_manifest_src_dir(project_id, version="latest"):
+def _read_manifest_src_dir(project_id: str, version="latest") -> None:
     """从 manifest 读取 src_dir"""
     try:
         from .registry import _resolve_project_path

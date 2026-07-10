@@ -14,7 +14,7 @@ from .build_metrics_core import (
 )
 
 
-def cmd_metrics_prediction(args):
+def cmd_metrics_prediction(args: list) -> None:
     """CLI: cjc-run.py metrics predict <project> [version]"""
     if len(args) < 1:
         print("用法: cjc-run.py metrics predict <project> [version]")
@@ -36,7 +36,7 @@ def cmd_metrics_prediction(args):
             print(f"    {s:<10} {d:>6.0f}s  {pct:>4.0f}%  {bar}")
 
 
-def cmd_metrics_parallel(args):
+def cmd_metrics_parallel(args: list) -> None:
     """CLI: cjc-run.py metrics parallel [project]"""
     pid = args[0] if args else None
     r = parallel_efficiency_report(pid)
@@ -55,7 +55,7 @@ def cmd_metrics_parallel(args):
         print(f"    S5={l['Step5']:.1f}s S6={l['Step6']:.1f}s S7={l['Step7']:.1f}s")
 
 
-def cmd_metrics(args):
+def cmd_metrics(args: list) -> None:
     """CLI 入口: cjc-run.py metrics [report|anomalies|history|predict|parallel]"""
     subcmd = args[0] if args else "report"
     project_id = args[1] if len(args) > 1 else None

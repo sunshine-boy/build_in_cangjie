@@ -17,7 +17,7 @@ from .corpus_rag_core import (
 )
 
 
-def cmd_corpus(args):
+def cmd_corpus(args: list) -> None:
     """CLI 入口: cjc-run.py corpus <subcommand> [options]
 
     用法:

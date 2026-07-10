@@ -13,7 +13,7 @@ from .io_helpers import load_yaml, save_yaml
 from .verify_core import run_verify, _should_rework, _get_failed_gates, _inject_rework_notes
 
 
-def cmd_verify_build(args):
+def cmd_verify_build(args: list) -> None:
     """CLI 入口: cjc-run.py verify-build <project_id> [version] [--rework=N] [--skip-g5]
 
     参数:

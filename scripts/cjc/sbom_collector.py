@@ -62,7 +62,7 @@ def _collect_sboms(output_path: str = None) -> dict:
     return aggregate
 
 
-def cmd_sbom(args):
+def cmd_sbom(args: list) -> None:
     """CLI: cjc-run.py sbom [collect|summary|list] [...]"""
     if not args:
         print("用法:")

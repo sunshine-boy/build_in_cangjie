@@ -211,7 +211,7 @@ def generate_summary():
     return content
 
 
-def cmd_summary(args):
+def cmd_summary(args: list) -> None:
     """CLI 入口: cjc-run.py summary"""
     print(format_step("自动生成 SUMMARY.md"))
     generate_summary()

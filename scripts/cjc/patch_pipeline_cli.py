@@ -15,7 +15,7 @@ from .patch_pipeline_core import (
 )
 
 
-def backup_source(src_dir, project_path, version):
+def backup_source(src_dir: str, project_path, version: str) -> None:
     """构建前：备份原始源码 (git 仓库记 HEAD+跟踪清单, 非 git 复制全目录)"""
     backup_dir = _get_backup_dir(project_path, version)
 
@@ -52,7 +52,7 @@ def backup_source(src_dir, project_path, version):
     return True
 
 
-def generate_patches(src_dir, project_path, version, description=None, auto=True):
+def generate_patches(src_dir: str, project_path, version: str, description=None, auto=True) -> None:
     """构建后：自动生成补丁 (比对备份与当前源码, git 用 git diff, 非 git 用 diff 命令)"""
     patches_dir = _get_patches_dir(project_path, version)
     backup_dir = _get_backup_dir(project_path, version)
@@ -131,7 +131,7 @@ def generate_patches(src_dir, project_path, version, description=None, auto=True
     return True
 
 
-def apply_patches(src_dir, project_path, version, patch_numbers=None):
+def apply_patches(src_dir: str, project_path, version: str, patch_numbers=None) -> None:
     """应用补丁到源码目录"""
     patches_dir = _get_patches_dir(project_path, version)
     index = _load_patch_index(patches_dir)
@@ -188,7 +188,7 @@ def apply_patches(src_dir, project_path, version, patch_numbers=None):
     return True
 
 
-def check_patches(project_path, version):
+def check_patches(project_path, version: str) -> None:
     """检查补丁状态，返回补丁清单及校验状态。"""
     patches_dir = _get_patches_dir(project_path, version)
     index = _load_patch_index(patches_dir)
@@ -231,14 +231,14 @@ def check_patches(project_path, version):
     return {"count": count, "patches": results}
 
 
-def list_patches(project_path, version):
+def list_patches(project_path, version: str) -> None:
     """列出所有补丁（简要）"""
     patches_dir = _get_patches_dir(project_path, version)
     index = _load_patch_index(patches_dir)
     return index["patches"]
 
 
-def detect_patch_conflicts(project_path, version):
+def detect_patch_conflicts(project_path, version: str) -> None:
     """检测补丁间是否存在文件冲突"""
     import re
     patches_dir = _get_patches_dir(project_path, version)
@@ -290,7 +290,7 @@ def detect_patch_conflicts(project_path, version):
     }
 
 
-def cmd_patch_conflicts(args):
+def cmd_patch_conflicts(args: list) -> None:
     """CLI: cjc-run.py refresh-patch --conflicts <project> [version]"""
     if not args:
         print("用法: cjc-run.py refresh-patch --conflicts <project> [version]")
@@ -321,7 +321,7 @@ def cmd_patch_conflicts(args):
     return result
 
 
-def cmd_refresh_patch(args):
+def cmd_refresh_patch(args: list) -> None:
     """CLI 入口: cjc-run.py refresh-patch <project> <version> [--auto] [--list] [--apply] [--check]"""
     if not args:
         print("用法: cjc-run.py refresh-patch <project> [version] [--auto|--list|--apply|--check|--conflicts]")

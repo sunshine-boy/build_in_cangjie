@@ -477,7 +477,7 @@ def _print_submit_help():
 #  主分派器
 # ════════════════════════════════════════════════════════════
 
-def cmd_agent(args):
+def cmd_agent(args: list) -> None:
     """CLI 入口: cjc-run.py agent <subcommand> [options]"""
     if not args:
         print(USAGE)

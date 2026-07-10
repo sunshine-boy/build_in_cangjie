@@ -80,7 +80,7 @@ def step_incremental_hash(step_key: str, src_dir: str, project_id: str, version:
     return hasher.hexdigest(), cache_file
 
 
-def check_step_incremental(step_key, src_dir, project_id, version):
+def check_step_incremental(step_key: str, src_dir: str, project_id: str, version: str) -> None:
     """检查步骤是否可以跳过 (增量构建)"""
     current_hash, cache_file = step_incremental_hash(step_key, src_dir, project_id, version)
     if os.path.exists(cache_file):
@@ -142,7 +142,7 @@ def check_cache(project_id: str, version: str, src_dir: str) -> None:
     return None
 
 
-def save_cache(project_id, version, src_dir, ctx):
+def save_cache(project_id: str, version: str, src_dir: str, ctx: dict) -> None:
     """保存构建缓存"""
     cache_path = os.path.join(CACHE_DIR, project_id.replace('/', '_'), version)
     os.makedirs(cache_path, exist_ok=True)

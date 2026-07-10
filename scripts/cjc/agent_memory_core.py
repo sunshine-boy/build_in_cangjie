@@ -38,7 +38,7 @@ def _ensure_dir():
     os.makedirs(_MEMORY_DIR, exist_ok=True)
 
 
-def _detect_project_types(project_id):
+def _detect_project_types(project_id: str) -> None:
     """从项目名推断项目类型标签"""
     name = project_id.lower().split("/")[-1].replace("4cj", "")
     types = []
@@ -110,7 +110,7 @@ def record_experience(project_id, version, build_success=True, error_patterns=No
     return entry
 
 
-def _update_index(entry):
+def _update_index(entry: dict) -> None:
     """更新按项目类型索引"""
     index = _load_index()
 
@@ -144,7 +144,7 @@ def _load_index():
 
 # ─── 2. 检索记忆 (spawn 时调用) ───
 
-def recall_memories(project_id, top_k=5, max_age_days=30):
+def recall_memories(project_id: str, top_k=5, max_age_days=30) -> None:
     """检索与目标项目相关的历史经验记忆
 
     在 generate_subagent_context 中调用，注入到子Agent上下文。
@@ -224,7 +224,7 @@ def _load_memories(limit=200):
 
 # ─── 3. 注入到子Agent上下文 ───
 
-def inject_memory_to_context(context, project_id, top_k=5):
+def inject_memory_to_context(context, project_id: str, top_k=5) -> None:
     """将相关历史经验注入到子Agent上下文
 
     在 generate_subagent_context 中调用, 将 recall_memories 的结果

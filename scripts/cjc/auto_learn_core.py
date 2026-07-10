@@ -17,7 +17,7 @@ from .io_helpers import save_json, load_json, save_yaml, load_yaml, save_text
 _AUTO_LEARN_DIR = os.path.join(BUILD_CONTEXT_DIR, ".auto-learn")
 
 
-def _miss_dir(project_id, version):
+def _miss_dir(project_id: str, version: str) -> None:
     """miss 记录目录: .build-contexts/.auto-learn/<project_id>/<version>/"""
     safe_project = project_id.replace("/", "-")
     return os.path.join(_AUTO_LEARN_DIR, safe_project, version)
@@ -25,7 +25,7 @@ def _miss_dir(project_id, version):
 
 # ─── 核心 API ───
 
-def record_miss(error_msg, project_id, version, src_dir=None, ver_path=None):
+def record_miss(error_msg: str, project_id: str, version: str, src_dir=None, ver_path=None) -> None:
     """记录引擎未命中的编译错误 (Step4 调用)
 
     保存错误消息、项目信息、源码目录，供后续 finalize_draft 使用。
@@ -60,13 +60,13 @@ def record_miss(error_msg, project_id, version, src_dir=None, ver_path=None):
     })
 
 
-def has_miss(project_id, version):
+def has_miss(project_id: str, version: str) -> None:
     """检查是否存在待处理的 miss 记录"""
     miss_file = os.path.join(_miss_dir(project_id, version), "miss.json")
     return os.path.exists(miss_file)
 
 
-def finalize_draft(project_id, version, src_dir=None, ver_path=None):
+def finalize_draft(project_id: str, version: str, src_dir=None, ver_path=None) -> None:
     """构建成功后，将 miss 记录转为知识图谱草稿 (Step10 调用)
 
     流程:
@@ -173,7 +173,7 @@ def finalize_draft(project_id, version, src_dir=None, ver_path=None):
 
 # ─── 补丁读取 ───
 
-def _get_latest_patch(project_id, version, src_dir, ver_path):
+def _get_latest_patch(project_id: str, version: str, src_dir: str, ver_path: str) -> None:
     """获取最近生成的补丁内容 (用于填充 solution)
 
     补丁由 finish.py → patch_pipeline.generate_patches() 在 Step10 生成。
@@ -237,7 +237,7 @@ _CJC_KEYWORDS = [
 ]
 
 
-def _extract_keywords(error_msg):
+def _extract_keywords(error_msg: str) -> None:
     """从错误消息中提取匹配关键词
 
     策略:
@@ -273,7 +273,7 @@ def _extract_keywords(error_msg):
 
 # ─── 标题摘要 ───
 
-def _summarize_error(error_msg, max_len=80):
+def _summarize_error(error_msg: str, max_len=80) -> None:
     """从错误消息中生成简短的标题摘要"""
     # 取第一行 (去掉行号前缀)
     first_line = error_msg.split("\n")[0].strip()

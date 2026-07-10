@@ -10,7 +10,7 @@ from .utils import print_status, format_step, log_json
 from .kg_health_core import compute_metrics, _load_lookups, _load_outcomes
 
 
-def cmd_kg_health(args):
+def cmd_kg_health(args: list) -> None:
     """CLI 入口: cjc-run.py kg-health [metrics|lookups|outcomes|reset]
 
     用法:

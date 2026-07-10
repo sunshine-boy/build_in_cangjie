@@ -188,7 +188,7 @@ jobs:
 # When read as plain text, they work directly as YAML.
 
 
-def cmd_ci_init(args):
+def cmd_ci_init(args: list) -> None:
     """CLI 入口: cjc-run.py ci-init [--workflow=ci|release|all]
 
     生成 GitHub Actions 工作流模板到 .github/workflows/

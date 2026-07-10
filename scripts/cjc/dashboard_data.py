@@ -201,7 +201,7 @@ def _load_build_gantt_data():
     }
 
 
-def _get_project_status(project_id, proj_path):
+def _get_project_status(project_id: str, proj_path) -> None:
     """获取项目构建状态"""
     statuses = []
     for ver in os.listdir(proj_path):

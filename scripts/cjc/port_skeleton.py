@@ -15,7 +15,7 @@ from .port_codegen import (
 from .port_analysis import _JAVA_EXT
 
 
-def generate_scaffold(project_id, analysis, output_dir=None):
+def generate_scaffold(project_id: str, analysis, output_dir=None) -> None:
     """从分析结果生成移植脚手架
 
     为每个模块生成:

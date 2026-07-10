@@ -12,7 +12,7 @@ import hashlib
 import tarfile
 
 
-def _compute_sha256(filepath):
+def _compute_sha256(filepath: str) -> None:
     """计算文件 SHA256 (N1 下沉: 统一 trace/package_builder/patch_pipeline 三副本)
 
     用 64KB chunk 缓冲区 (取自 patch_pipeline 版, 较 8KB 版更高效)。
@@ -24,7 +24,7 @@ def _compute_sha256(filepath):
     return sha.hexdigest()
 
 
-def _safe_extractall(tar, path):
+def _safe_extractall(tar, path: str) -> None:
     """安全解压 tar 包, 防路径穿越 (path traversal) 攻击
 
     P0-1 修复: 旧代码 `tar.extractall(path)` 直接解压, 恶意 tar 包可写入

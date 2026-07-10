@@ -39,7 +39,7 @@ from .agent_collect import collect_and_check, _super_collect
 
 # ─── 子Agent执行并上报 ───
 
-def execute_and_report(project_id, version, task_type="build"):
+def execute_and_report(project_id: str, version: str, task_type="build") -> None:
     """子Agent执行编译并上报结果 (异步模式)
 
     子Agent调用此函数完成工作流:
@@ -180,7 +180,7 @@ def execute_and_report(project_id, version, task_type="build"):
 
 # ─── v1 向后兼容辅助函数 ───
 
-def _gen_dsl(project_id, version):
+def _gen_dsl(project_id: str, version: str) -> None:
     """生成 CangjieMagic DSL (v1 向后兼容)
 
     安全: project_id/version 来自用户输入, 直接拼到 DSL 字面量, 必须白名单过滤
@@ -284,7 +284,7 @@ class {safe_name}_BuildAgent {{
     return dsl_code
 
 
-def _gen_magic_cli_prompt(project_id, version):
+def _gen_magic_cli_prompt(project_id: str, version: str) -> None:
     """生成 Magic-CLI 自然语言触发 (v1 向后兼容)"""
     if not project_id:
         return {"error": "请指定项目 ID"}
@@ -295,7 +295,7 @@ def _gen_magic_cli_prompt(project_id, version):
     }
 
 
-def _gen_aceharness_workflow_step(project_id, version, step_name="build"):
+def _gen_aceharness_workflow_step(project_id: str, version: str, step_name="build") -> None:
     """生成 ACEHarness 工作流步骤 (v1 向后兼容)"""
     return {
         "name": step_name,

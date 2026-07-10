@@ -121,7 +121,7 @@ def _cleanup(candidates: list, dry_run: bool = False) -> dict:
     return result
 
 
-def cmd_archives(args):
+def cmd_archives(args: list) -> None:
     """CLI: cjc-run.py archives [cleanup|status] [...]"""
     if not args:
         print("用法:")

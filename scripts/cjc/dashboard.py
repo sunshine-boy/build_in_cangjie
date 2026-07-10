@@ -261,7 +261,7 @@ tr:hover {{ background:#1c2129; }}
     return _OUTPUT_PATH
 
 
-def cmd_dashboard(args):
+def cmd_dashboard(args: list) -> None:
     """CLI 入口: cjc-run.py dashboard [output_path]"""
     output = args[0] if args else None
 

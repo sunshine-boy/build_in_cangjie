@@ -142,7 +142,7 @@ def run_finish(project_id: str, version: str, ver_path: str, manifest: dict) -> 
     print_status("收尾完成！", "OK")
 
 
-def cmd_finish(args):
+def cmd_finish(args: list) -> None:
     """CLI 入口: cjc-run.py finish <project_id> [version] [status]
 
     P6 审查问题2: final_status 改走 build_state.transition() 守卫, 防任意字符串

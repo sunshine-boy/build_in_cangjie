@@ -20,7 +20,7 @@ _HTTP_UA = "build_in_cangjie/1.0"
 
 # ─── HTTP 函数 ─────────────────────────────────────────────────
 
-def http_get(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None):
+def http_get(url: str, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None) -> None:
     """HTTP GET (P2-4: 统一超时/重试/UA)
 
     Args:
@@ -56,7 +56,7 @@ def http_get(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None):
     return {"success": False, "status": 0, "data": b"", "error": last_err}
 
 
-def http_put(url, data, timeout=_HTTP_TIMEOUT_LONG, retries=_HTTP_RETRIES, headers=None):
+def http_put(url: str, data: dict, timeout=_HTTP_TIMEOUT_LONG, retries=_HTTP_RETRIES, headers=None) -> None:
     """HTTP PUT (P2-4: 统一超时/重试, 用于远程缓存上传)
 
     Args:
@@ -92,7 +92,7 @@ def http_put(url, data, timeout=_HTTP_TIMEOUT_LONG, retries=_HTTP_RETRIES, heade
     return {"success": False, "status": 0, "error": last_err}
 
 
-def http_post(url, data, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None):
+def http_post(url: str, data: dict, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=None) -> None:
     """HTTP POST (P4: 用于 AtomGit API PR 创建等场景)
 
     Args:
@@ -137,7 +137,7 @@ def http_post(url, data, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES, headers=N
     return {"success": False, "status": 0, "data": "", "error": last_err}
 
 
-def http_head(url, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES):
+def http_head(url: str, timeout=_HTTP_TIMEOUT, retries=_HTTP_RETRIES) -> None:
     """HTTP HEAD (P2-4: 统一超时/重试, 用于远程缓存存在性检查)
 
     Returns:

@@ -8,7 +8,7 @@ from .utils import print_status, format_step
 from .cmd import run_cmd
 
 
-def cmd_resolve_deps(args):
+def cmd_resolve_deps(args: list) -> None:
     """解析依赖
     
     用法:

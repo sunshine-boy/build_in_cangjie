@@ -173,7 +173,7 @@ def _super_collect(auto_rework=True):
             "total": grand_total, "passed": grand_passed, "failed": grand_failed, "rework_needed": grand_rework}
 
 
-def _inject_falsification_notes(ver_path, project_id, sub_gates, actual_gates):
+def _inject_falsification_notes(ver_path: str, project_id: str, sub_gates, actual_gates) -> None:
     """将谎报记录注入 notes.md"""
     notes_path = os.path.join(ver_path, "notes.md") if ver_path else None
     falsification_entry = (

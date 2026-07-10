@@ -238,7 +238,7 @@ def run_platform_scan(manifest=None):
     return results, plat
 
 
-def cmd_platform(args):
+def cmd_platform(args: list) -> None:
     """CLI 入口: cjc-run.py platform [detect|env|compat|all]"""
     subcmd = args[0] if args else "all"
     

@@ -137,7 +137,7 @@ def compute_clusters(threshold=_SIMILARITY_THRESHOLD):
 
 # ─── 2. 相似条目推荐 ───
 
-def get_similar_entries(entry_id, top_k=10):
+def get_similar_entries(entry_id: str, top_k=10) -> None:
     """返回与指定条目最相似的条目列表 (基于 TF-IDF 余弦相似度)
 
     参数:
@@ -174,7 +174,7 @@ def get_similar_entries(entry_id, top_k=10):
     return results
 
 
-def get_cluster_info(entry_id, threshold=_SIMILARITY_THRESHOLD):
+def get_cluster_info(entry_id: str, threshold=_SIMILARITY_THRESHOLD) -> None:
     """获取条目所属的聚类信息
 
     返回:
@@ -274,7 +274,7 @@ def query_relevant_entries(query_text, top_k=_TOP_K_DEFAULT):
     return enriched
 
 
-def preload_for_project(project_id, version=None, top_k=_TOP_K_DEFAULT):
+def preload_for_project(project_id: str, version=None, top_k=_TOP_K_DEFAULT) -> None:
     """为新项目预加载最相关的知识条目
 
     在构建管线 Step1/Step2 中调用。
@@ -317,7 +317,7 @@ def preload_for_project(project_id, version=None, top_k=_TOP_K_DEFAULT):
     return results
 
 
-def _build_project_query(project_id, version=None):
+def _build_project_query(project_id: str, version=None) -> None:
     """构建项目查询文本
 
     从项目 manifest 和版本信息中提取关键词:

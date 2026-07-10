@@ -36,7 +36,7 @@ def _print_progress(project_status, prefix=""):
 
 # ─── Strategy 策略族 (P1-a 设计模式拆分): 各策略接收共享 ctx dict, 仅负责本子命令业务逻辑 ───
 
-def _run_plan(ctx):
+def _run_plan(ctx: dict) -> None:
     """plan 策略: 打印批量构建计划 + 阶段分组 + 可选 tasklist"""
     projects = ctx["projects"]
     parallel = ctx["parallel"]
@@ -76,7 +76,7 @@ def _run_plan(ctx):
         print(f"\n  📋 AtomCode 子任务清单: {output}")
 
 
-def _run_run(ctx):
+def _run_run(ctx: dict) -> None:
     """run 策略: ThreadPoolExecutor 并行构建 + 可选质量门禁 + 可选远程分发"""
     projects = ctx["projects"]
     parallel = ctx["parallel"]
@@ -184,7 +184,7 @@ def _run_run(ctx):
         print(f"\n  📊 批量报告: {report_path}")
 
 
-def _run_status(ctx):
+def _run_status(ctx: dict) -> None:
     """status 策略: 查询各项目各版本的构建状态 + 门禁"""
     projects = ctx["projects"]
     from .registry import _resolve_project_path
@@ -211,7 +211,7 @@ def _run_status(ctx):
             print(f"  ❓ {p} — 未注册")
 
 
-def _run_tasklist(ctx):
+def _run_tasklist(ctx: dict) -> None:
     """tasklist 策略: 仅生成 AtomCode 子任务清单 (不触发构建)"""
     projects = ctx["projects"]
     task_projects = [{"id": p, "version": "latest"} for p in projects]
@@ -265,7 +265,7 @@ def _validate_remote_host(remote_host):
     return remote_host
 
 
-def _build_remote(project_id, version, remote_host, results_dict):
+def _build_remote(project_id: str, version: str, remote_host, results_dict) -> None:
     """在远程主机上执行构建 (通过 SSH)
 
     使用 SSH 连接到远程主机, 在远程执行 cjc-run.py build。

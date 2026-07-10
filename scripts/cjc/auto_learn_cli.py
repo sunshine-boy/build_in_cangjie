@@ -15,7 +15,7 @@ from .io_helpers import load_json, load_yaml
 from .auto_learn_core import _AUTO_LEARN_DIR, _summarize_error
 
 
-def cmd_auto_learn(args):
+def cmd_auto_learn(args: list) -> None:
     """CLI 入口: cjc-run.py auto-learn [list|drafts|promote]
 
     用法:

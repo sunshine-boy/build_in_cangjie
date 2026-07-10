@@ -119,7 +119,7 @@ def _install_from_tarball(tarball_path, install_prefix) -> None:
             print(f"     📄 {item}")
 
 
-def cmd_install(args):
+def cmd_install(args: list) -> None:
     """安装预编译包 (v2 自托管注册中心)
     
     用法:
