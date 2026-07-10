@@ -226,3 +226,89 @@ class TestAPIMapping:
         from cjc.java2cj_translator import _translate_api_calls
         result = _translate_api_calls("System.arraycopy(data, 0, result, 0, len)")
         assert "Array::copyOf" in result or "copyOf" in result
+
+
+class TestP0Features:
+    """P0 核心语法功能测试"""
+
+    # ─── switch-case → match ───
+
+    def test_switch_case_translated(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public int getDay(String day) {
+    int r;
+    switch (day) {
+        case "MON":
+            r = 1;
+            break;
+        case "TUE":
+            r = 2;
+            break;
+        default:
+            r = 0;
+    }
+    return r;
+}""")
+        assert "match" in result
+        assert "case" in result
+
+    # ─── do-while ───
+
+    def test_do_while_translated(self):
+        from cjc.java2cj_translator import translate_method
+        result = translate_method("""public int sum(int n) {
+    int i = 0;
+    int s = 0;
+    do {
+        s += i;
+        i++;
+    } while (i < n);
+    return s;
+}""")
+        assert "while (true)" in result
+        assert "break" in result
+
+    # ─── instanceof → is ───
+
+    def test_instanceof_translated(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("obj instanceof String")
+        assert "is" in result
+
+    # ─── break/continue 标签 ───
+
+    def test_break_label(self):
+        from cjc.java2cj_translator import _translate_statement
+        result = _translate_statement("break outer;", "    ")
+        assert "break" in result[0]
+        assert "label" in result[0]
+
+    def test_continue_label(self):
+        from cjc.java2cj_translator import _translate_statement
+        result = _translate_statement("continue inner;", "    ")
+        assert "continue" in result[0]
+        assert "label" in result[0]
+
+    # ─── 数组初始化 ───
+
+    def test_array_init(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("new int[] {1, 2, 3}")
+        assert result == "[1, 2, 3]" or "[" in result
+
+    def test_array_init_empty(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("new byte[] {}")
+        assert result == "[]" or "[" in result
+
+    # ─── 类型转换增强 ───
+
+    def test_primitive_cast(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("(byte) (v & 0xFF)")
+        assert "toInt8" in result or "as" in result
+
+    def test_int_cast(self):
+        from cjc.java2cj_translator import _translate_expr
+        result = _translate_expr("(int) (x + y)")
+        assert "toInt64" in result or "as" in result

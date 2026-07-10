@@ -187,12 +187,30 @@ def _translate_expr(expr: str) -> str:
         false_val = _translate_expr(ternary.group(3))
         return f"(if({cond}) {{ {true_val} }} else {{ {false_val} }})"
 
-    # 类型转换: (Type) expr → expr as Type
+    # 类型转换增强: (int), (long), (byte), (Type) expr
     cast = re.match(r'^\s*\(\s*(\w+(?:\[\])?\s*)\)\s*(.+)$', expr)
     if cast:
-        cj_type = java_type_to_cj(cast.group(1))
+        cj_type = java_type_to_cj(cast.group(1).strip())
         inner = _translate_expr(cast.group(2))
+        if cj_type in ("Int8", "Int16", "Int64", "Float32", "Float64"):
+            return f"{inner}.to{cj_type}()"
         return f"({inner} as {cj_type})"
+
+    # instanceof → is
+    instanceof_m = re.match(r'^(.+?)\s+instanceof\s+(\w+(?:\[\])?)$', expr)
+    if instanceof_m:
+        obj = _translate_expr(instanceof_m.group(1))
+        cj_type = java_type_to_cj(instanceof_m.group(2))
+        return f"({obj} is {cj_type})"
+
+    # 数组初始化: new int[] {1, 2, 3} → [1, 2, 3]
+    arr_init = re.match(r'^new\s+\w+\[\]\s*\{(.*?)\}\s*$', expr)
+    if arr_init:
+        elements = arr_init.group(1).strip()
+        if elements:
+            translated = ", ".join(_translate_expr(e.strip()) for e in elements.split(",") if e.strip())
+            return f"[{translated}]"
+        return "[]"
 
     # new 表达式: new Type(args) → Type(args)
     new_expr = re.match(r'^new\s+(\w+)\s*\(([^)]*)\)\s*$', expr)
@@ -212,6 +230,9 @@ def _translate_expr(expr: str) -> str:
 
     # 翻译 API 调用
     expr = _translate_api_calls(expr)
+
+    # 字符串拼接: "a" + x + "b" → "a" + x + "b" (Cangjie 也支持 +)
+    # 但需要确保非字符串类型调用 toString()
 
     # null → null
     expr = re.sub(r'\bnull\b', 'null', expr)
@@ -249,6 +270,28 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         return []
 
     lines = []
+
+    # switch-case → match 表达式
+    switch_match = re.match(r'^switch\s*\((.+)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
+    if switch_match:
+        switch_var = _translate_expr(switch_match.group(1))
+        switch_body = switch_match.group(2).strip()
+        lines.append(f"{indent}match ({switch_var}) {{")
+        # 提取 case 分支
+        cases = re.findall(r'case\s+(.+?)\s*:\s*(.*?)(?=case\s|default|$)', switch_body, re.DOTALL)
+        for case_val, case_body in cases:
+            val = _translate_expr(case_val.strip())
+            body = case_body.strip().replace('break;', '').strip()
+            lines.append(f"{indent}    case {val} =>")
+            if body:
+                lines.extend(_translate_statement(body, indent + "    "))
+        default_m = re.search(r'default\s*:\s*(.*?)(?=\})', switch_body, re.DOTALL)
+        if default_m and default_m.group(1).strip():
+            default_body = default_m.group(1).strip().replace('break;', '').strip()
+            lines.append(f"{indent}    case _ =>")
+            lines.extend(_translate_statement(default_body, indent + "    "))
+        lines.append(f"{indent}}}")
+        return lines
 
     # if-else
     if_match = re.match(r'^if\s*\((.+)\)\s*\{?\s*(.*?)\s*\}?\s*(else\s*\{?\s*(.*?)\s*\}?)?$', stmt, re.DOTALL)
@@ -337,6 +380,20 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
         lines.append(f"{indent}}}")
         return lines
 
+    # do-while 循环
+    do_match = re.match(r'^do\s*\{?\s*(.*?)\s*\}?\s*while\s*\((.+)\)\s*;?\s*$', stmt, re.DOTALL)
+    if do_match:
+        body = do_match.group(1).strip()
+        cond = _translate_expr(do_match.group(2))
+        lines.append(f"{indent}while (true) {{")
+        if body:
+            lines.extend(_translate_block(body, indent + "    "))
+        lines.append(f"{indent}    if (!({cond})) {{")
+        lines.append(f"{indent}        break")
+        lines.append(f"{indent}    }}")
+        lines.append(f"{indent}}}")
+        return lines
+
     # try-catch
     try_match = re.match(r'^try\s*\{?\s*(.*?)\s*\}?\s*catch\s*\((\w+(?:\s+\w+)?)\)\s*\{?\s*(.*?)\s*\}?\s*$', stmt, re.DOTALL)
     if try_match:
@@ -371,11 +428,17 @@ def _translate_statement(stmt: str, indent: str = "    ") -> List[str]:
             return [f"{indent}throw {cj_type}({_translate_expr(exc_msg)})"]
         return [f"{indent}throw {cj_type}()"]
 
-    # break
+    # break [label];
+    break_m = re.match(r'^break\s+(\w+)\s*;?\s*$', stmt)
+    if break_m:
+        return [f"{indent}break  // label: {break_m.group(1)} (Cangjie 不支持标签)"]
     if re.match(r'^break\s*;?\s*$', stmt):
         return [f"{indent}break"]
 
-    # continue
+    # continue [label];
+    continue_m = re.match(r'^continue\s+(\w+)\s*;?\s*$', stmt)
+    if continue_m:
+        return [f"{indent}continue  // label: {continue_m.group(1)} (Cangjie 不支持标签)"]
     if re.match(r'^continue\s*;?\s*$', stmt):
         return [f"{indent}continue"]
 
@@ -454,9 +517,15 @@ def _split_statements(body: str) -> List[str]:
             depth -= 1
             current += ch
             # 块结束时, 如果 depth == 0 且当前不是空行, 结束当前语句
+            # 但 do-while 例外: } while → 不分割
             if depth == 0 and current.strip():
-                stmts.append(current.strip())
-                current = ""
+                # 检查后面是否紧跟着 while (do-while 循环)
+                remaining = body[i+1:].lstrip()
+                if remaining.startswith("while"):
+                    pass  # do-while, 不分割
+                else:
+                    stmts.append(current.strip())
+                    current = ""
         elif ch == ';' and depth == 0 and paren_depth == 0:
             current += ch
             stmts.append(current.strip())
