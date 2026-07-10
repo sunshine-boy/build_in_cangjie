@@ -58,7 +58,7 @@ def generate_summary():
     entries = _load_index()
     cats = Counter(e.get("category", "unknown") for e in entries)
     
-    # 模块清单 — 从 scripts/cjc/ 动态扫描
+    # 模块清单 — 从 scripts/cjc/ 动态扫描（目录不存在则跳过）
     cjc_dir = os.path.join(PROJECT_ROOT, "scripts", "cjc")
     modules = []
     # 核心 CLI 入口
@@ -121,15 +121,16 @@ def generate_summary():
         "config.py": ("配置", "全局常量与 BUILD_STEPS"),
         "knowledge.py": ("知识", "知识图谱读写"),
     }
-    for fname in sorted(os.listdir(cjc_dir)):
-        if fname.endswith(".py") and not fname.startswith("_"):
-            if fname in MODULE_DESC:
-                name, desc = MODULE_DESC[fname]
-                modules.append((name, f"scripts/cjc/{fname}", desc))
-            else:
-                # 未在描述表中的模块，自动生成条目
-                name = fname.replace(".py", "").replace("_", " ").title()
-                modules.append((name, f"scripts/cjc/{fname}", ""))
+    if os.path.isdir(cjc_dir):
+        for fname in sorted(os.listdir(cjc_dir)):
+            if fname.endswith(".py") and not fname.startswith("_"):
+                if fname in MODULE_DESC:
+                    name, desc = MODULE_DESC[fname]
+                    modules.append((name, f"scripts/cjc/{fname}", desc))
+                else:
+                    # 未在描述表中的模块，自动生成条目
+                    name = fname.replace(".py", "").replace("_", " ").title()
+                    modules.append((name, f"scripts/cjc/{fname}", ""))
     
     # CI 脚本
     modules.append(("CI 环境初始化", "ci/cangjie/setup.sh", "环境初始化"))
