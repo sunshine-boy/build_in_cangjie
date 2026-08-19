@@ -91,3 +91,6 @@ knowledge/graph/draft/
 # ── 外部 git 仓库 (cangjie-corpus 语料库, 独立克隆) ──
 references/cangjie-corpus/
 archives/_port_analysis/*
+
+# ── InsCode 本地工具配置 ──
+.inscode/

@@ -14,20 +14,15 @@ import std.time.*
 
 /**
  * 执行 Shell 命令并返回结果
+ * 通过 /bin/sh -c 执行, 支持管道/重定向/通配符等 shell 语法
  */
 func run_cmd(cmd: String, cwd: String, timeout_sec: Int64): ExecResult {
     try {
-        let parts = cmd.split(" ")
-        let command = parts[0]
-        var arguments: Array<String> = []
-        if (parts.size > 1) {
-            arguments = parts[1..]
-        }
-        let proc = launch(command, arguments,
+        let proc = launch("/bin/sh", ["-c", cmd],
             workingDirectory: Some(Path(cwd)),
             stdOut: Pipe,
             stdErr: Pipe)
-        
+
         let (exitCode, stdout, stderr) = proc.waitOutput()
         return ExecResult(
             exitCode == 0,

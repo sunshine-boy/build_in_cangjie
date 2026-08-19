@@ -26,6 +26,15 @@ func cmd_init(args: Array<String>) {
     let project_id = args[0]
     let version = args[1]
 
+    if (!_is_safe_token(project_id)) {
+        print_status("非法 project_id (含 shell 元字符): ${project_id}", "ERROR")
+        return
+    }
+    if (!_is_safe_token(version)) {
+        print_status("非法 version (含 shell 元字符): ${version}", "ERROR")
+        return
+    }
+
     println(format_step("Step 1: 项目注册"))
     print_status("注册项目: ${project_id} v${version}", "STEP")
 
@@ -56,7 +65,7 @@ func cmd_init(args: Array<String>) {
             "description: ''",
             "id: ${project_id}",
             "license: MIT",
-            "name: ${project_id.split("/")[-1]}",
+            "name: ${project_id.split("/")[project_id.split("/").size - 1]}",
             "platforms: [macos, linux, windows]",
             "repo_url: ''",
             "tags: []",
