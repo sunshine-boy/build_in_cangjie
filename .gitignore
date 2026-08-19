@@ -94,3 +94,7 @@ archives/_port_analysis/*
 
 # ── InsCode 本地工具配置 ──
 .inscode/
+
+# ── CangjieSkills 同步内容 (可用 cjc-run.py skills sync 再生) ──
+.agents/skills/cangjie-*/
+.agents/skills/skills_index.json
